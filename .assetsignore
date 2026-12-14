@@ -1,0 +1,4 @@
+# Allow-list: only the player page and the public example channels are uploaded.
+*
+!index.html
+!channels.example.js

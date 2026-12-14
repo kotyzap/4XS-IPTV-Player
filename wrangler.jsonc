@@ -1,0 +1,9 @@
+// Hosted web version at https://iptv.4xs.dev — static files only, no proxy:
+// video streams go straight from each broadcaster to the viewer's browser.
+// Deploy: npx wrangler deploy
+{
+  "name": "iptv-4xs",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "." },
+  "routes": [{ "pattern": "iptv.4xs.dev", "custom_domain": true }]
+}

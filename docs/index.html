@@ -44,7 +44,7 @@ h2{font-size:34px;letter-spacing:-.8px;line-height:1.15;margin-bottom:10px}
 @media(max-width:760px){.tour{grid-template-columns:1fr}}
 .tour .shot{border-radius:14px;box-shadow:0 18px 50px rgba(15,23,42,.18)}
 figcaption{color:var(--text2);font-size:15px;margin-top:12px;line-height:1.5}
-figcaption b{color:var(--text)}
+.tour h3{font-size:22px;letter-spacing:-.4px;margin:0 0 12px;text-align:left}
 figcaption kbd{min-width:0;padding:1px 6px;font-size:12px}
 .cap{color:var(--text2);font-size:15px;margin-top:14px;text-align:center}
 .keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:26px}
@@ -68,6 +68,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
   <a class="l" href="#tour">Tour</a>
   <a class="l" href="#install">Install</a>
   <a class="l" href="https://github.com/kotyzap/4XS-IPTV-Player">GitHub</a>
+  <a class="btn p" style="height:36px;padding:0 14px;font-size:14px" href="https://iptv.4xs.dev">▶ Watch</a>
   <button id="theme" title="Light / dark">◐</button>
 </div></nav>
 
@@ -75,8 +76,9 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
   <h1>Your playlists,<br><span class="grad">watched like real TV.</span></h1>
   <p>A full-screen IPTV player with a frosted-glass on-screen display, a slide-in channel guide, 2×2 multiview — and a health checker that quietly hides every channel that doesn't work.</p>
   <div class="cta">
-    <a class="btn p" href="#install">⬇ Get started</a>
-    <a class="btn s" href="https://github.com/kotyzap/4XS-IPTV-Player">★ View on GitHub</a>
+    <a class="btn p" href="https://iptv.4xs.dev">▶ Watch now — iptv.4xs.dev</a>
+    <a class="btn s" href="#install">⬇ Run it on your computer</a>
+    <a class="btn s" href="https://github.com/kotyzap/4XS-IPTV-Player">★ GitHub</a>
   </div>
   <div class="shot"><img src="screenshots/player.jpg" alt="Player showing a live channel with the glass info banner" width="1600" height="900"></div>
 </div></header>
@@ -100,14 +102,14 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 <section id="tour"><div class="wrap">
   <h2>A quick tour</h2>
   <div class="tour">
-    <figure><div class="shot"><img src="screenshots/guide.jpg" alt="Channel guide" width="1600" height="900" loading="lazy"></div>
-      <figcaption><b>Channel guide</b> — slide in with <kbd>G</kbd> or by touching the left edge. Green dots and response times come from the health checker.</figcaption></figure>
-    <figure><div class="shot"><img src="screenshots/multiview.jpg" alt="2×2 multiview" width="1600" height="900" loading="lazy"></div>
-      <figcaption><b>2×2 multiview</b> — four live channels at once. The focused tile has the sound; double-click a tile to watch it full screen.</figcaption></figure>
-    <figure><div class="shot"><img src="screenshots/settings.jpg" alt="Settings and stream health" width="1600" height="900" loading="lazy"></div>
-      <figcaption><b>Settings & health</b> — stream health at a glance, picture fit, start screen, Twitch / YouTube, M3U and iptv-org playlists.</figcaption></figure>
-    <figure><div class="shot"><img src="screenshots/dark.jpg" alt="Dark theme" width="1600" height="900" loading="lazy"></div>
-      <figcaption><b>Dark theme</b> — every overlay follows light / dark. Here the guide is sorted by fastest stream.</figcaption></figure>
+    <figure><h3>Channel guide</h3><div class="shot"><img src="screenshots/guide.jpg" alt="Channel guide" width="1600" height="900" loading="lazy"></div>
+      <figcaption>slide in with <kbd>G</kbd> or by touching the left edge. Green dots and response times come from the health checker.</figcaption></figure>
+    <figure><h3>2×2 multiview</h3><div class="shot"><img src="screenshots/multiview.jpg" alt="2×2 multiview" width="1600" height="900" loading="lazy"></div>
+      <figcaption>four live channels at once. The focused tile has the sound; double-click a tile to watch it full screen.</figcaption></figure>
+    <figure><h3>Settings & health</h3><div class="shot"><img src="screenshots/settings.jpg" alt="Settings and stream health" width="1600" height="900" loading="lazy"></div>
+      <figcaption>stream health at a glance, picture fit, start screen, Twitch / YouTube, M3U and iptv-org playlists.</figcaption></figure>
+    <figure><h3>Dark theme</h3><div class="shot"><img src="screenshots/dark.jpg" alt="Dark theme" width="1600" height="900" loading="lazy"></div>
+      <figcaption>every overlay follows light / dark. Here the guide is sorted by fastest stream.</figcaption></figure>
   </div>
 </div></section>
 
@@ -124,6 +126,14 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
     <div class="k"><kbd>M</kbd>Mute</div>
     <div class="k"><kbd>T</kbd>Light / dark</div>
     <div class="k"><kbd>S</kbd>Settings</div>
+  </div>
+</div></section>
+
+<section id="watch"><div class="wrap">
+  <h2>Watch in your browser — or run it yourself</h2>
+  <div class="steps">
+    <div class="f"><div class="i">🌐</div><h3><a href="https://iptv.4xs.dev">iptv.4xs.dev</a></h3><p>Open it and watch — nothing to install, works anywhere. Video goes <b>straight from each broadcaster to your browser</b>; the site only serves the page. It plays streams that allow browser playback (https + CORS): the built-in free channels, and any compatible M3U or iptv-org list you load in ⚙ Settings.</p></div>
+    <div class="f"><div class="i">💻</div><h3>On your computer</h3><p>Run <code>node server.js</code> to play <b>any</b> playlist: the local proxy handles plain-http streams, sites that block browsers, and converts HEVC to H.264 with ffmpeg. Add the programme guide, your own channel list and 2×2 as the start screen.</p></div>
   </div>
 </div></section>
 

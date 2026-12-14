@@ -10,3 +10,4 @@ playlist.m3u
 # system
 .DS_Store
 node_modules/
+.wrangler/

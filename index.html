@@ -241,6 +241,7 @@ body.settings-open #settings{transform:none}
     <div class="stat-grid"><div class="stat"><b id="st-live">0</b><span>working</span></div><div class="stat"><b id="st-dead">0</b><span>offline</span></div><div class="stat"><b id="st-ms">–</b><span>median ms</span></div></div>
     <div class="field"><button class="btn" id="check-now">Re-check all</button><button class="btn ghost" id="check-stop">Stop</button></div>
     <div class="status" id="check-status"></div>
+    <div class="status" id="web-note" hidden>🌐 Web version: video streams go straight from each broadcaster to your browser. Only streams that allow it (https + CORS) can play here; for any playlist, <a href="https://github.com/kotyzap/4XS-IPTV-Player" target="_blank" rel="noopener">run it on your computer</a>.</div>
     <h3>Picture</h3>
     <div class="seg" id="ar-seg"><button data-ar="contain" class="on">Fit</button><button data-ar="cover">Zoom</button><button data-ar="fill">Stretch</button></div>
     <h3>Start in</h3>
@@ -304,6 +305,7 @@ const IS_FILE = location.protocol === 'file:';
 const IS_LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const PROXY = IS_LOCAL ? location.origin + '/proxy?url=' : null;
 if (IS_FILE) $('file-banner').classList.add('show');
+if (!IS_LOCAL && !IS_FILE) $('web-note').hidden = false;
 function makeLoader() {
   if (!PROXY) return undefined;
   const Base = Hls.DefaultConfig.loader;
@@ -364,25 +366,27 @@ async function fetchT(url, ms, opts = {}) {
 }
 async function probe(ch) {
   if (ch.kind) {   // Twitch / YouTube
+    if (!IS_LOCAL) return { ok: true };
     try { const j = await (await fetchT(`/livecheck?kind=${ch.kind}&sub=${ch.sub || ''}&ref=${encodeURIComponent(ch.ref)}`, 10000)).json(); return { ok: !!j.live }; }
     catch { return { ok: false }; }
   }
   const t0 = performance.now();
   try {
-    let r = await fetchT('/rawproxy?url=' + encodeURIComponent(ch.u), 9000);
+    // Local: plain pass-through proxy (never starts a transcode). Web: straight to the stream (needs https + CORS).
+    let r = await fetchT(IS_LOCAL ? '/rawproxy?url=' + encodeURIComponent(ch.u) : ch.u, 9000);
     if (!r.ok) return { ok: false };
     let txt = await r.text();
     if (!txt.includes('#EXTM3U')) return { ok: false };
     let res = 0, hevc = /hvc1|hev1/i.test(txt);
     if (txt.includes('#EXT-X-STREAM-INF')) {
       for (const m of txt.matchAll(/RESOLUTION=\d+x(\d+)/g)) res = Math.max(res, +m[1]);
-      const v = txt.split('\n').map(s => s.trim()).find(s => s && !s.startsWith('#'));
+      const v = new URL(txt.split('\n').map(s => s.trim()).find(s => s && !s.startsWith('#')), r.url).href;
       r = await fetchT(v, 9000); if (!r.ok) return { ok: false };
       txt = await r.text();
     }
     const segs = txt.split('\n').map(s => s.trim()).filter(s => s && !s.startsWith('#'));
     if (!segs.length) return { ok: false };
-    const sr = await fetchT(segs[segs.length - 1], 12000);
+    const sr = await fetchT(new URL(segs[segs.length - 1], r.url).href, 12000);
     if (!sr.ok || !sr.body) return { ok: false };
     const rd = sr.body.getReader(); const first = await rd.read(); rd.cancel().catch(() => {});
     if (!first.value || first.value.length < 188) return { ok: false };
@@ -394,7 +398,7 @@ function applyHealth(ch, h) {
   health[ch.u] = { ...h, at: Date.now() };
 }
 async function checkAll() {
-  if (!IS_LOCAL) return;
+  if (IS_FILE) return;
   const run = ++checkRun; checking = true;
   const queue = [...channels]; let done = 0;
   queue.forEach(c => { if (c.status === 'unknown') c.status = 'checking'; });

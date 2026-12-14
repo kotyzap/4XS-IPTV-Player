@@ -5,6 +5,7 @@ Load any M3U / HLS playlist and watch it like a TV: channel numbers, ↑↓ zapp
 info banner, a slide-in channel guide, 2×2 multiview — and a built-in health checker that hides
 channels that don't work.
 
+[![Watch now](https://img.shields.io/badge/▶%20Watch%20now-iptv.4xs.dev-7c3aed?style=flat-square)](https://iptv.4xs.dev)
 [![Project page](https://img.shields.io/badge/Project%20page-kotyzap.github.io-2563eb?style=flat-square)](https://kotyzap.github.io/4XS-IPTV-Player/)
 ![Version](https://img.shields.io/badge/version-2.0-7c3aed?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-16a34a?style=flat-square)
@@ -40,6 +41,16 @@ channels that don't work.
 - **Twitch & YouTube live** — add a channel or video URL and it becomes a numbered channel.
 - **Programme guide (EPG)** — ČT schedules built in; add any XMLTV feed in `config.json`.
 - **Light & dark theme**, favorites, a start channel, picture fit (fit / zoom / stretch).
+
+## Watch in the browser — iptv.4xs.dev
+
+**[iptv.4xs.dev](https://iptv.4xs.dev)** runs the same player with nothing to install. Video goes straight from
+each broadcaster to your browser (the site only serves the page), so it plays streams that allow browser
+playback — **https + CORS**: the built-in free channels and any compatible M3U / iptv-org list you load in
+⚙ Settings. Plain-http streams, sites that block browsers and HEVC need the local version below.
+
+The hosted copy is deployed to Cloudflare Workers static assets (`npx wrangler deploy`, see `wrangler.jsonc`);
+`.assetsignore` allow-lists `index.html` and `channels.example.js` only.
 
 ## Quick start
 

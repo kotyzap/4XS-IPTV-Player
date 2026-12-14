@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4XS IPTV Player — a glass-UI TV player for your playlists</title>
+<meta name="description" content="Full-screen IPTV player with a frosted-glass OSD, channel guide, 2×2 multiview, HEVC transcoding and a stream health checker. Bring your own M3U playlist. Free, MIT.">
+<meta property="og:title" content="4XS IPTV Player">
+<meta property="og:description" content="A full-screen, glass-UI IPTV player with a built-in stream health checker.">
+<meta property="og:image" content="https://kotyzap.github.io/4XS-IPTV-Player/screenshots/player.jpg">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--text:#0f172a;--text2:#475569;--line:#e2e8f0;--accent:#2563eb;--accent2:#7c3aed;--code:#0f172a;--codetext:#e2e8f0}
+[data-theme="dark"]{--bg:#0b0e16;--card:#131826;--text:#f1f5f9;--text2:#a3adc2;--line:#232a3d;--accent:#60a5fa;--accent2:#a78bfa;--code:#0a0d14}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+nav{position:sticky;top:0;z-index:10;backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);background:color-mix(in srgb,var(--bg) 78%,transparent);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:18px;height:60px}
+.logo{font-weight:800;letter-spacing:-.3px;font-size:17px;color:var(--text)}
+.ver{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2));margin-left:6px;vertical-align:2px}
+nav .sp{flex:1} nav a.l{color:var(--text2);font-size:14px;font-weight:500}
+#theme{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;font-size:16px}
+.hero{padding:72px 0 36px;text-align:center}
+.hero h1{font-size:clamp(36px,6vw,64px);line-height:1.05;letter-spacing:-1.5px;font-weight:800}
+.grad{background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{max-width:680px;margin:18px auto 0;color:var(--text2);font-size:19px}
+.cta{display:flex;gap:12px;justify-content:center;margin-top:28px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 22px;border-radius:12px;font-weight:600;font-size:15px}
+.btn.p{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:0 8px 24px rgba(37,99,235,.3)}
+.btn.s{background:var(--card);color:var(--text);border:1px solid var(--line)}
+.btn:hover{text-decoration:none;transform:translateY(-1px)}
+.shot{border-radius:18px;overflow:hidden;box-shadow:0 30px 80px rgba(15,23,42,.25);border:1px solid var(--line);background:#000}
+.shot img{display:block;width:100%;height:auto}
+.hero .shot{margin:44px auto 0;max-width:1060px}
+section{padding:64px 0}
+h2{font-size:34px;letter-spacing:-.8px;line-height:1.15;margin-bottom:10px}
+.lead{color:var(--text2);font-size:18px;max-width:720px}
+.feats{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin-top:32px}
+.f{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+.f .i{font-size:26px} .f h3{font-size:17px;margin:8px 0 4px} .f p{color:var(--text2);font-size:15px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:28px 0 18px}
+.tab{padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text2);font-weight:600;font-size:14px;cursor:pointer}
+.tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.cap{color:var(--text2);font-size:15px;margin-top:14px;text-align:center}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:26px}
+.k{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:15px}
+kbd{min-width:34px;text-align:center;padding:3px 8px;border-radius:8px;background:var(--bg);border:1px solid var(--line);border-bottom-width:3px;font:600 13px ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);color:var(--codetext);border-radius:14px;padding:18px 20px;overflow-x:auto;font:14px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;margin-top:14px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px;margin-top:22px}
+.note{margin-top:28px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent2);border-radius:12px;padding:16px 18px;color:var(--text2);font-size:15px}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:26px;counter-reset:s}
+.how div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;font-size:15px;color:var(--text2)}
+.how b{display:block;color:var(--text);margin-bottom:4px}
+footer{border-top:1px solid var(--line);padding:30px 0;color:var(--text2);font-size:14px}
+footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <span class="logo">📺 4XS IPTV Player<span class="ver">v2.0</span></span>
+  <span class="sp"></span>
+  <a class="l" href="#features">Features</a>
+  <a class="l" href="#tour">Tour</a>
+  <a class="l" href="#install">Install</a>
+  <a class="l" href="https://github.com/kotyzap/4XS-IPTV-Player">GitHub</a>
+  <button id="theme" title="Light / dark">◐</button>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <h1>Your playlists,<br><span class="grad">watched like real TV.</span></h1>
+  <p>A full-screen IPTV player with a frosted-glass on-screen display, a slide-in channel guide, 2×2 multiview — and a health checker that quietly hides every channel that doesn't work.</p>
+  <div class="cta">
+    <a class="btn p" href="#install">⬇ Get started</a>
+    <a class="btn s" href="https://github.com/kotyzap/4XS-IPTV-Player">★ View on GitHub</a>
+  </div>
+  <div class="shot"><img src="screenshots/player.jpg" alt="Player showing a live channel with the glass info banner" width="1600" height="900"></div>
+</div></header>
+
+<section id="features"><div class="wrap">
+  <h2>Everything a TV does. Nothing in the way.</h2>
+  <p class="lead">The picture fills the screen. Controls appear when you move the mouse or press a key, then fade away.</p>
+  <div class="feats">
+    <div class="f"><div class="i">🪟</div><h3>Glass OSD</h3><p>Frosted overlays for the clock, controls and an info banner with channel number, resolution, HEVC and latency tags.</p></div>
+    <div class="f"><div class="i">🩺</div><h3>Stream health checker</h3><p>Loads every channel's playlist and a real video segment on start and every 15 min. Offline channels are hidden.</p></div>
+    <div class="f"><div class="i">🗂</div><h3>Channel guide</h3><p>Search, categories, favorites, live status dots, programme progress — sort by number, name, speed or category.</p></div>
+    <div class="f"><div class="i">⌨️</div><h3>Remote-control keys</h3><p>↑↓ to zap, type a number to jump to a channel, Backspace for the last one. Mouse optional.</p></div>
+    <div class="f"><div class="i">⊞</div><h3>2×2 multiview</h3><p>Four channels at once. Click a tile for its sound, double-click to go full screen.</p></div>
+    <div class="f"><div class="i">🎞</div><h3>HEVC that just plays</h3><p>H.265 streams are converted to H.264 on the fly with ffmpeg — hardware-accelerated on Macs.</p></div>
+    <div class="f"><div class="i">📅</div><h3>Programme guide</h3><p>Now / next with a progress bar, plus “switch me then” to jump to a show when it starts. Any XMLTV feed.</p></div>
+    <div class="f"><div class="i">📡</div><h3>Twitch & YouTube</h3><p>Paste a live channel or video URL and it becomes a numbered channel like any other.</p></div>
+    <div class="f"><div class="i">🪶</div><h3>Zero dependencies</h3><p>One HTML file and one Node script. No npm install, no build, no account, no cloud.</p></div>
+  </div>
+</div></section>
+
+<section id="tour"><div class="wrap">
+  <h2>A quick tour</h2>
+  <div class="tabs" id="tabs">
+    <button class="tab on" data-s="guide">Channel guide</button>
+    <button class="tab" data-s="multiview">2×2 multiview</button>
+    <button class="tab" data-s="settings">Settings & health</button>
+    <button class="tab" data-s="dark">Dark theme</button>
+  </div>
+  <div class="shot"><img id="tour-img" src="screenshots/guide.jpg" alt="Channel guide" width="1600" height="900"></div>
+  <p class="cap" id="tour-cap">Slide in with <b>G</b> or by touching the left edge. Green dots and response times come from the health checker.</p>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Keyboard</h2>
+  <div class="keys">
+    <div class="k"><kbd>↑</kbd><kbd>↓</kbd>Zap channels</div>
+    <div class="k"><kbd>0–9</kbd>Jump to channel number</div>
+    <div class="k"><kbd>⌫</kbd>Last channel</div>
+    <div class="k"><kbd>G</kbd>Channel guide</div>
+    <div class="k"><kbd>/</kbd>Search</div>
+    <div class="k"><kbd>Q</kbd>2×2 multiview</div>
+    <div class="k"><kbd>F</kbd>Fullscreen</div>
+    <div class="k"><kbd>M</kbd>Mute</div>
+    <div class="k"><kbd>T</kbd>Light / dark</div>
+    <div class="k"><kbd>S</kbd>Settings</div>
+  </div>
+</div></section>
+
+<section id="install"><div class="wrap">
+  <h2>Install in a minute</h2>
+  <p class="lead">You need <a href="https://nodejs.org">Node.js</a>. For HEVC channels also ffmpeg (<code>brew install ffmpeg</code> on a Mac).</p>
+  <div class="steps">
+    <div>
+      <b>1 · Get it and start it</b>
+<pre>git clone https://github.com/kotyzap/4XS-IPTV-Player.git
+cd 4XS-IPTV-Player
+node server.js
+# open http://localhost:8765</pre>
+      <p class="cap" style="text-align:left">On a Mac you can double-click <b>StartTV.command</b> instead.</p>
+    </div>
+    <div>
+      <b>2 · Add your channels</b>
+<pre>cp channels.example.js channels.js
+
+var BASE_CHANNELS = [
+  { n:"My Channel", u:"https://…/playlist.m3u8", g:"News" },
+];</pre>
+      <p class="cap" style="text-align:left">Or load an M3U URL, a file, or an iptv-org list from ⚙ Settings.</p>
+    </div>
+  </div>
+  <div class="note">📺 <b>No channels are included</b> apart from a handful of free-to-air streams that the broadcasters publish themselves. Bring your own playlist — and make sure you have the right to watch what you load.</div>
+  <div class="how">
+    <div><b>Runs on your computer</b>Video goes straight from the stream to you — nothing passes through a cloud service.</div>
+    <div><b>Local proxy</b><code>server.js</code> adds CORS headers, rewrites HLS playlists and serves the page.</div>
+    <div><b>Live transcoding</b>HEVC is detected and converted to H.264 with ffmpeg, only while you watch.</div>
+    <div><b>hls.js</b>Playback in the browser via <a href="https://github.com/video-dev/hls.js">hls.js</a>. Single HTML file, no framework.</div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <span>Made by <b>Pavel Kotyza</b> · <a href="https://www.4xs.dev">4xs.dev</a></span>
+  <span>☕ <a href="https://ko-fi.com/pavelk">Support on Ko-fi</a></span>
+  <span>MIT License</span>
+  <span style="margin-left:auto"><a href="https://github.com/kotyzap/4XS-IPTV-Player">GitHub</a></span>
+</div></footer>
+
+<script>
+const caps = {
+  guide: 'Slide in with <b>G</b> or by touching the left edge. Green dots and response times come from the health checker.',
+  multiview: 'Four live channels at once. The focused tile has the sound; double-click any tile to watch it full screen.',
+  settings: 'Stream health at a glance, picture fit, Twitch / YouTube, M3U import and iptv-org playlists.',
+  dark: 'Every overlay follows the light / dark theme. Here the guide is sorted by fastest stream.'
+};
+document.getElementById('tabs').onclick = e => {
+  const t = e.target.closest('.tab'); if (!t) return;
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  document.getElementById('tour-img').src = 'screenshots/' + t.dataset.s + '.jpg';
+  document.getElementById('tour-img').alt = t.textContent;
+  document.getElementById('tour-cap').innerHTML = caps[t.dataset.s];
+};
+const root = document.documentElement;
+try { const s = localStorage.getItem('theme'); if (s) root.dataset.theme = s; } catch {}
+document.getElementById('theme').onclick = () => {
+  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('theme', root.dataset.theme); } catch {}
+};
+</script>
+</body>
+</html>

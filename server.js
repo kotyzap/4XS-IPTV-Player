@@ -1,0 +1,815 @@
+#!/usr/bin/env node
+/**
+ * IPTV CZ – proxy + live HEVC→H.264 transcoding server + EPG
+ * Run:  node server.js
+ * Open: http://localhost:8765
+ *
+ * EPG sources:
+ *   • Public XMLTV feed (no account)  → all channels, matched by name
+ *   • ceskatelevize.cz schedule API   → overlay for ČT channels (more reliable)
+ * Configure the feed URL(s) in config.json via "epgXmltvUrl".
+ */
+const http   = require('http');
+const https  = require('https');
+const url    = require('url');
+const fs     = require('fs');
+const path   = require('path');
+const os     = require('os');
+const zlib   = require('zlib');
+const { execSync, spawn } = require('child_process');
+
+const PORT       = 8765;
+const PROXY_BASE = `http://localhost:${PORT}/proxy?url=`;
+
+// ── Config ────────────────────────────────────────────────────────────────────
+function loadConfig() {
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8')); }
+  catch { return {}; }
+}
+const CFG = loadConfig();
+const XMLTV_URLS = (Array.isArray(CFG.epgXmltvUrl) ? CFG.epgXmltvUrl : [CFG.epgXmltvUrl])
+  .filter(Boolean);
+// Optional local XMLTV file (e.g. epg.xml produced by sledovanitv.mjs).
+const XMLTV_FILE = CFG.epgXmltvFile || '';
+
+// ── FFmpeg ──────────────────────────────────────────────────────────────────
+let FFMPEG = null;
+let HW_ENCODER = null; // h264_videotoolbox on macOS if available
+try {
+  FFMPEG = execSync('which ffmpeg', { encoding: 'utf8' }).trim();
+  const ver = execSync(`${FFMPEG} -version 2>&1`, { encoding: 'utf8' }).split('\n')[0];
+  try {
+    const encoders = execSync(`${FFMPEG} -hide_banner -encoders 2>/dev/null`, { encoding: 'utf8' });
+    if (encoders.includes('h264_videotoolbox')) HW_ENCODER = 'h264_videotoolbox';
+  } catch {}
+  console.log(`   ${ver}`);
+  console.log(`   HEVC live transcoding: ENABLED (${HW_ENCODER || 'libx264 software'})\n`);
+} catch {
+  console.warn('   ffmpeg not found — HEVC streams will show black video\n   Fix: brew install ffmpeg\n');
+}
+
+// ── Fetch helper ────────────────────────────────────────────────────────────
+function fetchUrl(targetUrl, extraHeaders, onResponse, onError, _redirects) {
+  if ((_redirects || 0) > 5) { onError(new Error('Too many redirects')); return; }
+  let p;
+  try { p = new URL(targetUrl); } catch (e) { onError(e); return; }
+  const lib = p.protocol === 'https:' ? https : http;
+  const req = lib.request({
+    hostname: p.hostname,
+    port:     p.port || (p.protocol === 'https:' ? 443 : 80),
+    path:     (p.pathname + p.search) || '/',
+    method:   'GET', timeout: 15000,
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36',
+      'Accept': '*/*',
+      'Accept-Encoding': 'identity',
+      ...extraHeaders,
+    },
+  }, (res) => {
+    if ((res.statusCode === 301 || res.statusCode === 302 || res.statusCode === 307 || res.statusCode === 308) && res.headers.location) {
+      res.resume(); // drain the redirect body
+      const next = new URL(res.headers.location, p).href;
+      fetchUrl(next, extraHeaders, onResponse, onError, (_redirects || 0) + 1);
+      return;
+    }
+    onResponse(res);
+  });
+  req.on('error', onError);
+  req.on('timeout', () => { req.destroy(); onError(new Error('Timeout')); });
+  req.end();
+}
+
+// SledovaniTV.cz's CDN (moderntv.eu, *.mtvreg.com, "stream.vlc?content-id=channel:..."
+// URLs) appears to anti-leech-gate on Referer/Origin — our generic proxy requests
+// were coming back as hangs/timeouts rather than clean errors. Attach a Referer
+// pointing at sledovanitv.cz for anything that looks like one of its stream URLs.
+function sledovanitvExtraHeaders(targetUrl) {
+  if (/moderntv\.eu|mtvreg\.com|content-id=channel:/i.test(targetUrl)) {
+    return { 'Referer': 'https://sledovanitv.cz/', 'Origin': 'https://sledovanitv.cz' };
+  }
+  return {};
+}
+
+// Minimal GET into a Buffer using the WHATWG URL API (no url.parse deprecation),
+// following redirects, with full control over request headers.
+function httpGet(targetUrl, headers, redirects = 0) {
+  return new Promise((resolve, reject) => {
+    if (redirects > 5) { reject(new Error('Too many redirects')); return; }
+    let p;
+    try { p = new URL(targetUrl); } catch (e) { reject(e); return; }
+    const lib = p.protocol === 'https:' ? https : http;
+    const req = lib.request({
+      hostname: p.hostname,
+      port:     p.port || (p.protocol === 'https:' ? 443 : 80),
+      path:     p.pathname + p.search,
+      method:   'GET', timeout: 20000, headers,
+    }, (res) => {
+      const sc = res.statusCode || 0;
+      if ([301, 302, 303, 307, 308].includes(sc) && res.headers.location) {
+        res.resume();
+        resolve(httpGet(new URL(res.headers.location, p).href, headers, redirects + 1));
+        return;
+      }
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => resolve({ status: sc, headers: res.headers, buf: Buffer.concat(chunks) }));
+    });
+    req.on('error', reject);
+    req.on('timeout', () => { req.destroy(); reject(new Error('Timeout')); });
+    req.end();
+  });
+}
+
+// Some hosts (old Apache on tvpc.cz) return an empty body unless the request
+// looks like a specific client. Try several header profiles; use the first that
+// actually returns bytes.
+const FEED_PROFILES = [
+  { name: 'wget',    headers: { 'User-Agent': 'Wget/1.21.4', 'Accept': '*/*' } },
+  { name: 'curl',    headers: { 'User-Agent': 'curl/8.5.0', 'Accept': '*/*' } },
+  { name: 'browser', headers: {
+      'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      'Accept-Language': 'cs,en;q=0.9',
+      'Accept-Encoding': 'gzip, deflate',
+    } },
+];
+
+async function fetchFeed(u) {
+  for (const prof of FEED_PROFILES) {
+    try {
+      const { status, headers, buf: raw } = await httpGet(u, prof.headers);
+      let buf = raw;
+      const enc = (headers['content-encoding'] || '').toLowerCase();
+      try {
+        if (enc.includes('gzip') || (buf.length > 1 && buf[0] === 0x1f && buf[1] === 0x8b)) buf = zlib.gunzipSync(buf);
+        else if (enc.includes('deflate')) buf = zlib.inflateSync(buf);
+      } catch (e) { console.log('[epg] decompress failed: ' + e.message); }
+      console.log(`[epg] GET ${u} [${prof.name}] → HTTP ${status}, ct=${headers['content-type'] || '?'}, enc=${enc || 'none'}, raw=${raw.length}b, decoded=${buf.length}b`);
+      if (status >= 400 || !buf.length) continue;
+      return { buf, contentType: headers['content-type'] || '' };
+    } catch (e) { console.log(`[epg] fetch failed ${u} [${prof.name}]: ${e.message}`); }
+  }
+  return null;
+}
+
+// Decode an XML Buffer to a string, honoring its charset (handles Czech
+// windows-1250 / iso-8859-2 feeds, not just UTF-8).
+function decodeXml(buf, contentType) {
+  let enc = (String(contentType).match(/charset=([\w-]+)/i) || [])[1];
+  if (!enc) {
+    const head = buf.slice(0, 300).toString('latin1');
+    enc = (head.match(/encoding=["']([\w-]+)["']/i) || [])[1];
+  }
+  enc = (enc || 'utf-8').toLowerCase();
+  if (['utf-8', 'utf8', 'us-ascii', 'ascii'].includes(enc)) return buf.toString('utf8');
+  try { return new TextDecoder(enc).decode(buf); }
+  catch { return buf.toString('utf8'); }
+}
+
+// ── HEVC detection ──────────────────────────────────────────────────────────
+function detectHEVC(content, targetUrl) {
+  if (/hevc|hvc|h265/i.test(targetUrl)) return true;
+  // Optional: hosts whose streams are HEVC unless the URL says _avc_ (config.json "hevcHosts").
+  if ((CFG.hevcHosts || []).some(h => targetUrl.includes(h)) && !/_avc_/i.test(targetUrl)) return true;
+  for (const m of (content.match(/CODECS="([^"]+)"/gi) || [])) {
+    if (/hev1|hvc1|dvh1|dvhe/i.test(m)) return true;
+  }
+  return false;
+}
+
+// ── M3U8 rewriters ──────────────────────────────────────────────────────────
+function rewriteM3U8(content, baseUrl) {
+  const base = new URL(baseUrl);
+  return content.split('\n').map(line => {
+    const t = line.trim();
+    if (!t || t.startsWith('#')) return line;
+    try { return PROXY_BASE + encodeURIComponent(new URL(t, base).href); }
+    catch { return line; }
+  }).join('\n');
+}
+function rewriteM3U8ForFFmpeg(content, baseUrl) {
+  const base = new URL(baseUrl);
+  return content.split('\n').map(line => {
+    const t = line.trim();
+    if (!t || t.startsWith('#')) return line;
+    try { return `http://localhost:${PORT}/rawproxy?url=` + encodeURIComponent(new URL(t, base).href); }
+    catch { return line; }
+  }).join('\n');
+}
+
+// ── Live transcode job manager ──────────────────────────────────────────────
+const txJobs = new Map();
+
+function urlHash(s) {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = (Math.imul(h, 33) ^ s.charCodeAt(i)) >>> 0;
+  return h.toString(16);
+}
+
+function touchJob(id) {
+  const j = txJobs.get(id); if (!j) return;
+  clearTimeout(j.timer);
+  j.timer = setTimeout(() => stopJob(id), 50000);
+}
+
+function stopJob(id) {
+  const j = txJobs.get(id); if (!j) return;
+  console.log(`[tx] stopping ${id}`);
+  try { j.proc.kill('SIGTERM'); } catch {}
+  setTimeout(() => { try { fs.rmSync(j.dir, { recursive: true, force: true }); } catch {} }, 2000);
+  txJobs.delete(id);
+}
+
+async function getOrStartJob(sourceUrl) {
+  const id = urlHash(sourceUrl);
+  if (txJobs.has(id)) { touchJob(id); return id; }
+
+  const dir = path.join(os.tmpdir(), `iptv-${id}`);
+  fs.mkdirSync(dir, { recursive: true });
+
+  const ffInput = `http://localhost:${PORT}/rawproxy?url=` + encodeURIComponent(sourceUrl);
+
+  const proc = spawn(FFMPEG, [
+    '-loglevel',             'warning',
+    '-fflags',               '+genpts+discardcorrupt',
+    '-reconnect',            '1',
+    '-reconnect_streamed',   '1',
+    '-reconnect_delay_max',  '3',
+    '-i',                    ffInput,
+    '-map',                  '0:v:0',
+    '-map',                  '0:a:0?',
+    ...(HW_ENCODER
+      ? ['-c:v', HW_ENCODER, '-b:v', '4000k', '-realtime', 'true']
+      : ['-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency', '-crf', '23']),
+    '-c:a',                  'aac',
+    '-b:a',                  '192k',
+    '-ar',                   '48000',
+    '-f',                    'hls',
+    '-hls_time',             '2',
+    '-hls_list_size',        '8',
+    '-hls_flags',            'delete_segments+omit_endlist+append_list',
+    '-hls_segment_filename', path.join(dir, 'seg%05d.ts'),
+    path.join(dir, 'stream.m3u8'),
+  ]);
+
+  proc.stderr.on('data', d => {
+    const m = d.toString().trim(); if (m) console.log(`[ff:${id}] ${m.slice(0,120)}`);
+  });
+  proc.on('close', code => { console.log(`[tx] job ${id} exited ${code}`); txJobs.delete(id); });
+
+  const timer = setTimeout(() => stopJob(id), 50000);
+  txJobs.set(id, { proc, dir, timer });
+
+  await new Promise((resolve, reject) => {
+    let n = 0;
+    const t = setInterval(() => {
+      if (fs.existsSync(path.join(dir, 'stream.m3u8'))) { clearInterval(t); resolve(); }
+      else if (++n > 100) { clearInterval(t); reject(new Error('Transcode startup timeout')); }
+    }, 200);
+  });
+
+  console.log(`[tx] started ${id} → ${sourceUrl.slice(0, 70)}`);
+  return id;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  EPG
+// ══════════════════════════════════════════════════════════════════════════════
+
+// Normalized channel-name key — MUST match epgKey() in index.html.
+function epgNorm(s) {
+  return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '').replace(/(hd|fhd|uhd|sd|4k)$/, '');
+}
+
+function decodeEntities(s) {
+  return String(s)
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)))
+    .replace(/&amp;/g, '&');
+}
+
+function hhmmMs(ms) {
+  const d = new Date(ms);
+  return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+
+// Local timezone offset like "+02:00" (server runs in the user's tz = Europe/Prague)
+function localOffsetIso() {
+  const o = -new Date().getTimezoneOffset();
+  const sign = o >= 0 ? '+' : '-';
+  const a = Math.abs(o);
+  return sign + String(Math.floor(a/60)).padStart(2,'0') + ':' + String(a%60).padStart(2,'0');
+}
+
+// XMLTV time "YYYYMMDDHHMMSS +ZZZZ" (offset optional) → ms
+function xmltvToMs(s) {
+  const m = String(s).match(/^\s*(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?\s*([+-]\d{4})?/);
+  if (!m) return NaN;
+  const [, Y, Mo, D, H, Mi, S, tz] = m;
+  let iso = `${Y}-${Mo}-${D}T${H}:${Mi}:${S || '00'}`;
+  iso += tz ? `${tz.slice(0,3)}:${tz.slice(3)}` : localOffsetIso();
+  const t = Date.parse(iso);
+  return isNaN(t) ? NaN : t;
+}
+
+// Parse an XMLTV document → { idToNames, progs }
+function parseXMLTV(xml) {
+  const idToNames = {};
+  const chanRe = /<channel\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/channel>/g;
+  let m;
+  while ((m = chanRe.exec(xml))) {
+    const id = decodeEntities(m[1]);
+    const names = [];
+    const nameRe = /<display-name[^>]*>([\s\S]*?)<\/display-name>/g;
+    let nm;
+    while ((nm = nameRe.exec(m[2]))) {
+      const v = decodeEntities(nm[1].replace(/<[^>]*>/g, '').trim());
+      if (v) names.push(v);
+    }
+    idToNames[id] = names;
+  }
+
+  const progs = {};
+  const progRe = /<programme\b([^>]*)>([\s\S]*?)<\/programme>/g;
+  while ((m = progRe.exec(xml))) {
+    const attrs = m[1];
+    const start = (attrs.match(/\bstart="([^"]+)"/) || [])[1];
+    const stop  = (attrs.match(/\bstop="([^"]+)"/)  || [])[1];
+    const chan  = (attrs.match(/\bchannel="([^"]+)"/) || [])[1];
+    if (!start || !chan) continue;
+    const tm = m[2].match(/<title\b[^>]*>([\s\S]*?)<\/title>/);
+    const title = tm ? decodeEntities(tm[1].replace(/<[^>]*>/g, '').trim()) : '';
+    const cid = decodeEntities(chan);
+    (progs[cid] || (progs[cid] = [])).push({
+      start: xmltvToMs(start),
+      stop:  stop ? xmltvToMs(stop) : null,
+      title,
+    });
+  }
+  for (const k in progs) progs[k].sort((a, b) => a.start - b.start);
+  return { idToNames, progs };
+}
+
+// Given a channel's sorted programme list, derive { current, next }
+function currentNext(arr) {
+  if (!arr || !arr.length) return { current: null, next: null };
+  const now = Date.now();
+  for (let i = 0; i < arr.length; i++) {
+    const p   = arr[i];
+    const end = p.stop != null ? p.stop : (arr[i+1] ? arr[i+1].start : p.start);
+    if (p.start <= now && now < end) {
+      const np = arr[i+1];
+      return {
+        current: { title: p.title || '?', start: hhmmMs(p.start), end: hhmmMs(end) },
+        next:    np ? { title: np.title || '?', start: hhmmMs(np.start) } : null,
+      };
+    }
+  }
+  const nx = arr.find(p => p.start > now);
+  return { current: null, next: nx ? { title: nx.title || '?', start: hhmmMs(nx.start) } : null };
+}
+
+// ── XMLTV feed cache ──────────────────────────────────────────────────────────
+let xmltvCache = null, xmltvCacheTs = 0;
+const XMLTV_TTL = 3 * 60 * 60 * 1000; // 3 h
+
+function mergeInto(merged, parsed) {
+  for (const [id, names] of Object.entries(parsed.idToNames)) {
+    merged.idToNames[id] = merged.idToNames[id]
+      ? [...new Set([...merged.idToNames[id], ...names])] : names.slice();
+  }
+  for (const [id, arr] of Object.entries(parsed.progs)) {
+    merged.progs[id] = (merged.progs[id] || []).concat(arr);
+  }
+}
+
+async function getXMLTV() {
+  const now = Date.now();
+  if (xmltvCache && now - xmltvCacheTs < XMLTV_TTL) return xmltvCache;
+  const merged = { idToNames: {}, progs: {} };
+  let ok = 0;
+
+  // (a) Local XMLTV file (e.g. epg.xml from sledovanitv.mjs) — most reliable.
+  if (XMLTV_FILE) {
+    const lp = path.join(__dirname, XMLTV_FILE);
+    if (fs.existsSync(lp)) {
+      try {
+        const xml = decodeXml(fs.readFileSync(lp), '');
+        if (/<tv[\s>]/.test(xml)) {
+          const parsed = parseXMLTV(xml); mergeInto(merged, parsed); ok++;
+          console.log(`[epg] local ${XMLTV_FILE}: ${Object.keys(parsed.idToNames).length} channels`);
+        } else console.log(`[epg] local ${XMLTV_FILE}: not XMLTV`);
+      } catch (e) { console.log('[epg] local file failed: ' + e.message); }
+    } else console.log(`[epg] local ${XMLTV_FILE}: not found (skipping)`);
+  }
+
+  // (b) Remote feed URL(s) — merge every one that responds with data.
+  for (const u of XMLTV_URLS) {
+    const got = await fetchFeed(u);
+    if (!got) continue;
+    const xml = decodeXml(got.buf, got.contentType);
+    if (!/<tv[\s>]/.test(xml)) {
+      console.log(`[epg] ${u}: not XMLTV (${got.buf.length}b, head: ${xml.slice(0,80).replace(/\s+/g,' ')})`);
+      continue;
+    }
+    const parsed = parseXMLTV(xml); mergeInto(merged, parsed); ok++;
+    console.log(`[epg] XMLTV ${u}: ${Object.keys(parsed.idToNames).length} channels, ${Object.values(parsed.progs).reduce((a, b) => a + b.length, 0)} programmes`);
+  }
+
+  if (!ok) return null;
+  // dedupe + sort merged programmes per channel
+  for (const id in merged.progs) {
+    const seen = new Set();
+    merged.progs[id] = merged.progs[id]
+      .filter(p => { const k = p.start + '|' + p.title; if (seen.has(k)) return false; seen.add(k); return true; })
+      .sort((a, b) => a.start - b.start);
+  }
+  console.log(`[epg] merged ${ok} source(s): ${Object.keys(merged.idToNames).length} channels total`);
+  xmltvCache = merged; xmltvCacheTs = now;
+  return merged;
+}
+
+// ── ceskatelevize.cz schedule API (ČT overlay) ────────────────────────────────
+function fetchJSON(reqUrl, referer) {
+  return new Promise(resolve => {
+    fetchUrl(reqUrl, { 'Referer': referer, 'Accept': 'application/json, */*' }, proxyRes => {
+      let body = ''; proxyRes.setEncoding('utf8');
+      proxyRes.on('data', c => body += c);
+      proxyRes.on('end', () => {
+        try { resolve(JSON.parse(body)); }
+        catch { resolve(null); }
+      });
+    }, () => resolve(null));
+  });
+}
+function parseStopaz(s) {
+  if (!s || typeof s !== 'string') return 0;
+  const [m, sec] = s.split(':').map(Number);
+  return (m || 0) * 60 + (sec || 0);
+}
+function parseScheduleTime(datum, cas) {
+  const mo     = parseInt(datum.split('-')[1], 10);
+  const offset = (mo >= 4 && mo <= 10) ? '+02:00' : '+01:00';
+  return new Date(`${datum}T${cas}:00${offset}`).getTime() / 1000;
+}
+function hhmmSec(unixSec) {
+  const d = new Date(unixSec * 1000);
+  return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+function pickCurrentNextFromSchedule(porady) {
+  if (!Array.isArray(porady) || !porady.length) return { current: null, next: null };
+  const now = Date.now() / 1000;
+  for (let i = 0; i < porady.length; i++) {
+    const p     = porady[i];
+    const start = parseScheduleTime(p.datum, p.cas);
+    const end   = start + parseStopaz(p.stopaz);
+    if (start <= now && now < end) {
+      const np = porady[i + 1];
+      return {
+        current: { title: p.nazvy?.nazev || '?', start: p.cas, end: hhmmSec(end) },
+        next:    np ? { title: np.nazvy?.nazev || '?', start: np.cas } : null,
+      };
+    }
+  }
+  const nx = porady.find(p => parseScheduleTime(p.datum, p.cas) > now);
+  return { current: null, next: nx ? { title: nx.nazvy?.nazev || '?', start: nx.cas } : null };
+}
+function ctDateStr(d) {
+  return d.getDate().toString().padStart(2,'0') + '.' +
+         (d.getMonth() + 1).toString().padStart(2,'0') + '.' +
+         d.getFullYear();
+}
+function fetchSchedule(ch, dateStr) {
+  return fetchJSON(
+    `https://www.ceskatelevize.cz/services-old/programme/xml/schedule.php?user=test&date=${dateStr}&channel=${ch}&json=1`,
+    'https://www.ceskatelevize.cz/'
+  );
+}
+// Returns { <normKey>: {current, next} } for ČT channels that have a current programme.
+async function buildCTEpg() {
+  const now = new Date(), todayStr = ctDateStr(now), result = {};
+  // Fetch all ČT channels in parallel (was sequential — 4× slower).
+  await Promise.all([['ct1','ct1'],['ct2','ct2'],['ct24','ct24'],['ctsport','ct4']].map(async ([key, ch]) => {
+    const raw = await fetchSchedule(ch, todayStr);
+    let r = { current: null, next: null };
+    if (raw?.porad) {
+      r = pickCurrentNextFromSchedule(raw.porad);
+      if (!r.current && raw.porad.length > 0) {
+        const firstStart = parseScheduleTime(raw.porad[0].datum, raw.porad[0].cas);
+        if (Date.now() / 1000 < firstStart) {
+          const yesterday = new Date(now.getTime() - 86400000);
+          const rawY = await fetchSchedule(ch, ctDateStr(yesterday));
+          if (rawY?.porad) r = pickCurrentNextFromSchedule(rawY.porad);
+        }
+      }
+    }
+    if (r.current) result[key] = r;
+  }));
+  return result;
+}
+
+// ── Merge both sources → { <normName>: {current, next} } ──────────────────────
+async function buildEPG() {
+  const result = {};
+  // 1) XMLTV feed → every channel, keyed by each normalized display-name
+  const x = await getXMLTV();
+  if (x) {
+    for (const [id, names] of Object.entries(x.idToNames)) {
+      const cn = currentNext(x.progs[id]);
+      if (!cn.current && !cn.next) continue;
+      for (const n of names) {
+        const k = epgNorm(n);
+        if (k && !result[k]) result[k] = cn;
+      }
+      const ik = epgNorm(id);
+      if (ik && !result[ik]) result[ik] = cn;
+    }
+  }
+  // 2) ceskatelevize.cz fallback — fills ČT channels only where the XMLTV feed
+  //    didn't provide data, so ČT EPG keeps working even if the feed is down.
+  try {
+    const ct = await buildCTEpg();
+    for (const [k, v] of Object.entries(ct)) if (!result[k]) result[k] = v;
+  } catch (e) { console.log('[epg] CT fallback failed: ' + e.message); }
+  return result;
+}
+
+let epgCache = null, epgCacheTs = 0, epgBuilding = null;
+const EPG_TTL = 5 * 60 * 1000;
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  LIVE STATUS  (Twitch / YouTube)
+// ══════════════════════════════════════════════════════════════════════════════
+// Public Twitch web client-id — read-only, used by many open-source tools to ask
+// "is this channel live?" via the GraphQL endpoint. No account/secret needed.
+const TWITCH_WEB_CLIENT_ID = 'kimne78kx3ncx6brgo4mv6wki5h1ko';
+const DESKTOP_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+
+function twitchLive(login) {
+  return new Promise(resolve => {
+    const clean = String(login || '').replace(/[^A-Za-z0-9_]/g, '');
+    if (!clean) { resolve(false); return; }
+    const body = JSON.stringify({ query: `query{user(login:"${clean}"){stream{id}}}` });
+    const req = https.request({
+      hostname: 'gql.twitch.tv', path: '/gql', method: 'POST', timeout: 10000,
+      headers: { 'Client-ID': TWITCH_WEB_CLIENT_ID, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
+    }, r => {
+      let d = ''; r.on('data', c => d += c);
+      r.on('end', () => { try { const j = JSON.parse(d); resolve(!!(j.data && j.data.user && j.data.user.stream)); } catch { resolve(false); } });
+    });
+    req.on('error', () => resolve(false));
+    req.on('timeout', () => { req.destroy(); resolve(false); });
+    req.write(body); req.end();
+  });
+}
+
+async function youtubeLive(sub, ref) {
+  const r = String(ref || '');
+  if (!r) return false;
+  const u = sub === 'channel'
+    ? `https://www.youtube.com/channel/${encodeURIComponent(r)}/live`
+    : `https://www.youtube.com/watch?v=${encodeURIComponent(r)}`;
+  try {
+    const got = await httpGet(u, { 'User-Agent': DESKTOP_UA, 'Accept-Language': 'en-US,en;q=0.9' });
+    const html = got.buf.toString('utf8');
+    // A live watch page carries "isLive":true together with an HLS manifest.
+    return /"isLive"\s*:\s*true/.test(html) && /hlsManifestUrl/.test(html);
+  } catch { return false; }
+}
+
+// Resolve a YouTube @handle / /c/ / /user/ URL to its UC… channelId.
+async function ytResolveChannelId(pageUrl) {
+  try {
+    const got = await httpGet(pageUrl, { 'User-Agent': DESKTOP_UA, 'Accept-Language': 'en-US,en;q=0.9' });
+    const html = got.buf.toString('utf8');
+    const m = html.match(/"(?:channelId|externalId)"\s*:\s*"(UC[\w-]{20,})"/)
+          || html.match(/channel\/(UC[\w-]{20,})/);
+    return m ? m[1] : null;
+  } catch { return null; }
+}
+
+// ── CORS + MIME ─────────────────────────────────────────────────────────────
+const CORS = {
+  'Access-Control-Allow-Origin':  '*',
+  'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+  'Access-Control-Allow-Headers': '*',
+};
+const MIME = { '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css', '.ico':'image/x-icon', '.m3u':'audio/x-mpegurl; charset=utf-8', '.xml':'application/xml; charset=utf-8' };
+
+// ── /tx/<id>/<file> – serve transcoded HLS files ────────────────────────────
+function serveTx(parsed, res) {
+  const parts = parsed.pathname.split('/').filter(Boolean);
+  const id    = parts[1];
+  const file  = parts[2];
+  if (!id || !file) { res.writeHead(400, CORS); res.end('Bad tx path'); return; }
+  touchJob(id);
+  const job = txJobs.get(id);
+  if (!job) { res.writeHead(503, CORS); res.end('Transcode job not running'); return; }
+  const filePath = path.join(job.dir, file);
+
+  if (file.endsWith('.m3u8')) {
+    try {
+      let content = fs.readFileSync(filePath, 'utf8');
+      content = content.split('\n').map(line => {
+        const t = line.trim();
+        if (t && !t.startsWith('#') && t.endsWith('.ts')) return `/tx/${id}/${t}`;
+        return line;
+      }).join('\n');
+      res.writeHead(200, { ...CORS, 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-cache' });
+      res.end(content);
+    } catch { res.writeHead(503, CORS); res.end('Manifest not ready yet'); }
+    return;
+  }
+
+  if (file.endsWith('.ts')) {
+    fs.readFile(filePath, (err, data) => {
+      if (err) { res.writeHead(404, CORS); res.end('Segment not found'); return; }
+      res.writeHead(200, { ...CORS, 'Content-Type': 'video/mp2t', 'Cache-Control': 'max-age=60' });
+      res.end(data);
+    });
+    return;
+  }
+
+  res.writeHead(404, CORS); res.end('Unknown tx file');
+}
+
+// ── Main HTTP server ─────────────────────────────────────────────────────────
+const server = http.createServer(async (req, res) => {
+  const parsed = url.parse(req.url, true);
+
+  if (req.method === 'OPTIONS') { res.writeHead(204, CORS); res.end(); return; }
+
+  if (parsed.pathname.startsWith('/tx/')) { serveTx(parsed, res); return; }
+
+  // /rawproxy?url=... – plain proxy for FFmpeg
+  if (parsed.pathname === '/rawproxy') {
+    const rawUrl = parsed.query.url;
+    if (!rawUrl) { res.writeHead(400, CORS); res.end('Missing ?url='); return; }
+    let targetUrl;
+    try { targetUrl = decodeURIComponent(rawUrl); }
+    catch { res.writeHead(400, CORS); res.end('Bad encoding'); return; }
+
+    fetchUrl(targetUrl, sledovanitvExtraHeaders(targetUrl), (proxyRes) => {
+      const ct    = (proxyRes.headers['content-type'] || '').toLowerCase();
+      const ext   = targetUrl.split('?')[0].split('.').pop().toLowerCase();
+      const isM3U8 = ['m3u8','m3u8s','m3u'].includes(ext) || ct.includes('mpegurl');
+
+      if (isM3U8) {
+        let body = ''; proxyRes.setEncoding('utf8');
+        proxyRes.on('data', c => { body += c; });
+        proxyRes.on('end', () => {
+          res.writeHead(200, { ...CORS, 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-cache' });
+          res.end(rewriteM3U8ForFFmpeg(body, targetUrl));
+        });
+      } else {
+        const outH = { ...CORS, 'Content-Type': ct || 'video/mp2t' };
+        if (proxyRes.headers['content-length']) outH['Content-Length'] = proxyRes.headers['content-length'];
+        res.writeHead(proxyRes.statusCode || 200, outH);
+        proxyRes.pipe(res);
+      }
+    }, err => {
+      if (!res.headersSent) { res.writeHead(502, CORS); res.end('rawproxy error: ' + err.message); }
+    });
+    return;
+  }
+
+  // /proxy?url=... – proxy + optional HEVC detection/launch
+  if (parsed.pathname === '/proxy') {
+    const rawUrl = parsed.query.url;
+    if (!rawUrl) { res.writeHead(400, CORS); res.end('Missing ?url='); return; }
+    let targetUrl;
+    try { targetUrl = decodeURIComponent(rawUrl); }
+    catch { res.writeHead(400, CORS); res.end('Bad encoding'); return; }
+
+    const fwdHeaders = { ...sledovanitvExtraHeaders(targetUrl) };
+    if (req.headers.range) fwdHeaders['Range'] = req.headers.range;
+
+    fetchUrl(targetUrl, fwdHeaders, async (proxyRes) => {
+      const ct    = (proxyRes.headers['content-type'] || '').toLowerCase();
+      const ext   = targetUrl.split('?')[0].split('.').pop().toLowerCase();
+      const isM3U8 = ['m3u8','m3u8s','m3u'].includes(ext) ||
+                     ct.includes('mpegurl') || ct.includes('x-mpegurl');
+
+      if (isM3U8) {
+        let body = ''; proxyRes.setEncoding('utf8');
+        proxyRes.on('data', c => { body += c; });
+        proxyRes.on('end', async () => {
+          if (detectHEVC(body, targetUrl) && FFMPEG) {
+            try {
+              const id = await getOrStartJob(targetUrl);
+              const manifest = [
+                '#EXTM3U',
+                '#EXT-X-VERSION:3',
+                `#EXT-X-STREAM-INF:BANDWIDTH=2000000,CODECS="avc1.42c01f,mp4a.40.2"`,
+                `/tx/${id}/stream.m3u8`,
+              ].join('\n');
+              res.writeHead(200, { ...CORS, 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-cache' });
+              res.end(manifest);
+            } catch(e) {
+              console.error('Transcode start failed:', e.message);
+              res.writeHead(503, CORS); res.end('Transcode failed: ' + e.message);
+            }
+          } else {
+            res.writeHead(200, { ...CORS, 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-cache' });
+            res.end(rewriteM3U8(body, targetUrl));
+          }
+        });
+        return;
+      }
+
+      const outH = { ...CORS, 'Content-Type': ct || 'video/mp2t' };
+      if (proxyRes.headers['content-length']) outH['Content-Length'] = proxyRes.headers['content-length'];
+      if (proxyRes.headers['content-range'])  outH['Content-Range']  = proxyRes.headers['content-range'];
+      if (proxyRes.headers['accept-ranges'])  outH['Accept-Ranges']  = proxyRes.headers['accept-ranges'];
+      res.writeHead(proxyRes.statusCode || 200, outH);
+      proxyRes.pipe(res);
+    }, err => {
+      console.error('Upstream:', err.message, targetUrl.slice(0,80));
+      if (!res.headersSent) { res.writeHead(502, CORS); res.end('Upstream error: ' + err.message); }
+    });
+    return;
+  }
+
+  // /epg/channels – debug: list every channel in the XMLTV feed + match key
+  if (parsed.pathname === '/epg/channels') {
+    const x = await getXMLTV();
+    const lines = [];
+    if (!x) {
+      lines.push('No XMLTV feed loaded. URLs tried:\n  ' + XMLTV_URLS.join('\n  '));
+    } else {
+      lines.push(`Feed channels: ${Object.keys(x.idToNames).length}   (URLs: ${XMLTV_URLS.join(', ')})`);
+      lines.push('display-name(s)  |  [id]  |  norm-key  |  #programmes');
+      lines.push('─'.repeat(80));
+      for (const [id, names] of Object.entries(x.idToNames)) {
+        const n = x.progs[id]?.length || 0;
+        lines.push(`${(names.join(' / ') || '(no name)')}  |  [${id}]  |  ${epgNorm(names[0] || id)}  |  ${n}`);
+      }
+    }
+    res.writeHead(200, { ...CORS, 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end(lines.sort().join('\n'));
+    return;
+  }
+
+  // /livecheck?kind=twitch|youtube&sub=video|channel&ref=… – is this stream live?
+  if (parsed.pathname === '/livecheck') {
+    const { kind, sub, ref } = parsed.query;
+    let live = false;
+    try {
+      if (kind === 'twitch')       live = await twitchLive(ref);
+      else if (kind === 'youtube') live = await youtubeLive(sub, ref);
+    } catch (e) { console.log('[live] check failed: ' + e.message); }
+    res.writeHead(200, { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+    res.end(JSON.stringify({ live }));
+    return;
+  }
+
+  // /yt-resolve?url=… – turn a YouTube @handle / /c/ / /user/ URL into a UC… id
+  if (parsed.pathname === '/yt-resolve') {
+    let target = '';
+    try { target = decodeURIComponent(parsed.query.url || ''); } catch {}
+    const channelId = target ? await ytResolveChannelId(target) : null;
+    res.writeHead(200, { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+    res.end(JSON.stringify({ channelId }));
+    return;
+  }
+
+  // /epg – current + next programme for every channel (5 min cache)
+  if (parsed.pathname === '/epg') {
+    const now = Date.now();
+    if (now - epgCacheTs > EPG_TTL && !epgBuilding) {
+      epgBuilding = buildEPG()
+        .then(d => { epgCache = d; epgCacheTs = Date.now(); })
+        .catch(e => console.error('[epg] build failed (keeping stale cache):', e.message))
+        .finally(() => { epgBuilding = null; });
+      // First ever request: wait for the build; later requests get stale data instantly.
+      if (!epgCache) await epgBuilding;
+    }
+    res.writeHead(200, { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+    res.end(JSON.stringify(epgCache || {}));
+    return;
+  }
+
+  // Static files
+  const safePath = parsed.pathname === '/' ? '/index.html' : parsed.pathname;
+  const filePath = path.normalize(path.join(__dirname, safePath));
+  if (!filePath.startsWith(__dirname + path.sep) && filePath !== __dirname) {
+    res.writeHead(403); res.end(); return;
+  }
+  fs.readFile(filePath, (err, data) => {
+    if (err) { res.writeHead(404); res.end('Not found'); return; }
+    const ext = path.extname(filePath);
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', ...CORS });
+    res.end(data);
+  });
+});
+
+server.listen(PORT, '127.0.0.1', () => {
+  console.log('\n📺  IPTV CZ ready');
+  console.log(`\n   → \x1b[1;36mhttp://localhost:${PORT}\x1b[0m`);
+  console.log(`   EPG feed: ${XMLTV_URLS.join(', ')}`);
+  console.log(`   Debug:    http://localhost:${PORT}/epg/channels\n`);
+  console.log('   Ctrl+C to stop.\n');
+});

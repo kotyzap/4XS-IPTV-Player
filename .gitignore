@@ -1,0 +1,12 @@
+# personal / local-only
+config.json
+channels.js
+_archive_sledovanitv/
+*.bak-*
+index.v1.html
+IPTV.zip
+epg.xml
+playlist.m3u
+# system
+.DS_Store
+node_modules/

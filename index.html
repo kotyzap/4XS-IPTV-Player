@@ -86,7 +86,8 @@ body.idle #top{transform:translateY(-12px)}
   font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2))}
 .b-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
 .b-title{display:flex;align-items:center;gap:8px;min-width:0}
-#b-name{font-size:22px;font-weight:700;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#b-badges{display:flex;gap:6px;min-width:0;overflow:hidden}
+#b-name{flex-shrink:0;max-width:70%;font-size:22px;font-weight:700;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip{font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--muted);color:var(--text2);white-space:nowrap}
 .chip.hevc{color:var(--accent2)} .chip.good{color:var(--live)} .chip.slow{color:var(--warn)} .chip.bad{color:var(--dead)}
 .b-epg{display:flex;gap:10px;align-items:baseline;min-width:0}
@@ -166,6 +167,23 @@ body.settings-open #settings{transform:none}
 .stat{border-radius:12px;background:var(--muted);padding:10px;text-align:center}
 .stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
 .stat span{font-size:11px;color:var(--text2)}
+/* ── phones ── */
+@media (max-width:700px){
+  #top{top:8px;left:8px;right:8px;gap:6px}
+  .pill{height:36px;padding:0 10px;gap:6px}
+  .brand{font-size:14px} .brand b{display:none}
+  #clock,#sched,#hint{display:none!important}
+  #health-btn{font-size:12px} #health-btn svg{width:18px;height:18px} .hl{display:none}
+  .iconbar{height:36px;padding:0 3px} .ib{width:30px;height:30px;font-size:15px}
+  #bar{bottom:10px;width:calc(100% - 16px);border-radius:20px;padding:10px 12px;gap:10px}
+  #b-num{min-width:44px;height:44px;border-radius:13px;font-size:21px}
+  #b-name{font-size:17px} #b-now{font-size:13px} #b-next{display:none}
+  #b-badges .chip:first-child{display:none}
+  .b-actions .ib{width:34px;height:34px;font-size:16px}
+  #guide,#settings{top:52px;bottom:8px;left:8px;right:8px;width:auto}
+  #numpad,#toast{top:52px}
+  .cell .lbl{font-size:11px;padding:3px 8px;left:6px;bottom:6px}
+}
 #file-banner{display:none;position:absolute;top:0;left:0;right:0;z-index:50;background:#854d0e;color:#fef9c3;padding:8px;text-align:center;font-size:13px}
 #file-banner.show{display:block}
 </style>
@@ -428,7 +446,7 @@ function updateHealth(done, total) {
   const frac = checking ? done / Math.max(1, total) : live / Math.max(1, channels.length);
   $('ring').style.strokeDashoffset = 94.25 * (1 - frac);
   $('ring').style.stroke = checking ? 'var(--warn)' : 'var(--live)';
-  $('health-txt').textContent = checking ? `Checking ${done}/${total}` : `${live}/${channels.length} live`;
+  $('health-txt').innerHTML = checking ? `<span class="hl">Checking </span>${done}/${total}` : `${live}/${channels.length}<span class="hl"> live</span>`;
   $('st-live').textContent = live; $('st-dead').textContent = dead;
   const ms = channels.filter(c => c.ms).map(c => c.ms).sort((a, b) => a - b);
   $('st-ms').textContent = ms.length ? ms[ms.length >> 1] : '–';

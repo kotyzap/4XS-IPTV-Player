@@ -40,9 +40,12 @@ h2{font-size:34px;letter-spacing:-.8px;line-height:1.15;margin-bottom:10px}
 .feats{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin-top:32px}
 .f{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
 .f .i{font-size:26px} .f h3{font-size:17px;margin:8px 0 4px} .f p{color:var(--text2);font-size:15px}
-.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:28px 0 18px}
-.tab{padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text2);font-weight:600;font-size:14px;cursor:pointer}
-.tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.tour{display:grid;grid-template-columns:repeat(2,1fr);gap:28px;margin-top:28px}
+@media(max-width:760px){.tour{grid-template-columns:1fr}}
+.tour .shot{border-radius:14px;box-shadow:0 18px 50px rgba(15,23,42,.18)}
+figcaption{color:var(--text2);font-size:15px;margin-top:12px;line-height:1.5}
+figcaption b{color:var(--text)}
+figcaption kbd{min-width:0;padding:1px 6px;font-size:12px}
 .cap{color:var(--text2);font-size:15px;margin-top:14px;text-align:center}
 .keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:26px}
 .k{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:15px}
@@ -96,14 +99,16 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 
 <section id="tour"><div class="wrap">
   <h2>A quick tour</h2>
-  <div class="tabs" id="tabs">
-    <button class="tab on" data-s="guide">Channel guide</button>
-    <button class="tab" data-s="multiview">2×2 multiview</button>
-    <button class="tab" data-s="settings">Settings & health</button>
-    <button class="tab" data-s="dark">Dark theme</button>
+  <div class="tour">
+    <figure><div class="shot"><img src="screenshots/guide.jpg" alt="Channel guide" width="1600" height="900" loading="lazy"></div>
+      <figcaption><b>Channel guide</b> — slide in with <kbd>G</kbd> or by touching the left edge. Green dots and response times come from the health checker.</figcaption></figure>
+    <figure><div class="shot"><img src="screenshots/multiview.jpg" alt="2×2 multiview" width="1600" height="900" loading="lazy"></div>
+      <figcaption><b>2×2 multiview</b> — four live channels at once. The focused tile has the sound; double-click a tile to watch it full screen.</figcaption></figure>
+    <figure><div class="shot"><img src="screenshots/settings.jpg" alt="Settings and stream health" width="1600" height="900" loading="lazy"></div>
+      <figcaption><b>Settings & health</b> — stream health at a glance, picture fit, start screen, Twitch / YouTube, M3U and iptv-org playlists.</figcaption></figure>
+    <figure><div class="shot"><img src="screenshots/dark.jpg" alt="Dark theme" width="1600" height="900" loading="lazy"></div>
+      <figcaption><b>Dark theme</b> — every overlay follows light / dark. Here the guide is sorted by fastest stream.</figcaption></figure>
   </div>
-  <div class="shot"><img id="tour-img" src="screenshots/guide.jpg" alt="Channel guide" width="1600" height="900"></div>
-  <p class="cap" id="tour-cap">Slide in with <b>G</b> or by touching the left edge. Green dots and response times come from the health checker.</p>
 </div></section>
 
 <section><div class="wrap">
@@ -161,19 +166,6 @@ var BASE_CHANNELS = [
 </div></footer>
 
 <script>
-const caps = {
-  guide: 'Slide in with <b>G</b> or by touching the left edge. Green dots and response times come from the health checker.',
-  multiview: 'Four live channels at once. The focused tile has the sound; double-click any tile to watch it full screen.',
-  settings: 'Stream health at a glance, picture fit, Twitch / YouTube, M3U import and iptv-org playlists.',
-  dark: 'Every overlay follows the light / dark theme. Here the guide is sorted by fastest stream.'
-};
-document.getElementById('tabs').onclick = e => {
-  const t = e.target.closest('.tab'); if (!t) return;
-  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
-  document.getElementById('tour-img').src = 'screenshots/' + t.dataset.s + '.jpg';
-  document.getElementById('tour-img').alt = t.textContent;
-  document.getElementById('tour-cap').innerHTML = caps[t.dataset.s];
-};
 const root = document.documentElement;
 try { const s = localStorage.getItem('theme'); if (s) root.dataset.theme = s; } catch {}
 document.getElementById('theme').onclick = () => {

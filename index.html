@@ -308,6 +308,7 @@ const RELAY = IS_LOCAL ? null : (window.PROXY_BASE || null);
 const PROXY = IS_LOCAL ? location.origin + '/proxy?url=' : (RELAY ? location.origin + RELAY : null);
 if (IS_FILE) $('file-banner').classList.add('show');
 if (!IS_LOCAL && !IS_FILE && !RELAY) $('web-note').hidden = false;
+const viaProxy = u => PROXY && !u.includes('/proxy?url=') ? PROXY + encodeURIComponent(u) : u;
 function makeLoader() {
   if (!PROXY) return undefined;
   const Base = Hls.DefaultConfig.loader;
@@ -325,6 +326,7 @@ let favs = new Set(LS.get('iptv-favs', []));
 let homeUrl = LS.get('iptv-home', null);
 let userMuted = LS.get('iptv-muted', false), unlocked = false;
 const video = $('video'), embed = $('embed'), player = $('player');
+document.querySelectorAll('video').forEach(v => { v.disableRemotePlayback = true; v.playsInline = true; });
 
 // ── EPG ─────────────────────────────────────────────────────────────────────
 let epg = {};
@@ -539,7 +541,7 @@ function play(id) {
       msg('📡', `<b>${esc(ch.n)}</b> is offline right now<br><small>↑↓ to try another channel</small>`); setStatus(ch, 'dead');
     });
   } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-    video.src = ch.u; video.addEventListener('loadedmetadata', ok, { once: true });
+    video.src = viaProxy(ch.u); video.addEventListener('loadedmetadata', ok, { once: true });
     video.addEventListener('error', () => { msg('📡', 'Stream unavailable'); setStatus(ch, 'dead'); }, { once: true });
   }
 }
@@ -724,6 +726,12 @@ function loadCell(i, ch, save = true) {
   const c = cellEl(i); c.querySelector('.lbl').textContent = `${ch.num}  ${ch.n}`; c.querySelector('.ph').style.display = 'none';
   if (ch.kind) { c.classList.add('embed'); c.querySelector('iframe').src = embedUrl(ch, i !== gridFocus); return; }
   const v = c.querySelector('video');
+  if (!Hls.isSupported()) {   // native HLS (e.g. iPhone without Media Source)
+    v.src = viaProxy(ch.u);
+    v.addEventListener('loadedmetadata', () => { applyMute(); v.play().catch(() => {}); setStatus(ch, 'live'); }, { once: true });
+    v.addEventListener('error', () => { c.querySelector('.ph').style.display = ''; c.querySelector('.ph').textContent = `${ch.n} is offline`; setStatus(ch, 'dead'); }, { once: true });
+    return;
+  }
   const cfg = { enableWorker: true, lowLatencyMode: true, maxBufferLength: 20 }; const L = makeLoader(); if (L) cfg.loader = L;
   const h = new Hls(cfg); h.loadSource(ch.u); h.attachMedia(v);
   h.on(Hls.Events.MANIFEST_PARSED, () => { applyMute(); v.play().catch(() => {}); setStatus(ch, 'live'); });

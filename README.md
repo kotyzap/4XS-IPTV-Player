@@ -52,6 +52,12 @@ playback — **https + CORS**: the built-in free channels and any compatible M3U
 The hosted copy is deployed to Cloudflare Workers static assets (`npx wrangler deploy`, see `wrangler.jsonc`);
 `.assetsignore` allow-lists `index.html` and `channels.example.js` only.
 
+**Private area (optional).** `worker.js` adds `/me/`: your own channel list (stored in Workers KV, not in the
+repo) played through a small HLS relay, so plain-http streams work on the https site. It is unlocked by a
+secret key (`wrangler secret put ME_KEY`, then open `/me?key=…` once — a cookie remembers you). In this mode
+the video passes through Cloudflare's edge, not through your own computer. HEVC channels need a browser
+that decodes HEVC (Safari, Chrome on Mac/Windows).
+
 ## Quick start
 
 ```bash

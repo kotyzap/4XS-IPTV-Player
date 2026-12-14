@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>IPTV CZ v2.0</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.4.12/hls.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
 :root{
   --glass: rgba(255,255,255,.66); --glass-strong: rgba(255,255,255,.82); --edge: rgba(255,255,255,.65);
@@ -303,9 +303,11 @@ liveStreams.forEach(c => addChannel(c, 'live'));
 // ── proxy ───────────────────────────────────────────────────────────────────
 const IS_FILE = location.protocol === 'file:';
 const IS_LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
-const PROXY = IS_LOCAL ? location.origin + '/proxy?url=' : null;
+// Local server proxy, or the private relay of the hosted version (/me/), or none (streams play directly).
+const RELAY = IS_LOCAL ? null : (window.PROXY_BASE || null);
+const PROXY = IS_LOCAL ? location.origin + '/proxy?url=' : (RELAY ? location.origin + RELAY : null);
 if (IS_FILE) $('file-banner').classList.add('show');
-if (!IS_LOCAL && !IS_FILE) $('web-note').hidden = false;
+if (!IS_LOCAL && !IS_FILE && !RELAY) $('web-note').hidden = false;
 function makeLoader() {
   if (!PROXY) return undefined;
   const Base = Hls.DefaultConfig.loader;
@@ -373,7 +375,7 @@ async function probe(ch) {
   const t0 = performance.now();
   try {
     // Local: plain pass-through proxy (never starts a transcode). Web: straight to the stream (needs https + CORS).
-    let r = await fetchT(IS_LOCAL ? '/rawproxy?url=' + encodeURIComponent(ch.u) : ch.u, 9000);
+    let r = await fetchT(IS_LOCAL ? '/rawproxy?url=' + encodeURIComponent(ch.u) : RELAY ? RELAY + encodeURIComponent(ch.u) : ch.u, 9000);
     if (!r.ok) return { ok: false };
     let txt = await r.text();
     if (!txt.includes('#EXTM3U')) return { ok: false };
@@ -692,6 +694,16 @@ renderStartSeg();
 
 // ── 2×2 MULTIVIEW ───────────────────────────────────────────────────────────
 const GRID_DEFAULT_NAMES = ['ČT24', 'CNN Prima News', 'ČT 1', 'ČT Sport'];
+const GRID_FALLBACK_NAMES = ['Óčko', 'Óčko Expres', 'Óčko Gold', 'Óčko Black', 'Óčko Star'];
+// Default 2×2: the four ČT/CNN channels if available, else Óčko channels, else the first working channels.
+function gridDefaults() {
+  const ok = c => c && c.status !== 'dead' && !c.kind, out = [];
+  const add = c => { if (ok(c) && out.length < 4 && !out.includes(c)) out.push(c); };
+  GRID_DEFAULT_NAMES.forEach(n => add(channels.find(c => c.n === n)));
+  if (out.length < 4) { out.length = 0; GRID_FALLBACK_NAMES.forEach(n => add(channels.find(c => c.n === n))); }
+  channels.forEach(add);
+  return [0, 1, 2, 3].map(i => out[i]?.u || null);
+}
 let gridOn = false, gridFocus = 0, preGridId = null;
 const gridHls = [null, null, null, null], gridCells = LS.get('iptv-grid', [null, null, null, null]);
 const cellEl = i => document.querySelector(`.cell[data-i="${i}"]`);
@@ -726,8 +738,8 @@ let quietGrid = false;
 function enterGrid() {
   preGridId = activeId; gridOn = true; stopPlayback(); hideMsg();
   player.style.display = 'none'; $('grid').classList.add('on'); $('grid-btn').classList.add('on'); $('bar').classList.add('empty');
-  const defaults = GRID_DEFAULT_NAMES.map(n => channels.find(c => c.n === n)?.u || null);
-  const urls = gridCells.some(Boolean) ? [...gridCells] : defaults;
+  const saved = gridCells.some(u => u && channels.some(c => c.u === u && c.status !== 'dead'));
+  const urls = saved ? [...gridCells] : gridDefaults();
   urls.forEach((u, i) => { const ch = u && channels.find(c => c.u === u); if (ch) loadCell(i, ch, false); else gridCells[i] = null; });
   focusCell(0); if (!quietGrid) toast('⊞ Multiview — pick channels from the guide, double-click a tile to go full');
 }
@@ -839,7 +851,7 @@ setTimeout(fetchEPG, 600); setInterval(fetchEPG, 5 * 60e3);
 setTimeout(checkAll, 1500); setInterval(() => { if (!checking) checkAll(); }, 15 * 60e3);
 $('clock').textContent = new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
 const start = channels.find(c => c.u === homeUrl) || channels.find(c => c.n === 'ČT24') || channels[0];
-const canGrid = gridCells.some(u => u && channels.some(c => c.u === u)) || GRID_DEFAULT_NAMES.some(n => channels.some(c => c.n === n));
+const canGrid = channels.filter(c => !c.kind).length >= 2;
 if (startMode === 'grid' && canGrid) { activeId = start ? start.id : null; quietGrid = true; enterGrid(); quietGrid = false; preGridId = start ? start.id : null; }
 else if (start) play(start.id); else msg('📺', 'No channels yet — press <b>S</b> to load an M3U playlist or an iptv-org list');
 if (!LS.get('iptv-hint-seen', false)) { $('hint').classList.add('on'); setTimeout(() => { $('hint').classList.remove('on'); LS.set('iptv-hint-seen', true); }, 9000); }

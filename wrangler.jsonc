@@ -1,9 +1,15 @@
-// Hosted web version at https://iptv.4xs.dev — static files only, no proxy:
-// video streams go straight from each broadcaster to the viewer's browser.
+// Hosted web version at https://iptv.4xs.dev
+//   /     public player — static files only; streams go straight from each broadcaster to the viewer.
+//   /me/  private player — your channel list (KV) + HLS relay, unlocked by the ME_KEY secret.
 // Deploy: npx wrangler deploy
+// Private list: npx wrangler kv key put --binding PRIVATE --remote channels.js --path channels.js
+// Key:          npx wrangler secret put ME_KEY   → then open https://iptv.4xs.dev/me?key=<ME_KEY> once
 {
   "name": "iptv-4xs",
+  "main": "worker.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "." },
+  "workers_dev": false,
+  "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/me", "/me/*"] },
+  "kv_namespaces": [{ "binding": "PRIVATE", "id": "41dc18280a514769a40d8d3e4085e6ad" }],
   "routes": [{ "pattern": "iptv.4xs.dev", "custom_domain": true }]
 }

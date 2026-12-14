@@ -11,3 +11,4 @@ playlist.m3u
 .DS_Store
 node_modules/
 .wrangler/
+.me-key

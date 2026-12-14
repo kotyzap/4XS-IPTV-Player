@@ -168,7 +168,7 @@ body.settings-open #settings{transform:none}
 .stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
 .stat span{font-size:11px;color:var(--text2)}
 /* ── phones ── */
-@media (max-width:700px){
+@media (max-width:700px), (max-height:500px){
   #top{top:8px;left:8px;right:8px;gap:6px}
   .pill{height:36px;padding:0 10px;gap:6px}
   .brand{font-size:14px} .brand b{display:none}
@@ -178,7 +178,7 @@ body.settings-open #settings{transform:none}
   #bar{bottom:10px;width:calc(100% - 16px);border-radius:20px;padding:10px 12px;gap:10px}
   #b-num{min-width:44px;height:44px;border-radius:13px;font-size:21px}
   #b-name{font-size:17px} #b-now{font-size:13px} #b-next{display:none}
-  #b-badges .chip:first-child{display:none}
+  #b-badges .chip:not(.hevc):not(.good):not(.slow):not(.bad){display:none}
   .b-actions .ib{width:34px;height:34px;font-size:16px}
   #guide,#settings{top:52px;bottom:8px;left:8px;right:8px;width:auto}
   #numpad,#toast{top:52px}
@@ -583,7 +583,7 @@ $('b-mute').onclick = toggleMute;
 // ── INFO BANNER ─────────────────────────────────────────────────────────────
 function updateBar() {
   const ch = channels.find(c => c.id === activeId);
-  $('bar').classList.toggle('empty', !ch); if (!ch) return;
+  $('bar').classList.toggle('empty', !ch || gridOn); if (!ch) return;
   $('b-num').textContent = ch.num; $('b-name').textContent = ch.n;
   $('b-badges').innerHTML = `<span class="chip">${esc(cats(ch)[0])}</span>`
     + (ch.res ? `<span class="chip">${ch.res}p</span>` : '')

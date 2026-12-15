@@ -53,6 +53,21 @@ input,select{font:inherit;color:var(--text)}
 .cell .lbl{position:absolute;left:10px;bottom:10px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;color:#fff;background:rgba(0,0,0,.45);backdrop-filter:blur(10px);pointer-events:none}
 .cell .x{position:absolute;top:10px;right:10px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.5);color:#fff;opacity:0;transition:opacity .15s}
 .cell:hover .x{opacity:1}
+.cell .tosd{position:absolute;left:10px;right:10px;bottom:10px;border-radius:16px;padding:9px 10px;display:flex;gap:10px;align-items:center;
+  opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s;pointer-events:none;z-index:2}
+.cell:hover .tosd{opacity:1;transform:none;pointer-events:auto}
+.cell .tosd:empty{display:none}
+.cell .lbl{transition:opacity .2s} .cell:hover .lbl{opacity:0}
+.t-num{min-width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:17px;font-variant-numeric:tabular-nums}
+.t-main{flex:1;min-width:0}
+.t-name{font-weight:700;font-size:14px;display:flex;gap:6px;align-items:center;white-space:nowrap;overflow:hidden}
+.t-name .chip{font-size:10px;padding:2px 7px}
+.t-epg{font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.t-epg span{opacity:.75;margin-left:4px;font-variant-numeric:tabular-nums}
+.tosd .prog{height:3px;margin-top:5px}
+.t-act{display:flex;gap:2px}
+.t-act button{width:32px;height:32px;border-radius:50%;font-size:15px}
+.t-act button:hover{background:var(--hover)}
 .cell .mute{position:absolute;top:10px;left:10px;font-size:12px;color:#fff;opacity:.7;pointer-events:none}
 .cell.focused .mute{display:none}
 /* ── OSD visibility ── */
@@ -359,7 +374,7 @@ function progPct(cur) {
 }
 async function fetchEPG() {
   if (!IS_LOCAL) return;
-  try { const r = await fetch('/epg'); if (r.ok) { epg = await r.json(); renderList(); updateBar(); } } catch {}
+  try { const r = await fetch('/epg'); if (r.ok) { epg = await r.json(); renderList(); updateBar(); if (gridOn) renderAllCellOSD(); } } catch {}
 }
 
 // ── monogram colours ────────────────────────────────────────────────────────
@@ -437,7 +452,7 @@ async function checkAll() {
   await Promise.all(Array.from({ length: 6 }, worker));
   if (run !== checkRun) return;
   checking = false; LS.set('iptv-health', health);
-  updateHealth(done, channels.length); renderList(); updateBar();
+  updateHealth(done, channels.length); renderList(); updateBar(); if (gridOn) renderAllCellOSD();
   toast(`✓ Check done — ${channels.filter(c => c.status === 'live').length} of ${channels.length} working`);
 }
 function stopCheck() { checkRun++; checking = false; channels.forEach(c => { if (c.status === 'checking') c.status = 'unknown'; }); updateHealth(); renderList(); }
@@ -575,6 +590,7 @@ function applyMute() {
   video.muted = userMuted || !unlocked;
   $('b-mute').textContent = video.muted ? '🔇' : '🔊';
   gridCells.forEach((c, i) => { const v = cellEl(i).querySelector('video'); v.muted = video.muted || i !== gridFocus; });
+  if (typeof gridOn !== 'undefined' && gridOn) renderAllCellOSD();
 }
 function unlock() { if (!unlocked) { unlocked = true; applyMute(); } }
 function toggleMute() { unlocked = true; userMuted = !video.muted ? true : false; LS.set('iptv-muted', userMuted); applyMute(); toast(userMuted ? '🔇 Muted' : '🔊 Sound on'); }
@@ -727,21 +743,36 @@ function gridDefaults() {
 let gridOn = false, gridFocus = 0, preGridId = null;
 const gridHls = [null, null, null, null], gridCells = LS.get('iptv-grid', [null, null, null, null]);
 const cellEl = i => document.querySelector(`.cell[data-i="${i}"]`);
+// Per-tile OSD (shown on hover): number, name, tags, programme, sound + full-screen buttons.
+document.querySelectorAll('.cell').forEach(c => c.insertAdjacentHTML('beforeend', '<div class="tosd glass"></div>'));
+function renderCellOSD(i) {
+  const el = cellEl(i).querySelector('.tosd'), u = gridCells[i], ch = u && channels.find(c => c.u === u);
+  if (!ch) { el.innerHTML = ''; return; }
+  const e = epgFor(ch), cur = e?.current, p = progPct(cur);
+  el.innerHTML = `<div class="t-num" style="background:${grad(ch)}">${ch.num}</div>
+    <div class="t-main"><div class="t-name">${esc(ch.n)}${ch.hevc || ch.t === 'HEVC' ? '<span class="chip hevc">HEVC</span>' : ''}${ch.status === 'live' ? msChip(ch.ms) : ''}</div>
+    <div class="t-epg">${cur ? esc(cur.title) + `<span>${esc(cur.start)}–${esc(cur.end)}</span>` : '● Live'}</div>${p != null ? `<div class="prog"><i style="width:${p}%"></i></div>` : ''}</div>
+    <div class="t-act"><button data-a="snd" title="${i !== gridFocus ? 'Play sound from this tile' : video.muted ? 'Unmute (M)' : 'Mute (M)'}">${i !== gridFocus ? '🔈' : video.muted ? '🔇' : '🔊'}</button><button data-a="full" title="Watch full screen">⤢</button></div>`;
+}
+const renderAllCellOSD = () => { for (let i = 0; i < 4; i++) renderCellOSD(i); };
+setInterval(() => { if (gridOn) renderAllCellOSD(); }, 30000);
 function focusCell(i) {
   const prev = gridFocus; gridFocus = i;
   document.querySelectorAll('.cell').forEach((c, j) => c.classList.toggle('focused', j === i));
   gridCells.forEach((u, j) => { const ch = u && channels.find(c => c.u === u); if (ch?.kind && (j === prev) !== (j === i)) cellEl(j).querySelector('iframe').src = embedUrl(ch, j !== i); });
-  applyMute();
+  applyMute(); renderAllCellOSD();
 }
 function clearCell(i) {
   if (gridHls[i]) { gridHls[i].destroy(); gridHls[i] = null; }
   const c = cellEl(i), v = c.querySelector('video');
   v.removeAttribute('src'); v.load(); c.querySelector('iframe').src = 'about:blank';
   c.classList.remove('embed'); c.querySelector('.lbl').textContent = ''; c.querySelector('.ph').style.display = '';
+  c.querySelector('.tosd').innerHTML = '';
 }
 function loadCell(i, ch, save = true) {
   clearCell(i); gridCells[i] = ch.u; if (save) LS.set('iptv-grid', gridCells);
   const c = cellEl(i); c.querySelector('.lbl').textContent = `${ch.num}  ${ch.n}`; c.querySelector('.ph').style.display = 'none';
+  renderCellOSD(i);
   if (ch.kind) { c.classList.add('embed'); c.querySelector('iframe').src = embedUrl(ch, i !== gridFocus); return; }
   const v = c.querySelector('video');
   if (!Hls.isSupported()) {   // native HLS (e.g. iPhone without Media Source)
@@ -778,7 +809,14 @@ function exitGrid(openUrl) {
 $('grid-btn').onclick = () => gridOn ? exitGrid() : enterGrid();
 document.querySelectorAll('.cell').forEach(c => {
   const i = +c.dataset.i;
-  c.onclick = e => { if (e.target.closest('.x')) { clearCell(i); gridCells[i] = null; LS.set('iptv-grid', gridCells); return; } unlock(); focusCell(i); };
+  c.onclick = e => {
+    if (e.target.closest('.x')) { clearCell(i); gridCells[i] = null; LS.set('iptv-grid', gridCells); return; }
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    if (a === 'full') { if (gridCells[i]) exitGrid(gridCells[i]); return; }
+    if (a === 'snd' && i === gridFocus) { toggleMute(); renderAllCellOSD(); return; }   // sound tile: mute / unmute
+    if (a === 'snd') { userMuted = false; LS.set('iptv-muted', false); }                 // other tile: move sound here
+    unlock(); focusCell(i);
+  };
   c.ondblclick = () => { if (gridCells[i]) exitGrid(gridCells[i]); };
 });
 $('player').ondblclick = () => enterGrid();

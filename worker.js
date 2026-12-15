@@ -8,6 +8,12 @@ const COOKIE = 'iptv_me';
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    const authed = () => {
+      const c = (req.headers.get('Cookie') || '').split(/;\s*/).find(c => c.startsWith(COOKIE + '='));
+      return !!env.ME_KEY && !!c && c.slice(COOKIE.length + 1) === env.ME_KEY;
+    };
+    // Logged in on this browser → the root address opens your private channel list.
+    if (url.pathname === '/' && authed()) return new Response(null, { status: 302, headers: { Location: '/me/', 'Cache-Control': 'no-store' } });
     if (url.pathname !== '/me' && !url.pathname.startsWith('/me/')) return env.ASSETS.fetch(req);
 
     // ── auth: ?key=… once → cookie for a year ──
@@ -15,17 +21,17 @@ export default {
     if (key) {
       if (!env.ME_KEY || key !== env.ME_KEY) return deny();
       return new Response(null, { status: 302, headers: {
-        Location: '/me/', 'Set-Cookie': `${COOKIE}=${env.ME_KEY}; Path=/me; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax` } });
+        Location: '/me/', 'Set-Cookie': cookieFor(env) } });
     }
-    const cookie = (req.headers.get('Cookie') || '').split(/;\s*/).find(c => c.startsWith(COOKIE + '='));
-    if (!env.ME_KEY || !cookie || cookie.slice(COOKIE.length + 1) !== env.ME_KEY) return deny();
+    if (!authed()) return deny();
 
     if (url.pathname === '/me') return Response.redirect(url.origin + '/me/', 302);
     if (url.pathname === '/me/') {
       const page = await (await env.ASSETS.fetch(new Request(url.origin + '/'))).text();
       const html = page.replace('<script src="channels.example.js"></script>',
         '<script>window.PROXY_BASE = "/me/proxy?url=";</script>\n<script src="channels.example.js"></script>');
-      return new Response(html, { headers: priv('text/html; charset=utf-8') });
+      // re-issue the cookie for the whole site (older logins were scoped to /me only)
+      return new Response(html, { headers: { ...priv('text/html; charset=utf-8'), 'Set-Cookie': cookieFor(env) } });
     }
     if (url.pathname === '/me/channels.js') {
       const js = await env.PRIVATE.get('channels.js');
@@ -37,6 +43,7 @@ export default {
   },
 };
 
+const cookieFor = env => `${COOKIE}=${env.ME_KEY}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`;
 const deny = () => new Response('Private', { status: 403, headers: { 'X-Robots-Tag': 'noindex' } });
 const priv = ct => ({ 'Content-Type': ct, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
 

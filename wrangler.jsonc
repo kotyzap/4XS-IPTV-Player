@@ -9,7 +9,7 @@
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
-  "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/me", "/me/*"] },
+  "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/", "/me", "/me/*"] },
   "kv_namespaces": [{ "binding": "PRIVATE", "id": "41dc18280a514769a40d8d3e4085e6ad" }],
   "routes": [{ "pattern": "iptv.4xs.dev", "custom_domain": true }]
 }

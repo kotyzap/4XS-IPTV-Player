@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>IPTV CZ v2.1</title>
+<title>IPTV CZ v2.2</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -58,6 +58,7 @@ input,select{font:inherit;color:var(--text)}
 .cell:hover .tosd{opacity:1;transform:none;pointer-events:auto}
 .cell .tosd:empty{display:none}
 .cell .lbl{transition:opacity .2s} .cell:hover .lbl{opacity:0}
+body.tinfo .cell .tosd{opacity:1;transform:none;pointer-events:auto} body.tinfo .cell .lbl{opacity:0}
 .t-num{min-width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:17px;font-variant-numeric:tabular-nums}
 .t-main{flex:1;min-width:0}
 .t-name{font-weight:700;font-size:14px;display:flex;gap:6px;align-items:center;white-space:nowrap;overflow:hidden}
@@ -87,6 +88,7 @@ body.idle #top{transform:translateY(-12px)}
 #sched{font-size:13px}
 #sched .x{opacity:.55;margin-left:4px}
 #health-btn{font-size:13px;font-weight:600}
+#bw{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums} #bw[hidden]{display:none}
 #health-btn svg{width:22px;height:22px;transform:rotate(-90deg)}
 #health-btn .trk{stroke:var(--muted)} #health-btn .val{stroke:var(--live);transition:stroke-dashoffset .4s}
 .iconbar{height:42px;border-radius:999px;display:flex;align-items:center;padding:0 5px}
@@ -187,7 +189,7 @@ body.settings-open #settings{transform:none}
   #top{top:8px;left:8px;right:8px;gap:6px}
   .pill{height:36px;padding:0 10px;gap:6px}
   .brand{font-size:14px} .brand b{display:none}
-  #clock,#sched,#hint{display:none!important}
+  #clock,#sched,#hint,#bw{display:none!important}
   #health-btn{font-size:12px} #health-btn svg{width:18px;height:18px} .hl{display:none}
   .iconbar{height:36px;padding:0 3px} .ib{width:30px;height:30px;font-size:15px}
   #bar{bottom:10px;width:calc(100% - 16px);border-radius:20px;padding:10px 12px;gap:10px}
@@ -226,6 +228,7 @@ body.settings-open #settings{transform:none}
       <svg viewBox="0 0 36 36"><circle class="trk" cx="18" cy="18" r="15" fill="none" stroke-width="4"/><circle class="val" id="ring" cx="18" cy="18" r="15" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.25" stroke-dashoffset="94.25"/></svg>
       <span id="health-txt">—</span>
     </button>
+    <div class="pill glass" id="bw" title="Video data coming in now (10 s average)" hidden></div>
     <div class="iconbar glass">
       <button class="ib" id="guide-btn" title="Channel guide (G)">☰</button>
       <button class="ib" id="grid-btn" title="Multiview (Q)">⊞</button>
@@ -280,6 +283,8 @@ body.settings-open #settings{transform:none}
     <div class="seg" id="ar-seg"><button data-ar="contain" class="on">Fit</button><button data-ar="cover">Zoom</button><button data-ar="fill">Stretch</button></div>
     <h3>Start in</h3>
     <div class="seg" id="start-seg"><button data-m="grid">2×2 multiview</button><button data-m="single">Single channel</button></div>
+    <h3>Multiview tile info</h3>
+    <div class="seg" id="tinfo-seg"><button data-t="hover">On hover</button><button data-t="always">Always (E)</button></div>
     <h3>Live streams (Twitch / YouTube)</h3>
     <div class="field"><input id="live-url" placeholder="twitch.tv/name or youtube.com/…"></div>
     <div class="field"><input id="live-name" placeholder="Display name (optional)"><button class="btn" id="live-save">Add</button></div>
@@ -295,7 +300,7 @@ body.settings-open #settings{transform:none}
     <h3>Keyboard</h3>
     <div style="font-size:12px;line-height:2;color:var(--text2)">
       <kbd>↑</kbd><kbd>↓</kbd>zap · <kbd>0-9</kbd>channel number · <kbd>⌫</kbd>last channel<br>
-      <kbd>G</kbd>guide · <kbd>/</kbd>search · <kbd>Q</kbd>2×2 · <kbd>F</kbd>fullscreen<br>
+      <kbd>G</kbd>guide · <kbd>/</kbd>search · <kbd>Q</kbd>2×2 · <kbd>E</kbd>tile info · <kbd>F</kbd>fullscreen<br>
       <kbd>M</kbd>mute · <kbd>T</kbd>theme · <kbd>S</kbd>settings · <kbd>I</kbd>info · <kbd>Esc</kbd>close
     </div>
   </section>
@@ -307,7 +312,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '2.1';
+const VERSION = '2.2';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -398,6 +403,16 @@ async function fetchEPG() {
     renderList(); updateBar(); if (gridOn) renderAllCellOSD();
   } catch {}
 }
+
+// ── BANDWIDTH ───────────────────────────────────────────────────────────────
+// Bytes of every video segment any player loads (single view + all tiles), shown as a 10 s average.
+const bwLog = [];
+function countBw(h) { h.on(Hls.Events.FRAG_LOADED, (e, d) => bwLog.push([performance.now(), d.frag?.stats?.loaded || d.payload?.byteLength || 0])); return h; }
+setInterval(() => {
+  const now = performance.now(); while (bwLog.length && now - bwLog[0][0] > 10000) bwLog.shift();
+  const bits = bwLog.reduce((a, x) => a + x[1], 0) * 8 / 10, el = $('bw');
+  el.hidden = !bits; if (bits) el.textContent = '↓ ' + (bits >= 1e6 ? (bits / 1e6).toFixed(1) + ' Mbit/s' : Math.round(bits / 1e3) + ' kbit/s');
+}, 1000);
 
 // ── monogram colours ────────────────────────────────────────────────────────
 const PALETTE = { 'Czech Public':['#2563eb','#1e40af'], News:['#dc2626','#9f1239'], Entertainment:['#db2777','#7c3aed'],
@@ -590,7 +605,7 @@ function play(id) {
   if (Hls.isSupported()) {
     const cfg = { enableWorker: true, lowLatencyMode: true, backBufferLength: 60, maxBufferLength: 30 };
     const L = makeLoader(); if (L) cfg.loader = L;
-    hls = new Hls(cfg); hls.loadSource(ch.u); hls.attachMedia(video);
+    hls = countBw(new Hls(cfg)); hls.loadSource(ch.u); hls.attachMedia(video);
     hls.on(Hls.Events.MANIFEST_PARSED, ok);
     hls.on(Hls.Events.ERROR, (e, d) => {
       if (!d.fatal) return;
@@ -724,6 +739,7 @@ document.addEventListener('keydown', e => {
     case 's': case 'S': document.body.classList.contains('settings-open') ? closeSettings() : openSettings(); break;
     case 'q': case 'Q': gridOn ? exitGrid() : enterGrid(); break;
     case 'l': case 'L': if (gridOn && IS_LOCAL) nextLayout(); break;
+    case 'e': case 'E': setTileInfo(!document.body.classList.contains('tinfo')); break;
     case 'i': case 'I': showBar(); break;
     case '*': toggleFav(channels.find(c => c.id === activeId)); break;
   }
@@ -749,6 +765,14 @@ function setAR(ar) { player.className = player.className.replace(/ar-\w+/, '') +
 document.querySelectorAll('#ar-seg button').forEach(b => b.onclick = () => setAR(b.dataset.ar));
 setAR(LS.get('iptv-ar', 'contain'));
 let startMode = LS.get('iptv-start', 'grid');
+// Tile info: show every multiview tile's channel + programme permanently instead of only on hover.
+function setTileInfo(on, quiet) {
+  document.body.classList.toggle('tinfo', on); LS.set('iptv-tile-info', on);
+  document.querySelectorAll('#tinfo-seg button').forEach(b => b.classList.toggle('on', (b.dataset.t === 'always') === on));
+  if (!quiet) toast(on ? 'ℹ Tile info always on' : 'ℹ Tile info on hover');
+}
+document.querySelectorAll('#tinfo-seg button').forEach(b => b.onclick = () => setTileInfo(b.dataset.t === 'always'));
+setTileInfo(LS.get('iptv-tile-info', false), true);
 function renderStartSeg() { document.querySelectorAll('#start-seg button').forEach(b => b.classList.toggle('on', b.dataset.m === startMode)); }
 document.querySelectorAll('#start-seg button').forEach(b => b.onclick = () => { startMode = b.dataset.m; LS.set('iptv-start', startMode); renderStartSeg(); toast(startMode === 'grid' ? '⊞ Starts in 2×2 multiview' : '▶ Starts with a single channel'); });
 renderStartSeg();
@@ -835,7 +859,7 @@ function loadCell(i, ch, save = true) {
     return;
   }
   const cfg = { enableWorker: true, lowLatencyMode: true, maxBufferLength: 20 }; const L = makeLoader(HEVC_OK); if (L) cfg.loader = L;
-  const h = new Hls(cfg); h.loadSource(ch.u); h.attachMedia(v);
+  const h = countBw(new Hls(cfg)); h.loadSource(ch.u); h.attachMedia(v);
   h.on(Hls.Events.MANIFEST_PARSED, () => { applyMute(); v.play().catch(() => {}); setStatus(ch, 'live'); });
   h.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) { h.destroy(); gridHls[i] = null; c.querySelector('.ph').style.display = ''; c.querySelector('.ph').textContent = `${ch.n} is offline`; setStatus(ch, 'dead'); } });
   gridHls[i] = h;

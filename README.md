@@ -2,19 +2,25 @@
 
 **A full-screen, glass-UI IPTV player for your Mac (or any computer with Node.js).**
 Load any M3U / HLS playlist and watch it like a TV: channel numbers, ↑↓ zapping, an on-screen
-info banner, a slide-in channel guide, 2×2 multiview — and a built-in health checker that hides
-channels that don't work.
+info banner, a slide-in channel guide with what's on now, multiview up to 6×3 (18 channels) — and a
+built-in health checker that hides channels that don't work.
 
 [![Watch now](https://img.shields.io/badge/▶%20Watch%20now-iptv.4xs.dev-7c3aed?style=flat-square)](https://iptv.4xs.dev)
 [![Project page](https://img.shields.io/badge/Project%20page-kotyzap.github.io-2563eb?style=flat-square)](https://kotyzap.github.io/4XS-IPTV-Player/)
-![Version](https://img.shields.io/badge/version-2.2-7c3aed?style=flat-square)
+![Version](https://img.shields.io/badge/version-2.3-7c3aed?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-16a34a?style=flat-square)
 
 ![Player with the info banner](docs/screenshots/player.jpg)
 
-| Channel guide | 2×2 multiview |
+**Big screen:** 6×3 multiview on a 49″ 32:9 monitor — 18 live channels, each tile showing what's on now
+(`E`), plus the incoming bandwidth next to the channel check.
+
+![6×3 multiview with tile info](docs/screenshots/multiview-6x3.jpg)
+![6×3 multiview with the channel guide](docs/screenshots/multiview-6x3-guide.jpg)
+
+| Channel guide with programme | Multiview with tile info |
 |---|---|
-| ![Guide](docs/screenshots/guide.jpg) | ![Multiview](docs/screenshots/multiview.jpg) |
+| ![Guide](docs/screenshots/guide.jpg) | ![3×3 multiview with tile info](docs/screenshots/multiview-tileinfo.jpg) |
 
 | Settings & stream health | Dark theme |
 |---|---|
@@ -29,17 +35,27 @@ channels that don't work.
 - **TV-style OSD** — frosted-glass overlays that fade away after a few seconds; the picture fills the screen.
 - **Info banner** — channel number, name, category, resolution, HEVC and latency tags, *now playing* with a
   progress bar, *up next*, and "⏰ switch me then" to jump to a programme when it starts.
-- **Channel guide** — search, category chips, favorites, colour-coded channel tiles, live status dots,
-  programme progress, sort by **number / A–Z / fastest / category**.
+- **Channel guide** — search, favorites, colour-coded channel tiles, live status dots, programme progress,
+  sort by **number / A–Z / fastest / category**. Filter chips in two rows — countries (flags) and
+  genres — combine: e.g. 🇺🇸 + 🇦🇺 + News. The mouse wheel scrolls a chip row sideways.
+- **iptv-org lists** — add a country in ⚙ Settings, or pick a **category** next to it (News, Business,
+  Weather, Sports…) to add just that country's channels from iptv-org's category list — e.g. 🇺🇸 × News = 112
+  channels instead of ~1,200 of everything.
 - **Stream health checker** — on start and every 15 minutes it loads each channel's playlist *and* a real
   video segment, measures response time and resolution, and (by default) hides channels that are offline.
 - **Keyboard first** — `↑` `↓` zap, type a number to jump to a channel, `⌫` last channel, `G` guide,
-  `/` search, `Q` 2×2, `F` fullscreen, `M` mute, `T` theme, `S` settings.
-- **2×2 multiview** — four channels at once (optionally your start screen), click a tile for its sound, double-click to go full screen.
-- **HEVC → H.264 on the fly** — H.265 streams that browsers can't play are transcoded live with ffmpeg
-  (hardware-accelerated on Apple Silicon / Intel Macs).
+  `/` search, `Q` multiview, `L` multiview layout, `E` tile info, `F` fullscreen, `M` mute, `T` theme, `S` settings.
+- **Multiview** — 2×2 everywhere (optionally your start screen); on your computer also **3×3, 4×4 and 6×3**
+  (`L`). Click a tile for its sound, double-click to go full screen. Tiles hidden by a smaller layout stop streaming.
+- **Tile info** — hover a tile, or press `E` to show every tile's channel, programme and progress at once.
+- **Bandwidth meter** — a pill next to the channel check shows how much video is coming in (10 s average).
+- **HEVC that just plays** — H.265 streams are transcoded live to H.264 with ffmpeg for single view;
+  in multiview, browsers that decode HEVC themselves (Chrome / Safari on a Mac) get it directly, so 18 tiles
+  don't mean 18 ffmpeg jobs.
 - **Twitch & YouTube live** — add a channel or video URL and it becomes a numbered channel.
-- **Programme guide (EPG)** — ČT schedules built in; add any XMLTV feed in `config.json`.
+- **Programme guide (EPG)** — now / next for ~80 Czech channels from a free XMLTV feed, rebuilt every 3 hours by a
+  GitHub Action (`epg-build.js` → `epg.json` on the `epg` branch) and shown in the guide, the info banner and on
+  every multiview tile. Works on the hosted site too. Locally you can add any XMLTV feed in `config.json`.
 - **Light & dark theme**, favorites, a start channel, picture fit (fit / zoom / stretch).
 
 ## Watch in the browser — iptv.4xs.dev
@@ -103,7 +119,9 @@ Copy `config.example.json` to `config.json`:
 ## How it works
 
 `server.js` serves the page and acts as a local proxy: it adds CORS headers, rewrites HLS playlists,
-starts an ffmpeg transcode for HEVC streams, and builds the EPG. `index.html` is a single file with
+starts an ffmpeg transcode for HEVC streams (skipped for multiview tiles when the browser decodes HEVC), and
+can build the EPG from your own XMLTV feeds. The default programme data comes from `epg.json`, which
+`.github/workflows/epg.yml` rebuilds every 3 hours from a free public XMLTV feed. `index.html` is a single file with
 no framework — [hls.js](https://github.com/video-dev/hls.js) does the playback. The health checker
 uses the plain pass-through proxy, so checking HEVC channels never starts a transcode.
 

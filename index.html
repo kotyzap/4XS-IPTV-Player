@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>IPTV CZ v2.2</title>
+<title>IPTV CZ v2.3</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -125,8 +125,8 @@ body.guide-open #guide{transform:none}
 .g-head{padding:14px 14px 8px;display:flex;flex-direction:column;gap:10px}
 .g-search{display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:12px;background:var(--muted)}
 .g-search input{flex:1;border:0;background:none;outline:none;font-size:14px}
-#cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
-#cats::-webkit-scrollbar{display:none}
+#cats,#genres{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+#cats::-webkit-scrollbar,#genres::-webkit-scrollbar{display:none} #genres:empty{display:none}
 .cat{font-size:12px;font-weight:600;padding:6px 11px;border-radius:999px;background:var(--muted);color:var(--text2);white-space:nowrap}
 .cat.on{background:var(--accent);color:#fff}
 .cat small{opacity:.6;margin-left:4px;font-weight:500}
@@ -259,6 +259,7 @@ body.settings-open #settings{transform:none}
     <div class="g-head">
       <div class="g-search">🔍<input id="search" placeholder="Search channels…  ( / )" autocomplete="off" spellcheck="false"><button id="guide-close" title="Close (Esc)">✕</button></div>
       <div id="cats"></div>
+      <div id="genres"></div>
       <div class="g-tools">
         <select id="sort" title="Sort">
           <option value="num">Sort: Number</option>
@@ -294,7 +295,7 @@ body.settings-open #settings{transform:none}
     <input type="file" id="file-input" accept=".m3u,.m3u8" hidden>
     <div class="status" id="import-status"></div>
     <h3>iptv-org playlists</h3>
-    <div class="field"><select id="iptvorg-sel"></select><button class="btn" id="iptvorg-btn">Add</button></div>
+    <div class="field"><select id="iptvorg-sel"></select><select id="iptvorg-cat" title="Only this category (iptv-org category list × country)" style="max-width:130px"></select><button class="btn" id="iptvorg-btn">Add</button></div>
     <div class="chips" id="iptvorg-loaded"></div>
     <div class="status" id="iptvorg-status"></div>
     <h3>Keyboard</h3>
@@ -312,7 +313,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '2.2';
+const VERSION = '2.3';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -362,7 +363,7 @@ function makeLoader(noTx) {
 
 // ── state ───────────────────────────────────────────────────────────────────
 let activeId = null, lastId = null, hls = null;
-let cat = 'All', searchQ = '', sortBy = LS.get('iptv-sort', 'num'), onlyOk = LS.get('iptv-only-ok', true);
+let catSel = new Set(), searchQ = '', sortBy = LS.get('iptv-sort', 'num'), onlyOk = LS.get('iptv-only-ok', true);
 let favs = new Set(LS.get('iptv-favs', []));
 let homeUrl = LS.get('iptv-home', null);
 let userMuted = LS.get('iptv-muted', false), unlocked = false;
@@ -510,11 +511,16 @@ let rlTimer = null;
 function renderListSoon() { if (!rlTimer) rlTimer = setTimeout(() => { rlTimer = null; renderList(); }, 250); }
 
 // ── GUIDE ───────────────────────────────────────────────────────────────────
-const cats = c => { const r = String(c.g || '').split(/[;|]/).map(s => s.trim()).filter(Boolean); return r.length ? r : ['Other']; };
+const CZ = '🇨🇿 Czechia'; // built-in channels are the Czech list
+const cats = c => { const r = String(c.g || '').split(/[;|]/).map(s => s.trim()).filter(Boolean); if (!r.length) r.push('Other'); if (c.bucket === 'builtin' && !r.includes(CZ)) r.push(CZ); return r; };
+const isSrc = g => /^[\u{1F1E6}-\u{1F1FF}]{2}/u.test(g); // country chips start with a flag
 function visible() {
+  const selSrc = [...catSel].filter(isSrc), selGen = [...catSel].filter(k => k !== '★' && !isSrc(k));
   let L = channels.filter(c => {
-    if (cat === '★' && !favs.has(c.u)) return false;
-    if (cat !== 'All' && cat !== '★' && !cats(c).includes(cat)) return false;
+    if (catSel.has('★') && !favs.has(c.u)) return false;
+    const cc = cats(c);
+    if (selSrc.length && !selSrc.some(k => cc.includes(k))) return false;
+    if (selGen.length && !selGen.some(k => cc.includes(k))) return false;
     if (searchQ && !(c.n.toLowerCase().includes(searchQ) || String(c.num) === searchQ)) return false;
     if (onlyOk && c.status === 'dead') return false;
     return true;
@@ -530,13 +536,23 @@ function renderCats() {
   const m = new Map(); channels.forEach(c => cats(c).forEach(g => m.set(g, (m.get(g) || 0) + 1)));
   const order = Object.keys(PALETTE);
   const groups = [...m.keys()].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b, 'cs'));
-  const tabs = [['All', 'All', channels.length]];
-  if (favs.size) tabs.push(['★', '★ Favorites', channels.filter(c => favs.has(c.u)).length]);
-  groups.forEach(g => tabs.push([g, g, m.get(g)]));
-  if (!tabs.some(t => t[0] === cat)) cat = 'All';
-  $('cats').innerHTML = tabs.map(([k, l, n]) => `<button class="cat${k === cat ? ' on' : ''}" data-k="${esc(k)}">${esc(l)}<small>${n}</small></button>`).join('');
+  // Row 1: All, favorites, sources (🌍 country lists). Row 2: genres. Chips toggle; several can be on.
+  for (const k of [...catSel]) if (k === '★' ? !favs.size : !m.has(k)) catSel.delete(k);
+  const chip = (k, l, n) => `<button class="cat${(k === 'All' ? !catSel.size : catSel.has(k)) ? ' on' : ''}" data-k="${esc(k)}" title="${esc(k)}">${esc(l)}<small>${n}</small></button>`;
+  const row1 = [['All', 'All', channels.length]];
+  if (favs.size) row1.push(['★', '★ Favorites', channels.filter(c => favs.has(c.u)).length]);
+  groups.filter(isSrc).forEach(g => row1.push([g, g.split(' ')[0], m.get(g)])); // flag only, name on hover
+  $('cats').innerHTML = row1.map(t => chip(...t)).join('');
+  $('genres').innerHTML = groups.filter(g => !isSrc(g)).map(g => chip(g, g, m.get(g))).join('');
 }
-$('cats').onclick = e => { const b = e.target.closest('.cat'); if (!b) return; cat = b.dataset.k; selIdx = -1; renderCats(); renderList(); };
+['cats', 'genres'].forEach(id => {
+  $(id).onclick = e => { const b = e.target.closest('.cat'); if (!b) return; const k = b.dataset.k;
+    if (k === 'All') catSel.clear(); else catSel.has(k) ? catSel.delete(k) : catSel.add(k);
+    selIdx = -1; renderCats(); renderList(); };
+  // a mouse wheel scrolls the chip row sideways
+  $(id).addEventListener('wheel', e => { const el = e.currentTarget;
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) { el.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+});
 let selIdx = -1;
 function renderList() {
   const L = visible();
@@ -935,8 +951,8 @@ $('live-save').onclick = addLiveStream;
 function parseM3U(text) {
   const out = []; let meta = {};
   for (const line of text.split('\n').map(l => l.trim()).filter(Boolean)) {
-    if (line.startsWith('#EXTINF:')) { meta = {}; const ci = line.lastIndexOf(','); if (ci !== -1) meta.name = line.slice(ci + 1).trim(); const g = line.match(/group-title="([^"]*)"/); if (g) meta.group = g[1].trim(); }
-    else if (!line.startsWith('#')) { if (meta.name) out.push({ n: meta.name, u: line, g: meta.group || 'Imported' }); meta = {}; }
+    if (line.startsWith('#EXTINF:')) { meta = {}; const ci = line.lastIndexOf(','); if (ci !== -1) meta.name = line.slice(ci + 1).trim(); const g = line.match(/group-title="([^"]*)"/); if (g) meta.group = g[1].trim(); const t = line.match(/tvg-id="([^"]*)"/); if (t) meta.tid = t[1]; }
+    else if (!line.startsWith('#')) { if (meta.name) out.push({ n: meta.name, u: line, g: meta.group || 'Imported', tid: meta.tid || '' }); meta = {}; }
   }
   return out;
 }
@@ -944,7 +960,7 @@ function importList(list, label, extra = {}) {
   const added = list.filter(c => !channels.some(x => x.u === c.u)).map(c => { const x = extra(c); return addChannel({ ...c, ...x }, x.bucket || 'custom'); });
   renderCats(); renderList(); updateHealth();
   if (added.length) toast(`+${added.length} channels from ${label} — checking them…`);
-  (async () => { for (const ch of added) { applyHealth(ch, await probe(ch)); renderListSoon(); updateHealth(); } LS.set('iptv-health', health); })();
+  if (added.length) { if (checking) stopCheck(); checkAll(); }   // parallel check with progress (was one by one, hours for big lists)
   return added.length;
 }
 $('load-btn').onclick = async () => {
@@ -962,10 +978,15 @@ $('file-input').onchange = e => { const f = e.target.files[0]; if (!f) return; c
 
 // ── IPTV-ORG PLAYLISTS ──────────────────────────────────────────────────────
 const IPTVORG_RAW = 'https://raw.githubusercontent.com/iptv-org/iptv/master/streams/';
-const IPTVORG = [['cz', '🇨🇿 Czechia'], ['sk', '🇸🇰 Slovakia'], ['pl', '🇵🇱 Poland'], ['de', '🇩🇪 Germany'], ['at', '🇦🇹 Austria'], ['uk', '🇬🇧 UK'],
-  ['us', '🇺🇸 USA'], ['jp', '🇯🇵 Japan'], ['fr', '🇫🇷 France'], ['it', '🇮🇹 Italy'], ['es', '🇪🇸 Spain'], ['hu', '🇭🇺 Hungary'], ['ua', '🇺🇦 Ukraine'], ['kr', '🇰🇷 Korea'], ['tw', '🇹🇼 Taiwan']];
+const IPTVORG = [['cz', '🇨🇿 Czechia'], ['au', '🇦🇺 Australia'], ['us', '🇺🇸 USA'], ['jp', '🇯🇵 Japan'],
+  ['sk', '🇸🇰 Slovakia'], ['pl', '🇵🇱 Poland'], ['de', '🇩🇪 Germany'], ['at', '🇦🇹 Austria'], ['uk', '🇬🇧 UK'], ['fr', '🇫🇷 France'], ['it', '🇮🇹 Italy'], ['es', '🇪🇸 Spain'], ['hu', '🇭🇺 Hungary'], ['ua', '🇺🇦 Ukraine'], ['kr', '🇰🇷 Korea'], ['tw', '🇹🇼 Taiwan']];
 let iptvorgLoaded = LS.get('iptv-org-cc', []);
-const orgLabel = v => (IPTVORG.find(x => x[0] === v) || [v, v])[1];
+// iptv-org category lists (adult list left out); "cc:category" = that country's channels from the category list
+const ORGCATS = ['news', 'business', 'weather', 'sports', 'documentary', 'general', 'entertainment', 'movies', 'series', 'music', 'kids',
+  'culture', 'education', 'science', 'travel', 'lifestyle', 'cooking', 'auto', 'outdoor', 'comedy', 'classic', 'animation', 'family', 'legislative', 'religious', 'relax', 'shop'];
+const capW = w => w[0].toUpperCase() + w.slice(1);
+const orgLabel = v => { const [cc, k] = v.split(':'); return (IPTVORG.find(x => x[0] === cc) || [cc, cc])[1] + (k ? ' · ' + capW(k) : ''); };
+$('iptvorg-cat').innerHTML = '<option value="">Everything</option>' + ORGCATS.map(k => `<option value="${k}">${capW(k)}</option>`).join('');
 $('iptvorg-sel').innerHTML = IPTVORG.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
 function renderOrgChips() {
   $('iptvorg-loaded').innerHTML = iptvorgLoaded.map(v => `<span class="chip">${esc(orgLabel(v))} ${channels.filter(c => c.src === v).length}<button data-v="${v}">✕</button></span>`).join('');
@@ -977,16 +998,18 @@ $('iptvorg-loaded').onclick = e => { const b = e.target.closest('button'); if (!
 async function loadOrg(v, save = true) {
   const st = $('iptvorg-status'); st.textContent = `Fetching ${orgLabel(v)}…`;
   try {
-    let r = await fetch(IPTVORG_RAW + v + '.m3u').catch(() => null);
-    if ((!r || !r.ok) && IS_LOCAL) r = await fetch('/rawproxy?url=' + encodeURIComponent(IPTVORG_RAW + v + '.m3u'));
+    const [cc, k] = v.split(':'), src = k ? `https://iptv-org.github.io/iptv/categories/${k}.m3u` : IPTVORG_RAW + cc + '.m3u';
+    let r = await fetch(src).catch(() => null);
+    if ((!r || !r.ok) && IS_LOCAL) r = await fetch('/rawproxy?url=' + encodeURIComponent(src));
     const t = await r.text(); if (!t.includes('#EXTM3U')) throw new Error('fetch failed');
-    const label = orgLabel(v).replace(/^\S+\s/, '');
-    const n = importList(parseM3U(t).map(c => ({ ...c, n: c.n.replace(/\s*\(\d+[pi]\)|\s*\[[^\]]*\]/g, '').trim() })), label, () => ({ g: '🌍 ' + label, src: v, bucket: 'iptvorg' }));
+    let list = parseM3U(t); if (k) list = list.filter(c => new RegExp(`\\.${cc}(@|$)`, 'i').test(c.tid));
+    const n = importList(list.map(c => ({ ...c, n: c.n.replace(/\s*\(\d+[pi]\)|\s*\[[^\]]*\]/g, '').trim() })), orgLabel(v),
+      c => ({ g: orgLabel(cc) + (c.g && c.g !== 'Imported' && c.g !== 'Undefined' ? ';' + c.g : ''), src: v, bucket: 'iptvorg' }));
     if (save && !iptvorgLoaded.includes(v)) { iptvorgLoaded.push(v); LS.set('iptv-org-cc', iptvorgLoaded); }
     st.textContent = `✓ ${orgLabel(v)}: +${n} channels`; renderOrgChips();
   } catch (e) { st.textContent = `✗ ${orgLabel(v)}: ${e.message}`; }
 }
-$('iptvorg-btn').onclick = () => { const v = $('iptvorg-sel').value; iptvorgLoaded.includes(v) ? ($('iptvorg-status').textContent = 'Already loaded') : loadOrg(v); };
+$('iptvorg-btn').onclick = () => { const v = $('iptvorg-sel').value + ($('iptvorg-cat').value ? ':' + $('iptvorg-cat').value : ''); iptvorgLoaded.includes(v) ? ($('iptvorg-status').textContent = 'Already loaded') : loadOrg(v); };
 
 // ── INIT ────────────────────────────────────────────────────────────────────
 renderCats(); renderList(); updateHealth(); renderOrgChips();

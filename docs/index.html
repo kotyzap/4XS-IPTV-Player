@@ -70,9 +70,10 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 </head>
 <body>
 <nav><div class="wrap">
-  <span class="logo">📺 4XS IPTV Player<span class="ver">v2.2</span></span>
+  <span class="logo">📺 4XS IPTV Player<span class="ver">v2.3</span></span>
   <span class="sp"></span>
   <a class="l" href="#features">Features</a>
+  <a class="l" href="#bigscreen">Big screen</a>
   <a class="l" href="#tour">Tour</a>
   <a class="l" href="#mobile">Mobile</a>
   <a class="l" href="#install">Install</a>
@@ -83,7 +84,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 
 <header class="hero"><div class="wrap">
   <h1>Your playlists,<br><span class="grad">watched like real TV.</span></h1>
-  <p>A full-screen IPTV player with a frosted-glass on-screen display, a slide-in channel guide, 2×2 multiview — and a health checker that quietly hides every channel that doesn't work.</p>
+  <p>A full-screen IPTV player with a frosted-glass on-screen display, a slide-in channel guide with what's on now, multiview up to 18 channels — and a health checker that quietly hides every channel that doesn't work.</p>
   <div class="cta">
     <a class="btn p" href="https://iptv.4xs.dev">▶ Watch now — iptv.4xs.dev</a>
     <a class="btn s" href="#install">⬇ Run it on your computer</a>
@@ -98,23 +99,33 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
   <div class="feats">
     <div class="f"><div class="i">🪟</div><h3>Glass OSD</h3><p>Frosted overlays for the clock, controls and an info banner with channel number, resolution, HEVC and latency tags.</p></div>
     <div class="f"><div class="i">🩺</div><h3>Stream health checker</h3><p>Loads every channel's playlist and a real video segment on start and every 15 min. Offline channels are hidden.</p></div>
-    <div class="f"><div class="i">🗂</div><h3>Channel guide</h3><p>Search, categories, favorites, live status dots, programme progress — sort by number, name, speed or category.</p></div>
+    <div class="f"><div class="i">🗂</div><h3>Channel guide</h3><p>Search, favorites, live status dots, programme progress. Combine country and genre chips — e.g. 🇺🇸 + 🇦🇺 + News.</p></div>
     <div class="f"><div class="i">⌨️</div><h3>Remote-control keys</h3><p>↑↓ to zap, type a number to jump to a channel, Backspace for the last one. Mouse optional.</p></div>
-    <div class="f"><div class="i">⊞</div><h3>2×2 multiview</h3><p>Four channels at once. Click a tile for its sound, double-click to go full screen.</p></div>
-    <div class="f"><div class="i">🎞</div><h3>HEVC that just plays</h3><p>H.265 streams are converted to H.264 on the fly with ffmpeg — hardware-accelerated on Macs.</p></div>
-    <div class="f"><div class="i">📅</div><h3>Programme guide</h3><p>Now / next with a progress bar, plus “switch me then” to jump to a show when it starts. Any XMLTV feed.</p></div>
+    <div class="f"><div class="i">⊞</div><h3>Multiview up to 6×3</h3><p>2×2 everywhere; on your computer also 3×3, 4×4 and 6×3 — 18 live channels. Click a tile for its sound, double-click to go full screen.</p></div>
+    <div class="f"><div class="i">🎞</div><h3>HEVC that just plays</h3><p>H.265 is converted to H.264 with ffmpeg for single view; in multiview, Macs decode it directly — no ffmpeg per tile.</p></div>
+    <div class="f"><div class="i">📅</div><h3>Programme guide</h3><p>Now / next for ~80 Czech channels, refreshed every 3 hours — in the guide, the info banner and on every tile (<kbd>E</kbd>). Plus “switch me then”.</p></div>
+    <div class="f"><div class="i">📶</div><h3>Bandwidth meter</h3><p>A pill next to the channel check shows how much video is coming in right now — handy with 18 tiles running.</p></div>
     <div class="f"><div class="i">📡</div><h3>Twitch & YouTube</h3><p>Paste a live channel or video URL and it becomes a numbered channel like any other.</p></div>
+    <div class="f"><div class="i">🌍</div><h3>Country × category</h3><p>Add any iptv-org country — or cross it with a category (News, Business, Weather, Sports…) to get just those channels.</p></div>
     <div class="f"><div class="i">🪶</div><h3>Zero dependencies</h3><p>One HTML file and one Node script. No npm install, no build, no account, no cloud.</p></div>
   </div>
+</div></section>
+
+<section id="bigscreen"><div class="wrap">
+  <h2>Up to 18 channels on a big screen</h2>
+  <p class="lead">On your computer, multiview goes 2×2 → 3×3 → 4×4 → 6×3 with <kbd>L</kbd>. Press <kbd>E</kbd> and every tile shows what's on now; the pill at the top shows the bandwidth coming in. Here: a 49″ 32:9 monitor at 3840×1080 with 18 live 1080p channels.</p>
+  <div class="shot" style="margin-top:28px"><img src="screenshots/multiview-6x3.jpg" alt="6×3 multiview with programme info on every tile" width="2560" height="720" loading="lazy"></div>
+  <div class="shot" style="margin-top:22px"><img src="screenshots/multiview-6x3-guide.jpg" alt="6×3 multiview with the channel guide open" width="2560" height="720" loading="lazy"></div>
+  <p class="cap">The channel guide slides over the wall of tiles — with the current programme and its progress for every channel.</p>
 </div></section>
 
 <section id="tour"><div class="wrap">
   <h2>A quick tour</h2>
   <div class="tour">
     <figure><h3>Channel guide</h3><div class="shot"><img src="screenshots/guide.jpg" alt="Channel guide" width="1600" height="900" loading="lazy"></div>
-      <figcaption>slide in with <kbd>G</kbd> or by touching the left edge. Green dots and response times come from the health checker.</figcaption></figure>
-    <figure><h3>2×2 multiview</h3><div class="shot"><img src="screenshots/multiview.jpg" alt="2×2 multiview" width="1600" height="900" loading="lazy"></div>
-      <figcaption>four live channels at once. The focused tile has the sound; double-click a tile to watch it full screen.</figcaption></figure>
+      <figcaption>slide in with <kbd>G</kbd> or by touching the left edge — what's on now under every channel. Green dots and response times come from the health checker.</figcaption></figure>
+    <figure><h3>Multiview with tile info</h3><div class="shot"><img src="screenshots/multiview-tileinfo.jpg" alt="3×3 multiview with programme info on every tile" width="1600" height="900" loading="lazy"></div>
+      <figcaption>3×3 with <kbd>E</kbd>: channel, programme and progress on every tile. The focused tile has the sound; double-click to watch it full screen.</figcaption></figure>
     <figure><h3>Settings & health</h3><div class="shot"><img src="screenshots/settings.jpg" alt="Settings and stream health" width="1600" height="900" loading="lazy"></div>
       <figcaption>stream health at a glance, picture fit, start screen, Twitch / YouTube, M3U and iptv-org playlists.</figcaption></figure>
     <figure><h3>Dark theme</h3><div class="shot"><img src="screenshots/dark.jpg" alt="Dark theme" width="1600" height="900" loading="lazy"></div>
@@ -142,7 +153,9 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
     <div class="k"><kbd>⌫</kbd>Last channel</div>
     <div class="k"><kbd>G</kbd>Channel guide</div>
     <div class="k"><kbd>/</kbd>Search</div>
-    <div class="k"><kbd>Q</kbd>2×2 multiview</div>
+    <div class="k"><kbd>Q</kbd>Multiview</div>
+    <div class="k"><kbd>L</kbd>Multiview layout</div>
+    <div class="k"><kbd>E</kbd>Tile info</div>
     <div class="k"><kbd>F</kbd>Fullscreen</div>
     <div class="k"><kbd>M</kbd>Mute</div>
     <div class="k"><kbd>T</kbd>Light / dark</div>
@@ -154,7 +167,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
   <h2>Watch in your browser — or run it yourself</h2>
   <div class="steps">
     <div class="f"><div class="i">🌐</div><h3><a href="https://iptv.4xs.dev">iptv.4xs.dev</a></h3><p>Open it and watch — nothing to install, works anywhere. Video goes <b>straight from each broadcaster to your browser</b>; the site only serves the page. It plays streams that allow browser playback (https + CORS): the built-in free channels, and any compatible M3U or iptv-org list you load in ⚙ Settings.</p></div>
-    <div class="f"><div class="i">💻</div><h3>On your computer</h3><p>Run <code>node server.js</code> to play <b>any</b> playlist: the local proxy handles plain-http streams, sites that block browsers, and converts HEVC to H.264 with ffmpeg. Add the programme guide, your own channel list and 2×2 as the start screen.</p></div>
+    <div class="f"><div class="i">💻</div><h3>On your computer</h3><p>Run <code>node server.js</code> to play <b>any</b> playlist: the local proxy handles plain-http streams, sites that block browsers, and converts HEVC to H.264 with ffmpeg. Multiview up to 6×3, your own channel list, extra XMLTV feeds and multiview as the start screen.</p></div>
   </div>
 </div></section>
 

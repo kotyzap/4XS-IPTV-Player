@@ -462,7 +462,7 @@ async function checkAll() {
   const worker = async () => {
     while (queue.length && run === checkRun) {
       const ch = queue.shift();
-      const h = await probe(ch);
+      const h = await Promise.race([probe(ch), new Promise(r => setTimeout(() => r({ ok: false }), 30000))]); // a stalled stream must not hang the check
       if (run !== checkRun) return;
       applyHealth(ch, h); done++;
       updateHealth(done, channels.length); renderListSoon();
@@ -475,7 +475,9 @@ async function checkAll() {
   toast(`✓ Check done — ${channels.filter(c => c.status === 'live').length} of ${channels.length} working`);
 }
 function stopCheck() { checkRun++; checking = false; channels.forEach(c => { if (c.status === 'checking') c.status = 'unknown'; }); updateHealth(); renderList(); }
-function updateHealth(done, total) {
+let hDone = 0, hTotal = 0; // last progress — callers without args (tiles going live) keep showing it
+function updateHealth(done = hDone, total = hTotal) {
+  hDone = done; hTotal = total;
   const live = channels.filter(c => c.status === 'live').length, dead = channels.filter(c => c.status === 'dead').length;
   const frac = checking ? done / Math.max(1, total) : live / Math.max(1, channels.length);
   $('ring').style.strokeDashoffset = 94.25 * (1 - frac);

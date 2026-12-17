@@ -178,12 +178,12 @@ function detectHEVC(content, targetUrl) {
 }
 
 // ── M3U8 rewriters ──────────────────────────────────────────────────────────
-function rewriteM3U8(content, baseUrl) {
+function rewriteM3U8(content, baseUrl, extra = '') {
   const base = new URL(baseUrl);
   return content.split('\n').map(line => {
     const t = line.trim();
     if (!t || t.startsWith('#')) return line;
-    try { return PROXY_BASE + encodeURIComponent(new URL(t, base).href); }
+    try { return PROXY_BASE + encodeURIComponent(new URL(t, base).href) + extra; }
     catch { return line; }
   }).join('\n');
 }
@@ -697,7 +697,9 @@ const server = http.createServer(async (req, res) => {
         let body = ''; proxyRes.setEncoding('utf8');
         proxyRes.on('data', c => { body += c; });
         proxyRes.on('end', async () => {
-          if (detectHEVC(body, targetUrl) && FFMPEG) {
+          // tx=0: the browser decodes HEVC itself (multiview tiles) — pass through, no ffmpeg.
+          const noTx = parsed.query.tx === '0';
+          if (!noTx && detectHEVC(body, targetUrl) && FFMPEG) {
             try {
               const id = await getOrStartJob(targetUrl);
               const manifest = [
@@ -714,7 +716,7 @@ const server = http.createServer(async (req, res) => {
             }
           } else {
             res.writeHead(200, { ...CORS, 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-cache' });
-            res.end(rewriteM3U8(body, targetUrl));
+            res.end(rewriteM3U8(body, targetUrl, noTx ? '&tx=0' : ''));
           }
         });
         return;

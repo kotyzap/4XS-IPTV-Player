@@ -142,6 +142,8 @@ body.guide-open #guide{transform:none}
 .row:hover,.row.sel{background:var(--hover)}
 .row.active{background:linear-gradient(90deg,rgba(37,99,235,.16),rgba(124,58,237,.10))}
 .row.dead{opacity:.45}
+.row[draggable="true"]{cursor:grab} .row.dragging{opacity:.35}
+.row.drop-before{box-shadow:inset 0 3px 0 var(--accent)} .row.drop-after{box-shadow:inset 0 -3px 0 var(--accent)}
 .r-num{font-size:12px;color:var(--text2);text-align:right;font-variant-numeric:tabular-nums}
 .mono{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#fff;letter-spacing:-.3px;position:relative}
 .mono .dot{position:absolute;right:-2px;bottom:-2px;width:11px;height:11px;border-radius:50%;border:2px solid var(--glass-strong);background:var(--unknown)}
@@ -262,7 +264,7 @@ body.settings-open #settings{transform:none}
       <div id="genres"></div>
       <div class="g-tools">
         <select id="sort" title="Sort">
-          <option value="num">Sort: Number</option>
+          <option value="num">Sort: My order</option>
           <option value="name">Sort: A–Z</option>
           <option value="fast">Sort: Fastest</option>
           <option value="cat">Sort: Category</option>
@@ -284,6 +286,8 @@ body.settings-open #settings{transform:none}
     <div class="seg" id="ar-seg"><button data-ar="contain" class="on">Fit</button><button data-ar="cover">Zoom</button><button data-ar="fill">Stretch</button></div>
     <h3>Start in</h3>
     <div class="seg" id="start-seg"><button data-m="grid">2×2 multiview</button><button data-m="single">Single channel</button></div>
+    <h3>Channel order</h3>
+    <div class="seg"><button id="order-reset" title="Drag channels in the guide (or Alt+↑↓) to reorder them">Reset to default order</button></div>
     <h3>Multiview tile info</h3>
     <div class="seg" id="tinfo-seg"><button data-t="hover">On hover</button><button data-t="always">Always (E)</button></div>
     <h3>Live streams (Twitch / YouTube)</h3>
@@ -301,7 +305,7 @@ body.settings-open #settings{transform:none}
     <h3>Keyboard</h3>
     <div style="font-size:12px;line-height:2;color:var(--text2)">
       <kbd>↑</kbd><kbd>↓</kbd>zap · <kbd>0-9</kbd>channel number · <kbd>⌫</kbd>last channel<br>
-      <kbd>G</kbd>guide · <kbd>/</kbd>search · <kbd>Q</kbd>2×2 · <kbd>E</kbd>tile info · <kbd>[</kbd><kbd>]</kbd>page · <kbd>F</kbd>fullscreen<br>
+      <kbd>G</kbd>guide · <kbd>/</kbd>search · <kbd>Q</kbd>2×2 · <kbd>E</kbd>tile info · <kbd>[</kbd><kbd>]</kbd>page · <kbd>Alt</kbd>+<kbd>↑↓</kbd>move channel · <kbd>F</kbd>fullscreen<br>
       <kbd>M</kbd>mute · <kbd>T</kbd>theme · <kbd>S</kbd>settings · <kbd>I</kbd>info · <kbd>Esc</kbd>close
     </div>
   </section>
@@ -337,8 +341,25 @@ function addChannel(c, bucket) {
   channels.push(ch); return ch;
 }
 let health = LS.get('iptv-health', {});           // url → {ok, ms, res, hevc, at}
+// ── CHANNEL ORDER ── your own order (drag rows in the guide, or Alt+↑↓), saved as a list of stream URLs.
+// It sets the channel numbers, so zapping, number keys and multiview's order all follow it.
+let myOrder = LS.get('iptv-order', []), dragId = null;
+function applyOrder() {
+  const rank = new Map(myOrder.map((u, i) => [u, i])), pos = new Map(channels.map((c, i) => [c, i]));
+  const r = c => rank.has(c.u) ? rank.get(c.u) : 1e6 + pos.get(c);   // channels not in your order keep theirs, after it
+  channels.sort((a, b) => r(a) - r(b)); channels.forEach((c, i) => c.num = i + 1);
+}
+function moveChannel(src, dst, after) {
+  if (!src || !dst || src === dst) return;
+  channels.splice(channels.indexOf(src), 1);
+  channels.splice(channels.indexOf(dst) + (after ? 1 : 0), 0, src);
+  channels.forEach((c, i) => c.num = i + 1);
+  myOrder = channels.map(c => c.u); LS.set('iptv-order', myOrder);
+  renderList(); updateBar(); if (gridOn) renderAllCellOSD();
+}
 CHANNEL_LIST.forEach(c => addChannel(c, 'builtin'));
 liveStreams.forEach(c => addChannel(c, 'live'));
+applyOrder();
 
 // ── proxy ───────────────────────────────────────────────────────────────────
 const IS_FILE = location.protocol === 'file:';
@@ -561,6 +582,7 @@ function renderCats() {
 });
 let selIdx = -1;
 function renderList() {
+  if (dragId !== null) return;   // don't rebuild the list under a drag
   const L = visible();
   $('g-count').textContent = `${L.length} shown`;
   if (!L.length) { $('list').innerHTML = `<div class="empty-list">No channels here${onlyOk ? ' — try turning off “Working only”' : ''}.</div>`; return; }
@@ -568,7 +590,7 @@ function renderList() {
     const e = epgFor(c), p = progPct(e?.current);
     const tile = gridOn ? gridCells.slice(0, nCells()).indexOf(c.u) : -1;   // already on screen in multiview
     const side = (tile >= 0 ? `<span class="chip tile" title="In multiview tile ${tile + 1}">⊞ ${tile + 1}</span>` : '') + (c.hevc || c.t === 'HEVC' ? '<span class="chip hevc">HEVC</span>' : '') + (c.status === 'live' ? msChip(c.ms) : c.status === 'dead' ? '<span class="chip bad">offline</span>' : '');
-    return `<div class="row${c.id === activeId ? ' active' : ''}${c.status === 'dead' ? ' dead' : ''}${i === selIdx ? ' sel' : ''}" data-id="${c.id}">
+    return `<div class="row${c.id === activeId ? ' active' : ''}${c.status === 'dead' ? ' dead' : ''}${i === selIdx ? ' sel' : ''}" data-id="${c.id}" draggable="${sortBy === 'num'}">
       <span class="r-num">${c.num}</span>
       <span class="mono" style="background:${grad(c)}">${esc(mono(c.n))}<i class="dot ${c.status}"></i></span>
       <span class="r-main"><div class="r-name">${esc(c.n)}</div>${e?.current ? `<div class="r-epg">${esc(e.current.title)}</div>${p != null ? `<div class="prog"><i style="width:${p}%"></i></div>` : ''}` : `<div class="r-epg">${esc(cats(c)[0])}</div>`}</span>
@@ -581,6 +603,19 @@ $('list').onclick = e => {
   const r = e.target.closest('.row'); if (!r) return;
   pick(channels.find(c => c.id === +r.dataset.id));
 };
+// drag a row onto another to move it before / after it (only in "My order")
+$('list').addEventListener('dragstart', e => { const r = e.target.closest('.row'); if (!r) return;
+  e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); r.classList.add('dragging'); dragId = +r.dataset.id; });
+$('list').addEventListener('dragover', e => { const r = e.target.closest('.row'); if (dragId === null || !r) return; e.preventDefault();
+  const b = r.getBoundingClientRect(), after = e.clientY > b.top + b.height / 2;
+  $('list').querySelectorAll('.drop-before,.drop-after').forEach(x => x.classList.remove('drop-before', 'drop-after'));
+  r.classList.add(after ? 'drop-after' : 'drop-before'); });
+$('list').addEventListener('drop', e => { const r = e.target.closest('.row'); if (dragId === null || !r) return; e.preventDefault();
+  const src = channels.find(c => c.id === dragId), dst = channels.find(c => c.id === +r.dataset.id), after = r.classList.contains('drop-after');
+  dragId = null; moveChannel(src, dst, after); });
+$('list').addEventListener('dragend', () => { if (dragId !== null) { dragId = null; renderList(); } });
+$('order-reset').onclick = () => { myOrder = []; LS.set('iptv-order', myOrder); channels.sort((a, b) => a.id - b.id); channels.forEach((c, i) => c.num = i + 1);
+  renderList(); updateBar(); if (gridOn) renderAllCellOSD(); toast('↕ Default channel order'); };
 function pick(ch) { if (!ch) return; if (gridOn) loadIntoFocused(ch); else { play(ch.id); if (!pinnedGuide) closeGuide(); } }
 let pinnedGuide = false;
 function openGuide(focusSearch) {
@@ -624,7 +659,7 @@ function play(id) {
   stopPlayback();
   if (ch.kind) { hideMsg(); embed.src = embedUrl(ch, false); player.classList.add('embed'); return; }
   msg('', `Tuning <b>${esc(ch.n)}</b>…`, true);
-  const ok = () => { hideMsg(); applyMute(); video.play().catch(() => {}); setStatus(ch, 'live'); };
+  const ok = () => { hideMsg(); applyMute(); playV(video, true); setStatus(ch, 'live'); };
   if (Hls.isSupported()) {
     const cfg = { enableWorker: true, lowLatencyMode: true, backBufferLength: 60, maxBufferLength: 30, ...slowCfg(ch) };
     const L = makeLoader(); if (L) cfg.loader = L;
@@ -655,6 +690,12 @@ function applyMute() {
   if (typeof gridOn !== 'undefined' && gridOn) renderAllCellOSD();
 }
 function unlock() { if (!unlocked) { unlocked = true; applyMute(); } }
+// Try to start with sound before any interaction (allowed if the browser trusts the site); if refused, play muted as before.
+function playV(v, wantSound) {
+  if (unlocked || userMuted || !wantSound) return v.play().catch(() => {});
+  v.muted = false;
+  v.play().then(() => unlock()).catch(() => { v.muted = true; v.play().catch(() => {}); });
+}
 function toggleMute() { unlocked = true; userMuted = !video.muted ? true : false; LS.set('iptv-muted', userMuted); applyMute(); toast(userMuted ? '🔇 Muted' : '🔊 Sound on'); }
 $('b-mute').onclick = toggleMute;
 
@@ -739,6 +780,12 @@ document.addEventListener('keydown', e => {
   unlock(); wake();
   const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName);
   if (e.key === 'Escape') { if (numBuf) { numBuf = ''; $('numpad').classList.remove('on'); } else if (guideOpen()) closeGuide(); else closeSettings(); return; }
+  if (guideOpen() && e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && sortBy === 'num') {   // Alt+↑↓ moves the highlighted channel
+    e.preventDefault();
+    const L = visible(), i = selIdx >= 0 ? selIdx : L.findIndex(c => c.id === activeId), j = i + (e.key === 'ArrowDown' ? 1 : -1);
+    if (i < 0 || j < 0 || j >= L.length) return;
+    selIdx = j; moveChannel(L[i], L[j], e.key === 'ArrowDown'); $('list').querySelector('.row.sel')?.scrollIntoView({ block: 'nearest' }); return;
+  }
   if (guideOpen() && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || (e.key === 'Enter' && selIdx >= 0))) {
     e.preventDefault();
     const L = visible();
@@ -899,14 +946,14 @@ function loadCell(i, ch, save = true) {
   const v = c.querySelector('video');
   if (!Hls.isSupported()) {   // native HLS (e.g. iPhone without Media Source)
     v.src = viaProxy(ch.u);
-    v.addEventListener('loadedmetadata', () => { applyMute(); v.play().catch(() => {}); setStatus(ch, 'live'); }, { once: true });
+    v.addEventListener('loadedmetadata', () => { applyMute(); playV(v, i === gridFocus); setStatus(ch, 'live'); }, { once: true });
     v.addEventListener('error', () => { c.querySelector('.ph').style.display = ''; c.querySelector('.ph').textContent = `${ch.n} is offline`; setStatus(ch, 'dead'); }, { once: true });
     return;
   }
   // capLevelToPlayerSize: in a small tile take the stream's smaller quality (when it offers several)
   const cfg = { enableWorker: true, lowLatencyMode: true, maxBufferLength: 20, capLevelToPlayerSize: true, ...slowCfg(ch) }; const L = makeLoader(HEVC_OK); if (L) cfg.loader = L;
   const h = countBw(new Hls(cfg)); h.loadSource(ch.u); h.attachMedia(v);
-  h.on(Hls.Events.MANIFEST_PARSED, () => { applyMute(); v.play().catch(() => {}); setStatus(ch, 'live'); });
+  h.on(Hls.Events.MANIFEST_PARSED, () => { applyMute(); playV(v, i === gridFocus); setStatus(ch, 'live'); });
   h.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) { h.destroy(); gridHls[i] = null; c.querySelector('.ph').style.display = ''; c.querySelector('.ph').textContent = `${ch.n} is offline`; setStatus(ch, 'dead'); } });
   gridHls[i] = h;
 }
@@ -988,7 +1035,7 @@ function parseM3U(text) {
 }
 function importList(list, label, extra = {}) {
   const added = list.filter(c => !channels.some(x => x.u === c.u)).map(c => { const x = extra(c); return addChannel({ ...c, ...x }, x.bucket || 'custom'); });
-  renderCats(); renderList(); updateHealth();
+  applyOrder(); renderCats(); renderList(); updateHealth();
   if (added.length) toast(`+${added.length} channels from ${label} — checking them…`);
   if (added.length) { if (checking) stopCheck(); checkAll(); }   // parallel check with progress (was one by one, hours for big lists)
   return added.length;
@@ -1024,7 +1071,7 @@ function renderOrgChips() {
 $('iptvorg-loaded').onclick = e => { const b = e.target.closest('button'); if (!b) return; const v = b.dataset.v;
   iptvorgLoaded = iptvorgLoaded.filter(x => x !== v); LS.set('iptv-org-cc', iptvorgLoaded);
   if (channels.find(c => c.id === activeId)?.src === v) { stopPlayback(); activeId = null; updateBar(); }
-  channels = channels.filter(c => c.src !== v); renderCats(); renderList(); renderOrgChips(); updateHealth(); };
+  channels = channels.filter(c => c.src !== v); applyOrder(); renderCats(); renderList(); renderOrgChips(); updateHealth(); };
 async function loadOrg(v, save = true) {
   const st = $('iptvorg-status'); st.textContent = `Fetching ${orgLabel(v)}…`;
   try {

@@ -497,6 +497,7 @@ async function checkAll() {
   checking = false; LS.set('iptv-health', health);
   updateHealth(done, channels.length); renderList(); updateBar(); if (gridOn) renderAllCellOSD();
   toast(`✓ Check done — ${channels.filter(c => c.status === 'live').length} of ${channels.length} working`);
+  setTimeout(healGrid, 2500);
 }
 function stopCheck() { checkRun++; checking = false; channels.forEach(c => { if (c.status === 'checking') c.status = 'unknown'; }); updateHealth(); renderList(); }
 let hDone = 0, hTotal = 0; // last progress — callers without args (tiles going live) keep showing it
@@ -614,7 +615,7 @@ function embedUrl(ch, muted) {
     : `https://www.youtube.com/embed/${encodeURIComponent(ch.ref)}?autoplay=1&mute=${muted ? 1 : 0}`;
   return 'about:blank';
 }
-function setStatus(ch, st) { if (ch && ch.status !== st) { ch.status = st; if (st === 'dead') { health[ch.u] = { ok: false, at: Date.now() }; LS.set('iptv-health', health); } renderListSoon(); updateHealth(); } }
+function setStatus(ch, st) { if (ch && ch.status !== st) { ch.status = st; if (st === 'dead') { health[ch.u] = { ok: false, at: Date.now() }; LS.set('iptv-health', health); } renderListSoon(); updateHealth(); if (st === 'dead' && !checking) setTimeout(healGrid, 1500); } }
 function play(id) {
   const ch = channels.find(c => c.id === id); if (!ch) return;
   if (activeId !== null && activeId !== id) lastId = activeId;
@@ -802,18 +803,25 @@ document.querySelectorAll('#start-seg button').forEach(b => b.onclick = () => { 
 renderStartSeg();
 
 // ── 2×2 MULTIVIEW ───────────────────────────────────────────────────────────
-const GRID_DEFAULT_NAMES = ['ČT24', 'CNN Prima News', 'ČT 1', 'ČT Sport'];
-const GRID_FALLBACK_NAMES = ['Óčko', 'Óčko Expres', 'Óčko Gold', 'Óčko Black', 'Óčko Star'];
-// Default 2×2: the four ČT/CNN channels if available, else Óčko channels, else the first working channels.
+// Default tiles: favorites first, then every other channel in channel-number order — skipping offline ones.
 function gridDefaults() {
-  const ok = c => c && c.status !== 'dead' && !c.kind, out = [];
-  const add = c => { if (ok(c) && out.length < MAXC && !out.includes(c)) out.push(c); };
-  channels.filter(c => favs.has(c.u)).forEach(add);   // favorites first
-  const nFav = out.length;
-  GRID_DEFAULT_NAMES.forEach(n => add(channels.find(c => c.n === n)));
-  if (out.length < 4) { out.length = nFav; GRID_FALLBACK_NAMES.forEach(n => add(channels.find(c => c.n === n))); }
-  channels.forEach(add);
-  return out.map(c => c.u);
+  const ok = c => c.status !== 'dead' && !c.kind, byNum = [...channels].sort((a, b) => a.num - b.num);
+  return [...byNum.filter(c => favs.has(c.u)), ...byNum.filter(c => !favs.has(c.u))].filter(ok).map(c => c.u);
+}
+// Replace offline / empty tiles with the next available channel (from the guide filter if one is on, else the
+// default order). Working tiles are never touched, so hand-picked channels stay.
+function healGrid() {
+  if (!gridOn) return;
+  const n = nCells(), shown = new Set(gridCells.slice(0, n).filter(Boolean));
+  const pool = (catSel.size ? visible().filter(c => c.status !== 'dead' && !c.kind).map(c => c.u) : gridDefaults()).filter(u => !shown.has(u));
+  let fixed = 0;
+  for (let i = 0; i < n; i++) {
+    const ch = gridCells[i] && channels.find(c => c.u === gridCells[i]);
+    if (ch && ch.status !== 'dead') continue;
+    const u = pool.shift(); if (!u) break;
+    loadCell(i, channels.find(c => c.u === u), false); fixed++;
+  }
+  if (fixed) { LS.set('iptv-grid', gridCells); toast(`⊞ Replaced ${fixed} offline tile${fixed > 1 ? 's' : ''}`); }
 }
 let gridOn = false, gridFocus = 0, preGridId = null, gridPage = 0;
 // Fill the tiles with the guide's current filter (★ / flags / genres), one page of tiles at a time.
@@ -1041,7 +1049,7 @@ setTimeout(checkAll, 1500); setInterval(() => { if (!checking) checkAll(); }, 15
 $('clock').textContent = new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
 const start = channels.find(c => c.u === homeUrl) || channels.find(c => c.n === 'ČT24') || channels[0];
 const canGrid = channels.filter(c => !c.kind).length >= 2;
-if (startMode === 'grid' && canGrid) { activeId = start ? start.id : null; quietGrid = true; enterGrid(); quietGrid = false; preGridId = start ? start.id : null; }
+if (startMode === 'grid' && canGrid) { gridCells.fill(null); activeId = start ? start.id : null; quietGrid = true; enterGrid(); quietGrid = false; preGridId = start ? start.id : null; }
 else if (start) play(start.id); else msg('📺', 'No channels yet — press <b>S</b> to load an M3U playlist or an iptv-org list');
 if (!LS.get('iptv-hint-seen', false)) { $('hint').classList.add('on'); setTimeout(() => { $('hint').classList.remove('on'); LS.set('iptv-hint-seen', true); }, 9000); }
 </script>

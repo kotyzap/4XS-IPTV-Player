@@ -1,0 +1,56 @@
+#!/usr/bin/env node
+// Builds epg.json — a small now/next schedule for the player — from a free public XMLTV feed.
+// Run: node epg-build.js [out=epg.json]   (GitHub Action runs it every 3 h → branch "epg")
+// Output: { generated, ch: { <epgKey>: [[startSec, stopSec, title], …] } }
+const fs = require('fs'), zlib = require('zlib');
+const FEED = 'https://epgshare01.online/epgshare01/epg_ripper_CZ1.xml.gz';
+const BEFORE = 3600, AHEAD = 12 * 3600; // keep programmes overlapping [now-1h, now+12h]
+
+// MUST match epgKey() in index.html
+const key = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/[^a-z0-9]+/g, '').replace(/(hd|fhd|uhd|sd|4k)$/, '');
+// App channel name → feed display-name(s) where the names differ (several = merged, e.g. ČT:D by day, ČT art by night)
+const ALIASES = {
+  'ČT:D / ČT art': ['ČT :D', 'ČT art'], 'Televize Seznam': ['Seznam.cz TV'], 'TV Barrandov': ['Barrandov'],
+  'Kino Barrandov': ['Barrandov Kino'], 'TV Paprika': ['Paprika'], 'AMC Europe': ['AMC'],
+  'FilmBox+ Love & Crime': ['Filmbox+ love&crime'], 'Investigation Discovery': ['ID'], 'History': ['History Channel'],
+  'Retro Music TV': ['Retro Music'], 'Jihočeská TV': ['Jihočeská televize'], 'Polar TV': ['POLAR'],
+  'TV Noe': ['Noe'], 'TV Noe+': ['Noe+'],
+};
+
+const ent = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+  .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&amp;/g, '&');
+const t = s => { const m = s.match(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)\s*([+-]\d\d)(\d\d)/);
+  return m ? Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}${m[7]}:${m[8]}`) / 1000 : NaN; };
+
+(async () => {
+  const r = await fetch(FEED);
+  if (!r.ok) throw new Error('feed HTTP ' + r.status);
+  const xml = zlib.gunzipSync(Buffer.from(await r.arrayBuffer())).toString('utf8');
+  const now = Date.now() / 1000, lo = now - BEFORE, hi = now + AHEAD;
+
+  const names = {}; // feed id → display names
+  for (const m of xml.matchAll(/<channel\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/channel>/g))
+    names[m[1]] = [...m[2].matchAll(/<display-name[^>]*>([^<]*)/g)].map(d => ent(d[1]).trim()).filter(Boolean);
+  const progs = {};
+  for (const m of xml.matchAll(/<programme\b([^>]*)>([\s\S]*?)<\/programme>/g)) {
+    const a = m[1], id = (a.match(/\bchannel="([^"]+)"/) || [])[1];
+    const s = t((a.match(/\bstart="([^"]+)"/) || [])[1] || ''), e = t((a.match(/\bstop="([^"]+)"/) || [])[1] || '');
+    if (!id || !(e > lo) || !(s < hi)) continue;
+    const title = ent(((m[2].match(/<title\b[^>]*>([\s\S]*?)<\/title>/) || [])[1] || '').replace(/<[^>]*>/g, '').trim());
+    (progs[id] || (progs[id] = [])).push([s, e, title]);
+  }
+  const byName = {}; // display-name key → programmes (first feed channel wins)
+  for (const [id, list] of Object.entries(progs)) for (const n of names[id] || [id]) if (!/\([a-z.]{2,3}\)$/i.test(n)) byName[key(n)] ??= list; // skip "(pl)", "(hr)"… variants
+
+  const ch = {};
+  for (const [k, list] of Object.entries(byName)) ch[k] = list;
+  for (const [app, feed] of Object.entries(ALIASES)) {
+    const merged = feed.flatMap(n => byName[key(n)] || []);
+    if (merged.length) ch[key(app)] = merged;
+  }
+  for (const k in ch) ch[k] = [...new Map(ch[k].map(p => [p[0], p])).values()].sort((a, b) => a[0] - b[0]);
+  const out = process.argv[2] || 'epg.json';
+  fs.writeFileSync(out, JSON.stringify({ generated: Math.round(now), ch }));
+  console.log(`${out}: ${Object.keys(ch).length} keys, ${fs.statSync(out).size} bytes`);
+})().catch(e => { console.error(e.message); process.exit(1); });

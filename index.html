@@ -372,9 +372,28 @@ function progPct(cur) {
   if (e <= s) { if (now < s) s.setDate(s.getDate() - 1); else e.setDate(e.getDate() + 1); }
   return Math.max(0, Math.min(100, (now - s) / (e - s) * 100));
 }
+// Schedule built every 3 h by .github/workflows/epg.yml (epg-build.js) from a free XMLTV feed.
+const EPG_URL = 'https://raw.githubusercontent.com/kotyzap/4XS-IPTV-Player/epg/epg.json';
+let epgSched = null, epgSchedTs = 0;
+const hhmm = s => new Date(s * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+function epgNow() { // schedule → { key: { current, next } } — same shape as the local server's /epg
+  const now = Date.now() / 1000, out = {};
+  for (const [k, l] of Object.entries(epgSched.ch)) {
+    const i = l.findIndex(p => p[0] <= now && now < p[1]), c = l[i], n = i >= 0 ? l[i + 1] : l.find(p => p[0] > now);
+    if (c || n) out[k] = { current: c ? { title: c[2], start: hhmm(c[0]), end: hhmm(c[1]) } : null, next: n ? { title: n[2], start: hhmm(n[0]) } : null };
+  }
+  return out;
+}
 async function fetchEPG() {
-  if (!IS_LOCAL) return;
-  try { const r = await fetch('/epg'); if (r.ok) { epg = await r.json(); renderList(); updateBar(); if (gridOn) renderAllCellOSD(); } } catch {}
+  try {
+    if (Date.now() - epgSchedTs > 30 * 60e3) { const r = await fetch(EPG_URL, { cache: 'no-cache' }); if (r.ok) { epgSched = await r.json(); epgSchedTs = Date.now(); } }
+  } catch {}
+  try {
+    if (epgSched) epg = epgNow();
+    else if (IS_LOCAL) { const r = await fetch('/epg'); if (!r.ok) return; epg = await r.json(); }
+    else return;
+    renderList(); updateBar(); if (gridOn) renderAllCellOSD();
+  } catch {}
 }
 
 // ── monogram colours ────────────────────────────────────────────────────────
@@ -911,7 +930,7 @@ $('iptvorg-btn').onclick = () => { const v = $('iptvorg-sel').value; iptvorgLoad
 // ── INIT ────────────────────────────────────────────────────────────────────
 renderCats(); renderList(); updateHealth(); renderOrgChips();
 iptvorgLoaded.forEach(v => loadOrg(v, false));
-setTimeout(fetchEPG, 600); setInterval(fetchEPG, 5 * 60e3);
+setTimeout(fetchEPG, 600); setInterval(fetchEPG, 60e3);
 setTimeout(checkAll, 1500); setInterval(() => { if (!checking) checkAll(); }, 15 * 60e3);
 $('clock').textContent = new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
 const start = channels.find(c => c.u === homeUrl) || channels.find(c => c.n === 'ČT24') || channels[0];

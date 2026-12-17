@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>IPTV CZ v2.3</title>
+<title>IPTV CZ v3.0</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -106,7 +106,7 @@ body.idle #top{transform:translateY(-12px)}
 #b-badges{display:flex;gap:6px;min-width:0;overflow:hidden}
 #b-name{flex-shrink:0;max-width:70%;font-size:22px;font-weight:700;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip{font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--muted);color:var(--text2);white-space:nowrap}
-.chip.hevc{color:var(--accent2)} .chip.good{color:var(--live)} .chip.slow{color:var(--warn)} .chip.bad{color:var(--dead)}
+.chip.tile{background:var(--accent);color:#fff} .chip.hevc{color:var(--accent2)} .chip.good{color:var(--live)} .chip.slow{color:var(--warn)} .chip.bad{color:var(--dead)}
 .b-epg{display:flex;gap:10px;align-items:baseline;min-width:0}
 #b-now{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #b-times{font-size:12px;color:var(--text2);font-variant-numeric:tabular-nums;margin-left:auto;white-space:nowrap}
@@ -301,7 +301,7 @@ body.settings-open #settings{transform:none}
     <h3>Keyboard</h3>
     <div style="font-size:12px;line-height:2;color:var(--text2)">
       <kbd>↑</kbd><kbd>↓</kbd>zap · <kbd>0-9</kbd>channel number · <kbd>⌫</kbd>last channel<br>
-      <kbd>G</kbd>guide · <kbd>/</kbd>search · <kbd>Q</kbd>2×2 · <kbd>E</kbd>tile info · <kbd>F</kbd>fullscreen<br>
+      <kbd>G</kbd>guide · <kbd>/</kbd>search · <kbd>Q</kbd>2×2 · <kbd>E</kbd>tile info · <kbd>[</kbd><kbd>]</kbd>page · <kbd>F</kbd>fullscreen<br>
       <kbd>M</kbd>mute · <kbd>T</kbd>theme · <kbd>S</kbd>settings · <kbd>I</kbd>info · <kbd>Esc</kbd>close
     </div>
   </section>
@@ -313,7 +313,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '2.3';
+const VERSION = '3.0';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -351,6 +351,10 @@ if (!IS_LOCAL && !IS_FILE && !RELAY) $('web-note').hidden = false;
 const viaProxy = u => PROXY && !u.includes('/proxy?url=') ? PROXY + encodeURIComponent(u) : u;
 // Chrome/Safari on Apple silicon decode HEVC themselves — multiview tiles then skip the local ffmpeg transcode.
 const HEVC_OK = !!window.MediaSource?.isTypeSupported?.('video/mp4; codecs="hvc1.1.6.L120.90"');
+// Far-away / slow streams (e.g. Australia, 1–3 s per request): sit ~6 segments behind live with a long buffer
+// instead of low-latency mode, so one slow segment doesn't stall. Costs ~15–30 s more delay on those channels.
+const slowCfg = ch => (ch.ms > 1000 || (ch.bucket === 'iptvorg' && !String(ch.src).startsWith('cz')))
+  ? { lowLatencyMode: false, liveSyncDurationCount: 6, maxBufferLength: 60, maxMaxBufferLength: 120 } : {};
 function makeLoader(noTx) {
   if (!PROXY) return undefined;
   const Base = Hls.DefaultConfig.loader, tx = IS_LOCAL && noTx ? '&tx=0' : '';
@@ -373,7 +377,8 @@ document.querySelectorAll('video').forEach(v => { v.disableRemotePlayback = true
 // ── EPG ─────────────────────────────────────────────────────────────────────
 let epg = {};
 const epgKey = n => String(n).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '').replace(/(hd|fhd|uhd|sd|4k)$/, '');
-const epgFor = ch => epg[epgKey(ch.n)];
+// The schedule is Czech: foreign iptv-org channels with the same name (e.g. News24) must not pick it up.
+const epgFor = ch => ch.bucket === 'iptvorg' && !String(ch.src).startsWith('cz') ? undefined : epg[epgKey(ch.n)];
 function hm(s) { const [h, m] = String(s).split(':').map(Number); const d = new Date(); d.setHours(h, m, 0, 0); return d; }
 function progPct(cur) {
   if (!cur?.start || !cur?.end) return null;
@@ -548,7 +553,7 @@ function renderCats() {
 ['cats', 'genres'].forEach(id => {
   $(id).onclick = e => { const b = e.target.closest('.cat'); if (!b) return; const k = b.dataset.k;
     if (k === 'All') catSel.clear(); else catSel.has(k) ? catSel.delete(k) : catSel.add(k);
-    selIdx = -1; renderCats(); renderList(); };
+    selIdx = -1; renderCats(); renderList(); if (gridOn && k !== 'All') fillGrid(0); };
   // a mouse wheel scrolls the chip row sideways
   $(id).addEventListener('wheel', e => { const el = e.currentTarget;
     if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) { el.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
@@ -560,7 +565,8 @@ function renderList() {
   if (!L.length) { $('list').innerHTML = `<div class="empty-list">No channels here${onlyOk ? ' — try turning off “Working only”' : ''}.</div>`; return; }
   $('list').innerHTML = L.map((c, i) => {
     const e = epgFor(c), p = progPct(e?.current);
-    const side = (c.hevc || c.t === 'HEVC' ? '<span class="chip hevc">HEVC</span>' : '') + (c.status === 'live' ? msChip(c.ms) : c.status === 'dead' ? '<span class="chip bad">offline</span>' : '');
+    const tile = gridOn ? gridCells.slice(0, nCells()).indexOf(c.u) : -1;   // already on screen in multiview
+    const side = (tile >= 0 ? `<span class="chip tile" title="In multiview tile ${tile + 1}">⊞ ${tile + 1}</span>` : '') + (c.hevc || c.t === 'HEVC' ? '<span class="chip hevc">HEVC</span>' : '') + (c.status === 'live' ? msChip(c.ms) : c.status === 'dead' ? '<span class="chip bad">offline</span>' : '');
     return `<div class="row${c.id === activeId ? ' active' : ''}${c.status === 'dead' ? ' dead' : ''}${i === selIdx ? ' sel' : ''}" data-id="${c.id}">
       <span class="r-num">${c.num}</span>
       <span class="mono" style="background:${grad(c)}">${esc(mono(c.n))}<i class="dot ${c.status}"></i></span>
@@ -619,7 +625,7 @@ function play(id) {
   msg('', `Tuning <b>${esc(ch.n)}</b>…`, true);
   const ok = () => { hideMsg(); applyMute(); video.play().catch(() => {}); setStatus(ch, 'live'); };
   if (Hls.isSupported()) {
-    const cfg = { enableWorker: true, lowLatencyMode: true, backBufferLength: 60, maxBufferLength: 30 };
+    const cfg = { enableWorker: true, lowLatencyMode: true, backBufferLength: 60, maxBufferLength: 30, ...slowCfg(ch) };
     const L = makeLoader(); if (L) cfg.loader = L;
     hls = countBw(new Hls(cfg)); hls.loadSource(ch.u); hls.attachMedia(video);
     hls.on(Hls.Events.MANIFEST_PARSED, ok);
@@ -756,6 +762,8 @@ document.addEventListener('keydown', e => {
     case 'q': case 'Q': gridOn ? exitGrid() : enterGrid(); break;
     case 'l': case 'L': if (gridOn && IS_LOCAL) nextLayout(); break;
     case 'e': case 'E': setTileInfo(!document.body.classList.contains('tinfo')); break;
+    case ']': if (gridOn) { e.preventDefault(); fillGrid(gridPage + 1); } break;
+    case '[': if (gridOn) { e.preventDefault(); fillGrid(gridPage - 1); } break;
     case 'i': case 'I': showBar(); break;
     case '*': toggleFav(channels.find(c => c.id === activeId)); break;
   }
@@ -800,12 +808,24 @@ const GRID_FALLBACK_NAMES = ['Óčko', 'Óčko Expres', 'Óčko Gold', 'Óčko B
 function gridDefaults() {
   const ok = c => c && c.status !== 'dead' && !c.kind, out = [];
   const add = c => { if (ok(c) && out.length < MAXC && !out.includes(c)) out.push(c); };
+  channels.filter(c => favs.has(c.u)).forEach(add);   // favorites first
+  const nFav = out.length;
   GRID_DEFAULT_NAMES.forEach(n => add(channels.find(c => c.n === n)));
-  if (out.length < 4) { out.length = 0; GRID_FALLBACK_NAMES.forEach(n => add(channels.find(c => c.n === n))); }
+  if (out.length < 4) { out.length = nFav; GRID_FALLBACK_NAMES.forEach(n => add(channels.find(c => c.n === n))); }
   channels.forEach(add);
   return out.map(c => c.u);
 }
-let gridOn = false, gridFocus = 0, preGridId = null;
+let gridOn = false, gridFocus = 0, preGridId = null, gridPage = 0;
+// Fill the tiles with the guide's current filter (★ / flags / genres), one page of tiles at a time.
+function fillGrid(page) {
+  const L = visible().filter(c => c.status !== 'dead' && !c.kind), n = nCells(), pages = Math.max(1, Math.ceil(L.length / n));
+  if (!L.length) return toast('No working channels in this filter');
+  gridPage = ((page % pages) + pages) % pages;
+  const pick = L.slice(gridPage * n, gridPage * n + n);
+  for (let i = 0; i < n; i++) { if (pick[i]) loadCell(i, pick[i], false); else { clearCell(i); gridCells[i] = null; } }
+  LS.set('iptv-grid', gridCells); focusCell(0);
+  toast(`⊞ ${[...catSel].join(' + ') || 'All'} · ${gridPage + 1}/${pages}${pages > 1 ? '  ( [ ] next page )' : ''}`);
+}
 // Layouts: [columns, rows]. Up to 18 tiles exist; tiles beyond the current layout are hidden and stopped.
 const LAYOUTS = { '2×2': [2, 2], '3×3': [3, 3], '4×4': [4, 4], '6×3': [6, 3] }, MAXC = 18;
 // Bigger layouts only on the local app (home 49" screen); the hosted site (phone) stays 2×2.
@@ -861,9 +881,10 @@ function clearCell(i) {
   v.removeAttribute('src'); v.load(); c.querySelector('iframe').src = 'about:blank';
   c.classList.remove('embed'); c.querySelector('.lbl').textContent = ''; c.querySelector('.ph').style.display = '';
   c.querySelector('.tosd').innerHTML = '';
+  renderListSoon();
 }
 function loadCell(i, ch, save = true) {
-  clearCell(i); gridCells[i] = ch.u; if (save) LS.set('iptv-grid', gridCells);
+  clearCell(i); gridCells[i] = ch.u; if (save) LS.set('iptv-grid', gridCells); renderListSoon();
   const c = cellEl(i); c.querySelector('.lbl').textContent = `${ch.num}  ${ch.n}`; c.querySelector('.ph').style.display = 'none';
   renderCellOSD(i);
   if (ch.kind) { c.classList.add('embed'); c.querySelector('iframe').src = embedUrl(ch, i !== gridFocus); return; }
@@ -874,7 +895,8 @@ function loadCell(i, ch, save = true) {
     v.addEventListener('error', () => { c.querySelector('.ph').style.display = ''; c.querySelector('.ph').textContent = `${ch.n} is offline`; setStatus(ch, 'dead'); }, { once: true });
     return;
   }
-  const cfg = { enableWorker: true, lowLatencyMode: true, maxBufferLength: 20 }; const L = makeLoader(HEVC_OK); if (L) cfg.loader = L;
+  // capLevelToPlayerSize: in a small tile take the stream's smaller quality (when it offers several)
+  const cfg = { enableWorker: true, lowLatencyMode: true, maxBufferLength: 20, capLevelToPlayerSize: true, ...slowCfg(ch) }; const L = makeLoader(HEVC_OK); if (L) cfg.loader = L;
   const h = countBw(new Hls(cfg)); h.loadSource(ch.u); h.attachMedia(v);
   h.on(Hls.Events.MANIFEST_PARSED, () => { applyMute(); v.play().catch(() => {}); setStatus(ch, 'live'); });
   h.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) { h.destroy(); gridHls[i] = null; c.querySelector('.ph').style.display = ''; c.querySelector('.ph').textContent = `${ch.n} is offline`; setStatus(ch, 'dead'); } });

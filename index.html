@@ -850,10 +850,15 @@ document.querySelectorAll('#start-seg button').forEach(b => b.onclick = () => { 
 renderStartSeg();
 
 // ── 2×2 MULTIVIEW ───────────────────────────────────────────────────────────
-// Default tiles: favorites first, then every other channel in channel-number order — skipping offline ones.
+// Default tiles: favorites first (or, with no favorites yet, the starter channels below), then every other
+// channel in channel-number order — skipping offline ones.
+const GRID_STARTERS = ['ČT 1', 'ČT 2', 'ČT24', 'CNN Prima News'];
 function gridDefaults() {
   const ok = c => c.status !== 'dead' && !c.kind, byNum = [...channels].sort((a, b) => a.num - b.num);
-  return [...byNum.filter(c => favs.has(c.u)), ...byNum.filter(c => !favs.has(c.u))].filter(ok).map(c => c.u);
+  const first = favs.size ? byNum.filter(c => favs.has(c.u))
+    : GRID_STARTERS.map(n => channels.find(c => c.n === n)).filter(Boolean);
+  const head = new Set(first);
+  return [...first, ...byNum.filter(c => !head.has(c))].filter(ok).map(c => c.u);
 }
 // Replace offline / empty tiles with the next available channel (from the guide filter if one is on, else the
 // default order). Working tiles are never touched, so hand-picked channels stay.

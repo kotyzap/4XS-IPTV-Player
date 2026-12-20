@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v3.24</title>
+<title>4XS IPTV v3.25</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -99,11 +99,13 @@ body.idle #top{transform:translateY(-12px)}
 #bar{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(1000px,calc(100% - 32px));
   border-radius:26px;padding:16px 20px;display:flex;gap:18px;align-items:center;z-index:20}
 #bar.empty{display:none}
-#b-up{position:absolute;left:0;right:0;bottom:calc(100% + 10px);border-radius:20px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
+#b-up{position:absolute;left:0;right:0;bottom:calc(100% + 10px);border-radius:20px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;background:rgba(255,255,255,.96);box-shadow:0 8px 28px rgba(0,0,0,.3)}
+[data-theme="dark"] #b-up{background:rgba(21,26,38,.96)}
 #b-up[hidden]{display:none}
 .up-r{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:12px;font-size:14px}
 .up-r.now{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .up-r b{width:46px;font-variant-numeric:tabular-nums} .up-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.up-t small{font-size:12px;opacity:.6;margin-left:8px}
 .up-r i{font-style:normal;font-size:12px;opacity:.6;white-space:nowrap}
 .up-r button{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px} .up-r button[data-uprec]{color:#dc2626} .up-r button[data-uprec].on{background:#dc2626;color:#fff}
 .up-all{align-self:flex-end;font-size:12px;font-weight:700;color:var(--accent);padding:4px 8px}
@@ -500,7 +502,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '3.24';
+const VERSION = '3.25';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -978,12 +980,18 @@ $('b-fav').onclick = () => toggleFav(channels.find(c => c.id === activeId));
 $('b-hide').onclick = () => hideChannel(channels.find(c => c.id === activeId));
 // 📅: the next few programmes of this channel, right above the info bar — the picture stays visible
 let upOpen = false;
+// films / series with TMDB data: genres and the start of the plot after the title
+function upInfo(p) {
+  const f = p[4] && epgSched?.films?.[p[4]]; if (!f) return '';
+  const t = [(f.g || []).slice(0, 2).join(', '), f.o || ''].filter(Boolean).join(' — ');
+  return t ? `<small>${esc(t)}</small>` : '';
+}
 function renderUp() {
   const box = $('b-up'), ch = channels.find(c => c.id === activeId);
   box.hidden = !upOpen || !ch || gridOn; $('b-day').classList.toggle('on', upOpen); if (box.hidden) return;
   const now = Date.now() / 1000, L = schedFor(ch).filter(p => p[1] > now).slice(0, 6);
   box.innerHTML = (L.length ? L.map(p => { const on = p[0] <= now, r = IS_LOCAL && !ch.kind && recOf(ch, p);
-    return `<div class="up-r${on ? ' now' : ''}"><b>${on ? 'Now' : hhmm(p[0])}</b><span class="up-t">${rt(p)}${esc(p[2])}</span><i>${dur((p[1] - p[0]) / 60)}</i>
+    return `<div class="up-r${on ? ' now' : ''}"><b>${on ? 'Now' : hhmm(p[0])}</b><span class="up-t">${rt(p)}${esc(p[2])}${upInfo(p)}</span><i>${dur((p[1] - p[0]) / 60)}</i>
       ${on ? '' : `<button data-upsw="${p[0]}" title="Switch to ${esc(ch.n)} when it starts">⏰</button>`}${IS_LOCAL && !ch.kind ? `<button data-uprec="${p[0]}" class="${r ? 'on' : ''}" title="${r ? 'Cancel recording' : 'Record on the Mac'}">${r ? '● REC' : '⏺ REC'}</button>` : ''}</div>`; }).join('')
     : '<div class="up-r"><span class="up-t">No schedule for this channel.</span></div>')
     + `<button class="up-all" data-upall>Whole day in the TV guide ›</button>`;

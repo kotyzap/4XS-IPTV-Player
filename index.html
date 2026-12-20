@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v3.22</title>
+<title>4XS IPTV v3.23</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -400,6 +400,7 @@ body.settings-open #settings{transform:none}
     <div class="b-actions">
       <button class="ib" id="b-stop" title="Stop — no data used (Space)">⏹</button>
       <button class="ib" id="b-fav" title="Favorite (★)">☆</button>
+      <button class="ib" id="b-day" title="This channel's whole day in the TV guide">📅</button>
       <button class="ib" id="b-home" title="Start with this channel">🏠</button>
       <button class="ib" id="b-hide" title="Hide this channel — it's off air (bring it back in Settings)">⊘</button>
       <button class="ib" id="b-mute" title="Mute (M)">🔇</button>
@@ -489,7 +490,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '3.22';
+const VERSION = '3.23';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -800,7 +801,9 @@ $('list').addEventListener('dragover', e => { const r = e.target.closest('.row')
 $('list').addEventListener('drop', e => { const r = e.target.closest('.row'); if (dragId === null || !r) return; e.preventDefault();
   const src = channels.find(c => c.id === dragId), dst = channels.find(c => c.id === +r.dataset.id), after = r.classList.contains('drop-after');
   dragId = null; moveChannel(src, dst, after); });
-$('list').addEventListener('dragend', () => { if (dragId !== null) { dragId = null; renderList(); } });
+// always clear the drag look — dropping a row back on itself moves nothing and used to leave it greyed out
+$('list').addEventListener('dragend', () => { dragId = null;
+  $('list').querySelectorAll('.dragging,.drop-before,.drop-after').forEach(x => x.classList.remove('dragging', 'drop-before', 'drop-after')); });
 $('order-reset').onclick = () => { myOrder = []; LS.set('iptv-order', myOrder); channels.sort((a, b) => a.id - b.id); channels.forEach((c, i) => c.num = i + 1);
   renderList(); updateBar(); if (gridOn) renderAllCellOSD(); toast('↕ Default channel order'); };
 // watch.m3u — the current list as a plain M3U for a watch IPTV app: favorites first, then channel order,
@@ -963,6 +966,7 @@ function toggleFav(ch) {
 }
 $('b-fav').onclick = () => toggleFav(channels.find(c => c.id === activeId));
 $('b-hide').onclick = () => hideChannel(channels.find(c => c.id === activeId));
+$('b-day').onclick = () => { const ch = channels.find(c => c.id === activeId); if (!ch) return; openTV(); tvDay = ch.id; renderTV(); };
 function hideChannel(ch) {
   if (!ch) return;
   hiddenCh.add(ch.u); LS.set('iptv-hidden', [...hiddenCh]);

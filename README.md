@@ -114,6 +114,10 @@ keys switch channels, the top-left key opens a channel picker, any other key mut
 
 No `npm install`, no build step, no account: `server.js` uses only Node's standard library.
 
+**Film ratings in the TV guide** come from [TMDB](https://www.themoviedb.org) (★ 7.8 before the title; the programme card links
+to the film on ČSFD). The EPG workflow looks them up when the repository has a `TMDB_TOKEN` secret (TMDB "API Read Access Token")
+and caches them in `ratings.json` on the `epg` branch. *This product uses the TMDB API but is not endorsed or certified by TMDB.*
+
 ## Your channels
 
 The app loads `channels.example.js` (a few free-to-air Czech streams published by the broadcasters

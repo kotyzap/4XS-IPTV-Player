@@ -110,14 +110,14 @@ the video passes through Cloudflare's edge, not through your own computer. HEVC 
 that decodes HEVC (Safari, Chrome on Mac/Windows).
 
 - **Owner** — a secret key (`wrangler secret put ME_KEY`, then open `/me?key=…` once — a cookie remembers you).
-- **Invited people** — `/me/invite` (behind Cloudflare Access, admin emails in the `ADMIN_EMAILS` secret) creates
+- **Invited people** — an admin page (behind Cloudflare Access, admin emails in the `ADMIN_EMAILS` secret) creates
   invite links: one device each, valid 7 days. The friend sets up a passkey (Face ID / Touch ID) and is in; you can
   revoke invites and remove people there.
 - **Limits** — every relayed request is a Worker request, so there is a daily budget for everyone together
   (`IPTV_DAILY`, default 50,000) and one per invited person (`MEMBER_DAILY`, default 30,000). The private player
   stops and asks "Are you still watching?" after 2 hours without a touch (1 hour on a phone) and runs no stream
   checks in a hidden tab.
-- **Usage page** — `/me/invite` also shows today's Worker and KV use (needs the `CF_API_TOKEN` secret with
+- **Usage** — the admin page also shows today's Worker and KV use (needs the `CF_API_TOKEN` secret with
   *Account Analytics: Read*), who watched what, and — with the `WATCH_KEY` secret — the local apps that report in.
 
 ## Install on a Mac (easiest)

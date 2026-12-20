@@ -85,7 +85,6 @@ const usageBox = u => `<h2>Cloudflare today <small style="font-weight:400;color:
     + bar('KV reads', u.kv.read || 0, LIMITS.read)
     + bar('KV writes', u.kv.write || 0, LIMITS.write)
     + ((u.kv.delete || u.kv.list) ? bar('KV deletes', u.kv.delete || 0, LIMITS.delete) + bar('KV lists', u.kv.list || 0, LIMITS.list) : '')
-    + (u.history?.length ? history(u.history) : '')
     + `<small style="color:var(--muted)">As of ${esc(new Date(u.at).toLocaleTimeString('cs-CZ', { timeZone: 'Europe/Prague', hour: '2-digit', minute: '2-digit' }))} · Cloudflare analytics lag a few minutes</small>`);
 
 const freeBox = f => `<h2>Free today <small style="font-weight:400;color:var(--muted)">· local apps stream straight from the broadcasters, the watch via your Mac — not counted by Cloudflare</small></h2>` + (!f
@@ -112,10 +111,12 @@ const show=()=>{rows.forEach((x,i)=>x.hidden=Math.floor(i/10)!==p);r.querySelect
 r.querySelectorAll('.pg button').forEach(b=>b.onclick=()=>{p=(p+ +b.dataset.d+n)%n;show()});show()})()</script>`);
 };
 // Stats first (above the fold), then the invite form, people and pending invites.
-const stats = ({ usage, budget, watching }) => usageBox(usage)
-  + bar('IPTV daily limit (everyone)', budget.used, budget.max, 'Leaves room for your other Workers; updated every ~5 min')
-  + watchBox(watching || {}, usage?.free)
-  + (usage && !usage.error ? freeBox(usage.free) : '');
+// Wide screens: two columns — today's limits | 7-day graph, then watching | free usage.
+const stats = ({ usage, budget, watching }) => `<div class="dash">
+<div>${usageBox(usage) + bar('IPTV daily limit (everyone)', budget.used, budget.max, 'Leaves room for your other Workers; updated every ~5 min')}</div>
+<div>${usage?.history?.length ? `<h2>Last 7 days <small style="font-weight:400;color:var(--muted)">· Worker requests per day (UTC)</small></h2>` + history(usage.history) : ''}</div>
+<div>${watchBox(watching || {}, usage?.free)}</div>
+<div>${usage && !usage.error ? freeBox(usage.free) : ''}</div></div>`;
 const manage = ({ invites, people, cap }) => `
 <h2>People</h2>${people.length ? people.map(p => `
 <div class="row"><div><b>${esc(p.label)}</b><small>${p.devices} device${p.devices > 1 ? 's' : ''} · since ${esc(p.created)} · today ${p.usedToday.toLocaleString('en')} / ${cap.toLocaleString('en')}</small></div>
@@ -125,7 +126,9 @@ const manage = ({ invites, people, cap }) => `
 <form method="post"><input type="hidden" name="act" value="revoke"><input type="hidden" name="code" value="${esc(v.code)}"><button class="sm">Revoke</button></form></div>`).join('') : '<p>No open invites.</p>'}`;
 
 export const invitePage = (link, label, data) => shell('Invite · IPTV CZ', `<style>
-.card{width:min(520px,94vw)} h2{font-size:1rem;margin:26px 0 8px}
+.card{width:min(1100px,96vw);margin:16px 0} h2{font-size:1rem;margin:26px 0 8px}
+.dash{display:grid;grid-template-columns:1fr 1fr;gap:0 40px} .dash>div>h2:first-child{margin-top:18px}
+@media (max-width:820px){.dash{grid-template-columns:1fr}}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .row small{display:block;color:var(--muted);font-size:.8rem} .row form{margin:0}
 .u{margin:10px 0} .ul{display:flex;justify-content:space-between;font-size:.9rem} .ul b{font-variant-numeric:tabular-nums}
@@ -137,6 +140,7 @@ export const invitePage = (link, label, data) => shell('Invite · IPTV CZ', `<st
 .tn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .tm{color:var(--muted);font-variant-numeric:tabular-nums;font-size:.8rem}
 .tb{height:6px;border-radius:99px;background:var(--line);overflow:hidden} .tb i{display:block;height:100%;background:var(--accent)}
 .pg{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:8px;font-size:.85rem;color:var(--muted)}
+.tr[hidden],.pg[hidden]{display:none}
 .pg button{width:auto;padding:4px 12px;background:transparent;color:var(--text);border:1px solid var(--line)}
 .sw{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:10px 0 4px}
 .sw button{width:auto;padding:5px 12px;border-radius:0;background:transparent;color:var(--muted);font-size:.8rem;font-weight:600}
@@ -151,8 +155,9 @@ button.sm{width:auto;padding:7px 12px;font-size:.85rem;background:transparent;co
 </style>` + (link ? `
 <h1>Invite for ${esc(label || 'a friend')}</h1><p>Good for one device, expires in 7 days. Send this link:</p>
 <div class="link" id="l">${esc(link)}</div><button id="cp">Copy link</button>
-<p style="margin-top:16px"><a href="/me/invite">Create another</a> · <a href="/me/">Back to TV</a></p>` + stats(data) : `
-<div class="hd"><h1>IPTV usage</h1><a href="/me/">Back to TV</a></div>` + stats(data) + `
+<p style="margin-top:16px"><a href="/me/invite">Create another</a> · <a href="/me/">Back to TV</a></p>` + stats(data) + manage(data) : `
+<div class="hd"><h1>IPTV usage</h1><a href="/me/">Back to TV</a></div>` + stats(data) + `<div class="dash"><div>
 <h2>Invite someone</h2><p>They set up Face ID / Touch ID on their device with the link. Each invite works for one device and expires in 7 days.</p>
-<form method="post"><input name="label" placeholder="Who is it for? (e.g. Jiří)" required><button>Create invite link</button></form>`) + manage(data),
+<form method="post"><input name="label" placeholder="Who is it for? (e.g. Jiří)" required><button>Create invite link</button></form></div>
+<div>${manage(data)}</div></div>`),
 link ? `document.getElementById('cp').onclick=async()=>{await navigator.clipboard.writeText(document.getElementById('l').textContent);document.getElementById('cp').textContent='Copied ✓'};` : '');

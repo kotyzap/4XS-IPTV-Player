@@ -719,11 +719,18 @@ const server = http.createServer(async (req, res) => {
     if (!ch) { res.writeHead(404); res.end(); return; }
     deckSchedule(ch).then(list => {
       const now = Date.now() / 1000;
-      const out = list.filter(p => p[1] > now).slice(0, 14).map(p => {
-        const r = recs.find(x => x.u === ch.u && x.start === p[0]);
-        return { s: p[0], e: p[1], t: p[2], r: p[3] || null, rec: r ? r.state : null, id: r ? r.id : null };
-      });
+      const out = list.filter(p => p[1] > now).slice(0, 14).map(p => deckProg(ch, p));
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify({ n: ch.n, u: ch.u, list: out }));
+    });
+    return;
+  }
+  // Stream Deck "tonight's best": rated films (70+ min, so no series) still to start in the next 6 h on any channel, best first (one per title)
+  if (parsed.pathname === '/deck/best') {
+    const chans = deckChannels(), now = Date.now() / 1000;
+    Promise.all(chans.map((ch, i) => deckSchedule(ch).then(l => l.filter(p => p[3] && p[4] && p[0] > now && p[0] < now + 6 * 3600 && p[1] - p[0] >= 70 * 60
+      && deckEpg && deckEpg.films && deckEpg.films[p[4]]).map(p => ({ ...deckProg(ch, p), num: i + 1, n: ch.n }))))).then(all => {
+      const seen = new Set(), out = all.flat().sort((a, b) => b.r - a.r || a.s - b.s).filter(p => !seen.has(p.t) && seen.add(p.t)).slice(0, 24);
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(out));
     });
     return;
   }
@@ -1022,6 +1029,12 @@ function recRoute(req, res, parsed) {
 
 // ── Stream Deck guide: the same schedule the page uses (epg branch on GitHub, ratings included), cached 15 min ──
 let nowWatching = null, deckEpg = null, deckEpgAt = 0;
+// One programme for the deck: times, title, rating, REC state, and film details (year, genres, Czech overview) when known
+function deckProg(ch, p) {
+  const r = recs.find(x => x.u === ch.u && x.start === p[0]), f = p[4] && deckEpg && deckEpg.films ? deckEpg.films[p[4]] : null;
+  return { s: p[0], e: p[1], t: p[2], r: p[3] || null, rec: r ? r.state : null, id: r ? r.id : null,
+    ...(f ? { y: f.y || null, g: f.g || [], o: f.o || '' } : {}) };
+}
 async function deckSchedule(ch) {
   if (!deckEpg || Date.now() - deckEpgAt > 15 * 60e3) {
     try { const r = await httpGet('https://raw.githubusercontent.com/kotyzap/4XS-IPTV-Player/epg/epg.json?t=' + Math.floor(Date.now() / 300e3));

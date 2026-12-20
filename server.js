@@ -703,7 +703,29 @@ const server = http.createServer(async (req, res) => {
   // speakers. ffmpeg stops when the deck hangs up.
   if (parsed.pathname === '/deck/channels') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify(deckChannels().map((c, i) => ({ num: i + 1, n: c.n })))); return;
+    res.end(JSON.stringify(deckChannels().map((c, i) => ({ num: i + 1, n: c.n, u: c.u })))); return;
+  }
+  // Stream Deck guide: what the browser is watching (POST /now from the local page), a channel's schedule with REC state
+  if (parsed.pathname === '/now' && req.method === 'POST') {
+    let b = ''; req.setEncoding('utf8'); req.on('data', c => { b += c; if (b.length > 4000) req.destroy(); });
+    req.on('end', () => { try { const j = JSON.parse(b); if (/^https?:\/\//.test(j.u)) nowWatching = { u: j.u, at: Date.now() }; } catch {} res.writeHead(204); res.end(); });
+    return;
+  }
+  if (parsed.pathname === '/deck/now') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(nowWatching)); return;
+  }
+  if (parsed.pathname === '/deck/guide') {
+    const ch = deckChannels()[(+parsed.query.num || 1) - 1];
+    if (!ch) { res.writeHead(404); res.end(); return; }
+    deckSchedule(ch).then(list => {
+      const now = Date.now() / 1000;
+      const out = list.filter(p => p[1] > now).slice(0, 14).map(p => {
+        const r = recs.find(x => x.u === ch.u && x.start === p[0]);
+        return { s: p[0], e: p[1], t: p[2], r: p[3] || null, rec: r ? r.state : null, id: r ? r.id : null };
+      });
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify({ n: ch.n, u: ch.u, list: out }));
+    });
+    return;
   }
   if (parsed.pathname === '/deck/mjpeg') {
     const list = deckChannels(), ch = list[(+parsed.query.num || 1) - 1];
@@ -996,4 +1018,15 @@ function recRoute(req, res, parsed) {
     res.writeHead(200, { 'Content-Type': m[2].endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp2t', 'Content-Length': st.size, 'Cache-Control': 'no-store' });
     fs.createReadStream(f).pipe(res);
   });
+}
+
+// ── Stream Deck guide: the same schedule the page uses (epg branch on GitHub, ratings included), cached 15 min ──
+let nowWatching = null, deckEpg = null, deckEpgAt = 0;
+async function deckSchedule(ch) {
+  if (!deckEpg || Date.now() - deckEpgAt > 15 * 60e3) {
+    try { const r = await httpGet('https://raw.githubusercontent.com/kotyzap/4XS-IPTV-Player/epg/epg.json?t=' + Math.floor(Date.now() / 300e3));
+      deckEpg = JSON.parse(r.buf.toString("utf8")); deckEpgAt = Date.now(); } catch (e) { console.log('[deck] epg: ' + e.message); }
+  }
+  const l = (deckEpg && deckEpg.ch && deckEpg.ch[epgNorm(ch.n)]) || [];
+  return l.map((p, i) => l[i + 1] && l[i + 1][0] < p[1] ? [p[0], l[i + 1][0], p[2], p[3], p[4]] : p).filter(p => p[1] > p[0]);
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v4.1</title>
+<title>4XS IPTV v4.2</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -504,7 +504,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '4.1';
+const VERSION = '4.2';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -1534,6 +1534,11 @@ function openSettings() { renderHidden(); document.body.classList.add('settings-
 function closeSettings() { document.body.classList.remove('settings-open'); }
 $('settings-btn').onclick = () => document.body.classList.contains('settings-open') ? closeSettings() : openSettings();
 $('guide-btn').onclick = () => guideOpen() ? closeGuide() : openGuide();
+// a click on the picture or the tiles while the channel list is open just closes the list (that click does nothing else)
+document.addEventListener('click', e => {
+  if (!guideOpen() || e.target.closest('#guide, #guide-btn, #brand, #topbar, .topbar, #tvg, #settings, #bar, #toast')) return;
+  if (e.target.closest('#player, #grid, video, .cell')) { e.stopPropagation(); e.preventDefault(); closeGuide(); }
+}, true);
 $('brand').onclick = () => guideOpen() ? closeGuide() : openGuide();
 $('health-btn').onclick = () => { if (!checking) checkAll(); else openSettings(); };
 $('check-now').onclick = () => { if (!checking) checkAll(); };

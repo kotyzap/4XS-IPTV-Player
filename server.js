@@ -182,7 +182,10 @@ function rewriteM3U8(content, baseUrl, extra = '') {
   const base = new URL(baseUrl);
   return content.split('\n').map(line => {
     const t = line.trim();
-    if (!t || t.startsWith('#')) return line;
+    // URI="…" in tags (fMP4 init #EXT-X-MAP, audio/subtitle #EXT-X-MEDIA, keys) must go through the proxy too —
+    // left relative they'd resolve against localhost and fail (ABC News Live, NHK World)
+    if (t.startsWith('#')) return line.replace(/URI="([^"]+)"/g, (m, u) => { try { return `URI="${PROXY_BASE + encodeURIComponent(new URL(u, base).href) + extra}"`; } catch { return m; } });
+    if (!t) return line;
     try { return PROXY_BASE + encodeURIComponent(new URL(t, base).href) + extra; }
     catch { return line; }
   }).join('\n');

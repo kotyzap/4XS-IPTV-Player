@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v3.21</title>
+<title>4XS IPTV v3.22</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -119,6 +119,7 @@ body.idle #top{transform:translateY(-12px)}
 #b-next button{color:var(--accent);font-weight:600;font-size:12px;margin-left:6px}
 #b-fs{color:var(--accent);font-weight:700;font-size:12px;margin-left:8px;vertical-align:middle}
 .r-fs{color:var(--accent);font-size:11px;margin-right:4px;padding:0 2px}
+#b-next #b-nrec{color:#dc2626} #b-next #b-nrec.on{background:#dc2626;color:#fff;border-radius:999px;padding:1px 7px}
 #b-rec{color:#dc2626;font-weight:700;font-size:12px;margin-left:8px;vertical-align:middle} #b-rec.on{background:#dc2626;color:#fff;border-radius:999px;padding:2px 8px}
 .b-actions{display:flex;gap:4px}
 .b-actions .ib{width:40px;height:40px;font-size:18px}
@@ -488,7 +489,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '3.21';
+const VERSION = '3.22';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -941,8 +942,17 @@ function updateBar() {
   $('b-times').textContent = cur ? `${cur.start} – ${cur.end}` : '';
   $('b-prog').style.width = (p ?? (ch.dvr ? 100 : 0)) + '%';
   $('b-prog').parentElement.style.visibility = p == null && !ch.dvr ? 'hidden' : '';
-  $('b-next').innerHTML = e?.next ? `Next ${esc(e.next.start)} · ${rOf(e.next.title)}${esc(e.next.title)} <button id="b-sched">⏰ Switch then</button>` : '';
+  // next programme: switch to it, or (local app) record it
+  const nxP = e?.next && schedFor(ch).find(q => q[2] === e.next.title && q[0] > Date.now() / 1000 - 60), nxR = nxP && IS_LOCAL && recOf(ch, nxP);
+  $('b-next').innerHTML = e?.next ? `Next ${esc(e.next.start)} · ${rOf(e.next.title)}${esc(e.next.title)} <button id="b-sched">⏰ Switch then</button>`
+    + (nxP && IS_LOCAL && !ch.kind ? `<button id="b-nrec" class="${nxR ? 'on' : ''}" title="${nxR ? 'Cancel this recording' : 'Record it on the Mac'}">${nxR ? '● REC ✕' : '⏺ REC'}</button>` : '') : '';
   if (e?.next) $('b-sched').onclick = () => scheduleSwitch(ch, e.next.title, e.next.start);
+  $('b-nrec')?.addEventListener('click', async ev => {
+    ev.stopPropagation();
+    if (nxR) { await recDel(nxR.id); toast(`⏺ Recording of ${nxP[2]} cancelled`); }
+    else { await recAdd(ch, nxP); toast(`⏺ ${nxP[2]} will be recorded at ${hhmm(nxP[0])}`); }
+    updateBar();
+  });
   $('b-fav').textContent = favs.has(ch.u) ? '★' : '☆'; $('b-fav').classList.toggle('on', favs.has(ch.u));
   $('b-home').style.opacity = homeUrl === ch.u ? 1 : .45;
 }
@@ -1038,7 +1048,7 @@ function tvWatch(ch) { if (!ch) return; closeTV(); gridOn ? loadIntoFocused(ch) 
 let recList = [], recDirName = '';
 async function recLoad() {
   if (!IS_LOCAL) return;
-  try { const j = await (await fetch('/rec', { cache: 'no-store' })).json(); recList = j.recs || []; recDirName = j.dir || ''; } catch {}
+  try { const j = await (await fetch('/rec', { cache: 'no-store' })).json(); recList = j.recs || []; recDirName = (j.dir || '').replace(/^\/Users\/[^/]+/, '~'); } catch {}
 }
 const recOf = (c, p) => recList.find(r => r.u === c.u && r.start === p[0]);
 function recBtn(c, p) {
@@ -1053,7 +1063,7 @@ async function recAdd(c, p) {
 }
 async function recDel(id) {
   const r = await fetch('/rec?id=' + encodeURIComponent(id), { method: 'DELETE' });
-  if (r.ok) recList = (await r.json()).recs; renderTV();
+  if (r.ok) recList = (await r.json()).recs; if (tvOpen()) renderTV();
 }
 let recHls = null;
 function recPlay(id) {

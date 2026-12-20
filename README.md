@@ -7,7 +7,7 @@ built-in health checker that hides channels that don't work.
 
 [![Watch now](https://img.shields.io/badge/▶%20Watch%20now-iptv.4xs.dev-7c3aed?style=flat-square)](https://iptv.4xs.dev)
 [![Project page](https://img.shields.io/badge/Project%20page-kotyzap.github.io-2563eb?style=flat-square)](https://kotyzap.github.io/4XS-IPTV-Player/)
-![Version](https://img.shields.io/badge/version-3.21-7c3aed?style=flat-square)
+![Version](https://img.shields.io/badge/version-3.22-7c3aed?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-16a34a?style=flat-square)
 
 ![Player with the info banner](docs/screenshots/player.jpg)
@@ -70,6 +70,13 @@ built-in health checker that hides channels that don't work.
   with a now line, programme details, *watch now* or *⏰ switch me then*; on phones it opens on **Now & next**,
   and a tap on a channel shows its whole day. World news channels (CNN International, NHK World, Al Jazeera, DW,
   Euronews…) from iptv-org lists get their schedule too.
+- **Film ratings** — TMDB rating, genres, plot and poster for films and series in the guide, with a ČSFD link.
+- **Best rated & Top films** — a row on top of the TV guide with the best-rated films on air (Top 1/3/5/10, hover for
+  everything starting then, click for the card); *Top films* lists every rated film of the next 12 hours, hour by hour.
+- **Recordings (local app)** — ⏺ REC on a film, the next programme or what's on now; your computer records it as HLS
+  (2 min early, 5 min over) to `~/Movies/4XS IPTV Recordings` (or `"recordDir"` in config.json) and plays it back from the REC list.
+- **From start** — on streams that keep past video (TV Noe, Sky News Australia…) jump to the programme's start or drag the bar.
+- **Hide channels** — ⊘ under the picture or on a tile removes an off-air stream everywhere; Settings brings it back.
 - **Light & dark theme**, favorites, a start channel, picture fit (fit / zoom / stretch).
 
 ## Watch in the browser — iptv.4xs.dev

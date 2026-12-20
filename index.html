@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v3.5</title>
+<title>4XS IPTV v3.6</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -450,7 +450,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '3.5';
+const VERSION = '3.6';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -736,7 +736,7 @@ function renderList() {
     return `<div class="row${c.id === activeId ? ' active' : ''}${c.status === 'dead' ? ' dead' : ''}${i === selIdx ? ' sel' : ''}" data-id="${c.id}" draggable="${sortBy === 'num'}">
       <span class="r-num">${c.num}</span>
       <span class="mono" style="background:${grad(c)}">${esc(mono(c.n))}<i class="dot ${c.status}"></i></span>
-      <span class="r-main"><div class="r-name">${esc(c.n)}</div>${e?.current ? `<div class="r-epg">${esc(e.current.title)}</div>${p != null ? `<div class="prog"><i style="width:${p}%"></i></div>` : ''}` : `<div class="r-epg">${esc(cats(c)[0])}</div>`}</span>
+      <span class="r-main"><div class="r-name">${esc(c.n)}</div>${e?.current ? `<div class="r-epg">${rtNow(c, e.current.title)}${esc(e.current.title)}</div>${p != null ? `<div class="prog"><i style="width:${p}%"></i></div>` : ''}` : `<div class="r-epg">${esc(cats(c)[0])}</div>`}</span>
       <span class="r-side"><button class="r-fav${favs.has(c.u) ? ' on' : ''}" data-fav="${c.id}">${favs.has(c.u) ? '★' : '☆'}</button>${side}</span>
     </div>`;
   }).join('');
@@ -953,6 +953,8 @@ function filmInfo(p) {
     ${meta ? `<div class="tg-meta">${meta}</div>` : ''}${f.o ? `<div class="tg-ov">${esc(f.o)}</div>` : ''}
     <a class="tg-tmdb" href="https://www.themoviedb.org/movie/${+p[4]}" target="_blank" rel="noopener">TMDB ↗</a></div></div>`;
 }
+// rating of whatever is on now (by title) — multiview tiles and the channel list use the now/next EPG, not the schedule
+const rtNow = (ch, t) => t ? rt(schedFor(ch).find(q => q[2] === t)) : '';
 const rt = p => p && p[3] ? `<span class="rt" title="TMDB rating">★${(+p[3]).toFixed(1)}</span>` : '';
 const dur = m => (m = Math.round(m)) < 90 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '');
 function tvChannels() {
@@ -1302,7 +1304,7 @@ function renderCellOSD(i) {
   const e = epgFor(ch), cur = e?.current, p = progPct(cur);
   el.innerHTML = `<div class="t-num" style="background:${grad(ch)}">${ch.num}</div>
     <div class="t-main"><div class="t-name">${esc(ch.n)}${ch.hevc || ch.t === 'HEVC' ? '<span class="chip hevc">HEVC</span>' : ''}${ch.status === 'live' ? msChip(ch.ms) : ''}</div>
-    <div class="t-epg">${cur ? esc(cur.title) + `<span>${esc(cur.start)}–${esc(cur.end)}</span>` : '● Live'}</div>${p != null ? `<div class="prog"><i style="width:${p}%"></i></div>` : ''}</div>
+    <div class="t-epg">${cur ? rtNow(ch, cur.title) + esc(cur.title) + `<span>${esc(cur.start)}–${esc(cur.end)}</span>` : '● Live'}</div>${p != null ? `<div class="prog"><i style="width:${p}%"></i></div>` : ''}</div>
     <div class="t-act"><button data-a="snd" title="${i !== gridFocus ? 'Play sound from this tile' : video.muted ? 'Unmute (M)' : 'Mute (M)'}">${i !== gridFocus ? '🔈' : video.muted ? '🔇' : '🔊'}</button><button data-a="full" title="Watch full screen">⤢</button></div>`;
 }
 const renderAllCellOSD = () => { for (let i = 0; i < nCells(); i++) renderCellOSD(i); };

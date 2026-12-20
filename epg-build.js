@@ -74,7 +74,7 @@ async function rate(films, cacheFile) {
   const today = Math.floor(Date.now() / 864e5), todo = new Map();
   for (const [, title, year] of films) {
     const k = title + '|' + year, c = cache[k];
-    if (!c || (c.r == null && today - c.at > 7) || (c.r != null && !c.id)) todo.set(k, [title, year]);
+    if (!c || (c.r == null && (today - c.at > 7 || c.v !== 2)) || (c.r != null && !c.id)) todo.set(k, [title, year]);
   }
   const ask = async (q) => {
     const r = await fetch('https://api.themoviedb.org/3/search/movie?include_adult=false&language=cs-CZ&' + q,
@@ -92,12 +92,14 @@ async function rate(films, cacheFile) {
       const [k, [title, year]] = list[n++];
       let best = null;
       for (const y of [year, year - 1, year + 1]) {
-        const res = (await ask(`query=${encodeURIComponent(title)}&primary_release_year=${y}`)).filter(f => f.vote_count >= 15);
-        if (res.length) { best = res[0]; break; }
+        // Czech films have few TMDB votes: an exact title match needs only 2, anything else 15
+        const res = await ask(`query=${encodeURIComponent(title)}&primary_release_year=${y}`), low = t => (t || '').toLowerCase().trim();
+        best = res.find(f => f.vote_count >= 2 && (low(f.title) === low(title) || low(f.original_title) === low(title))) || res.find(f => f.vote_count >= 15);
+        if (best) break;
       }
       cache[k] = best ? { r: Math.round(best.vote_average * 10) / 10, at: today, id: best.id, t: best.original_title,
         y: +(best.release_date || '').slice(0, 4) || year, g: (best.genre_ids || []).map(i => genres[i]).filter(Boolean).slice(0, 3),
-        o: (best.overview || '').slice(0, 400), p: best.poster_path || '' } : { r: null, at: today };
+        o: (best.overview || '').slice(0, 400), p: best.poster_path || '' } : { r: null, at: today, v: 2 };
       if (best) hit++;
     }
   }));

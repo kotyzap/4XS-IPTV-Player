@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Builds epg.json — a small now/next schedule for the player — from a free public XMLTV feed.
 // Run: node epg-build.js [out=epg.json]   (GitHub Action runs it every 3 h → branch "epg")
-// Output: { generated, ch: { <epgKey>: [[startSec, stopSec, title, rating?], …] } }
+// Output: { generated, ch: { <epgKey>: [[startSec, stopSec, title, rating?, tmdbId?], …] },
+//          films: { <tmdbId>: { t: original title, y: year, g: [genres, cs], o: overview (cs), p: poster path } } }
 // Films get their TMDB rating (0–10) when the TMDB_TOKEN secret is set (API Read Access Token from themoviedb.org).
 // Lookups are cached in ratings.json next to the output (kept on the "epg" branch), so each film is asked once.
 // This product uses the TMDB API but is not endorsed or certified by TMDB.
@@ -60,8 +61,8 @@ const t = s => { const m = s.match(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)\s*([+
   }
   for (const k in ch) ch[k] = [...new Map(ch[k].map(p => [p[0], p])).values()].sort((a, b) => a[0] - b[0]);
   const out = process.argv[2] || 'epg.json';
-  if (process.env.TMDB_TOKEN) await rate(films, path.join(path.dirname(out), 'ratings.json'));
-  fs.writeFileSync(out, JSON.stringify({ generated: Math.round(now), ch }));
+  const info = process.env.TMDB_TOKEN ? await rate(films, path.join(path.dirname(out), 'ratings.json')) : {};
+  fs.writeFileSync(out, JSON.stringify({ generated: Math.round(now), ch, films: info }));
   console.log(`${out}: ${Object.keys(ch).length} keys, ${fs.statSync(out).size} bytes`);
 })().catch(e => { console.error(e.message); process.exit(1); });
 
@@ -73,13 +74,18 @@ async function rate(films, cacheFile) {
   const today = Math.floor(Date.now() / 864e5), todo = new Map();
   for (const [, title, year] of films) {
     const k = title + '|' + year, c = cache[k];
-    if (!c || (c.r == null && today - c.at > 7)) todo.set(k, [title, year]);
+    if (!c || (c.r == null && today - c.at > 7) || (c.r != null && !c.id)) todo.set(k, [title, year]);
   }
   const ask = async (q) => {
     const r = await fetch('https://api.themoviedb.org/3/search/movie?include_adult=false&language=cs-CZ&' + q,
       { headers: { Authorization: 'Bearer ' + process.env.TMDB_TOKEN, accept: 'application/json' } });
     return r.ok ? (await r.json()).results || [] : [];
   };
+  let genres = {};
+  try {
+    const r = await fetch('https://api.themoviedb.org/3/genre/movie/list?language=cs', { headers: { Authorization: 'Bearer ' + process.env.TMDB_TOKEN } });
+    for (const g of (await r.json()).genres || []) genres[g.id] = g.name;
+  } catch {}
   const list = [...todo]; let n = 0, hit = 0;
   await Promise.all(Array.from({ length: 6 }, async () => {
     while (n < list.length) {
@@ -89,12 +95,20 @@ async function rate(films, cacheFile) {
         const res = (await ask(`query=${encodeURIComponent(title)}&primary_release_year=${y}`)).filter(f => f.vote_count >= 15);
         if (res.length) { best = res[0]; break; }
       }
-      cache[k] = { r: best ? Math.round(best.vote_average * 10) / 10 : null, at: today };
+      cache[k] = best ? { r: Math.round(best.vote_average * 10) / 10, at: today, id: best.id, t: best.original_title,
+        y: +(best.release_date || '').slice(0, 4) || year, g: (best.genre_ids || []).map(i => genres[i]).filter(Boolean).slice(0, 3),
+        o: (best.overview || '').slice(0, 400), p: best.poster_path || '' } : { r: null, at: today };
       if (best) hit++;
     }
   }));
   for (const k in cache) if (today - cache[k].at > 120) delete cache[k];      // forget films not seen for ~4 months
-  for (const [p, title, year] of films) { const c = cache[title + '|' + year]; if (c && c.r) p[3] = c.r; }
+  const info = {};
+  for (const [p, title, year] of films) {
+    const c = cache[title + '|' + year]; if (!c || !c.r) continue;
+    p[3] = c.r; p[4] = c.id;
+    info[c.id] ??= { t: c.t, y: c.y, g: c.g, o: c.o, p: c.p };
+  }
   fs.writeFileSync(cacheFile, JSON.stringify(cache));
   console.log(`ratings: ${films.length} film slots, ${todo.size} looked up (${hit} found), cache ${Object.keys(cache).length}`);
+  return info;
 }

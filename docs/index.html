@@ -45,6 +45,10 @@ h2{font-size:34px;letter-spacing:-.8px;line-height:1.15;margin-bottom:10px}
 .tour{display:grid;grid-template-columns:repeat(2,1fr);gap:28px;margin-top:28px}
 @media(max-width:760px){.tour{grid-template-columns:1fr}}
 .tour .shot{border-radius:14px;box-shadow:0 18px 50px rgba(15,23,42,.18)}
+.shot video{display:block;width:100%;height:auto}
+.tour3{grid-template-columns:repeat(3,1fr)}
+@media(max-width:760px){.tour3{grid-template-columns:1fr}}
+.soon{display:inline-block;vertical-align:middle;margin-left:8px;padding:3px 10px;border-radius:999px;background:#7c3aed;color:#fff;font-size:13px;font-weight:700;letter-spacing:.3px}
 figcaption{color:var(--text2);font-size:15px;margin-top:12px;line-height:1.5}
 figcaption::first-letter{text-transform:uppercase}
 .phones{display:grid;grid-template-columns:repeat(4,1fr);gap:26px;margin-top:28px;align-items:start}
@@ -76,7 +80,7 @@ nav a.l,.logo,.btn{white-space:nowrap}
 </head>
 <body>
 <nav><div class="wrap">
-  <span class="logo">📺 4XS IPTV Player<span class="ver">v4.5</span></span>
+  <span class="logo">📺 4XS IPTV Player<span class="ver">v4.6</span></span>
   <span class="sp"></span>
   <a class="l" href="#features">Features</a>
   <a class="l opt" href="#bigscreen">Big screen</a>
@@ -188,6 +192,18 @@ nav a.l,.logo,.btn{white-space:nowrap}
       <figcaption>the top-left key turns the keys into channel names — page with the arrows, tap one to tune in.</figcaption></figure>
   </div>
   <p class="cap" style="margin-top:14px">Illustrations made from the plugin's real output on a live channel.</p>
+  <h3 style="margin-top:56px;text-align:center;font-size:26px;letter-spacing:-.4px">Coming next: the TV guide on the deck <span class="soon">preview</span></h3>
+  <p class="cap">While the TV plays in your browser, the deck turns into a guide. Titles bounce across three keys; tap to flip now ⇄ next, hold until the ring closes to record.</p>
+  <div class="tour tour3">
+    <figure><h3>Channel rows</h3><div class="shot"><video src="screenshots/deck-guide-rows.mp4" poster="screenshots/deck-guide-rows.jpg" width="1020" height="642" autoplay muted loop playsinline aria-label="Stream Deck mockup: three channel rows with bouncing titles and a hold-to-record key"></video></div>
+      <figcaption>your channel in the middle, its neighbours above and below; ▲ ▼ move, the middle-right key turns the page.</figcaption></figure>
+    <figure><h3>Tonight's best</h3><div class="shot"><video src="screenshots/deck-guide-best.mp4" poster="screenshots/deck-guide-best.jpg" width="1020" height="642" autoplay muted loop playsinline aria-label="Stream Deck mockup: tonight's top-rated films with countdowns"></video></div>
+      <figcaption>the top-rated films still to come tonight, with a countdown; hold to schedule the recording.</figcaption></figure>
+    <figure><h3>Film card</h3><div class="shot"><video src="screenshots/deck-guide-card.mp4" poster="screenshots/deck-guide-card.jpg" width="1020" height="642" autoplay muted loop playsinline aria-label="Stream Deck mockup: a film card with rating, length, genre and story"></video></div>
+      <figcaption>the middle key of a title opens the whole card: rating, length, genre, ČSFD and the story.</figcaption></figure>
+  </div>
+  <p class="cap" style="margin-top:14px">Design mockups with tonight's real programmes — not in the plugin yet.</p>
+  <script>if(matchMedia("(prefers-reduced-motion: reduce)").matches)document.querySelectorAll(".tour3 video").forEach(v=>{v.removeAttribute("autoplay");v.pause()})</script>
 </div></section>
 
 <section><div class="wrap">
@@ -229,6 +245,19 @@ nav a.l,.logo,.btn{white-space:nowrap}
   </div>
   <div class="note">📺 Comes with 85 Czech and international channels from the public <a href="https://github.com/iptv-org/iptv">iptv-org</a> playlist — load your own from ⚙ Settings. Make sure you have the right to watch what you load.</div>
   <p class="cap" style="margin-top:14px">Windows or Linux, or want the code? It's all on <a href="https://github.com/kotyzap/4XS-IPTV-Player">GitHub</a> — <code>node server.js</code> runs anywhere.</p>
+</div></section>
+
+<section id="chrome"><div class="wrap">
+  <h2>Chrome extension</h2>
+  <p class="lead">Chrome, Edge or Brave on any computer. No zip install, no server — the player lives in the browser.</p>
+  <p style="text-align:center;margin:22px 0"><a class="dl" href="https://github.com/kotyzap/4XS-IPTV-Player/releases/latest/download/4XS-IPTV-Chrome.zip">⬇︎ Download the Chrome extension</a></p>
+  <div class="steps">
+    <div><b>1 · Unzip it and keep the folder</b>
+      <p class="cap" style="text-align:left">Put the <b>4XS-IPTV-Chrome</b> folder somewhere it can stay (e.g. Documents) — Chrome runs the extension from there.</p></div>
+    <div><b>2 · Load it into Chrome</b>
+      <p class="cap" style="text-align:left">Open <code>chrome://extensions</code>, switch on <b>Developer mode</b> (top right), click <b>Load unpacked</b> and pick the folder. Pin 📺 4XS IPTV in the toolbar and click it to watch.</p></div>
+  </div>
+  <div class="note">📺 It's not in the Chrome Web Store — it installs from the folder. For a new version: download again, replace the folder and press ↻ on the extension in <code>chrome://extensions</code>. Same free channels as iptv.4xs.dev; without the Mac app it has no recording or HEVC conversion. Running the Mac app on the same computer? The extension finds it and shows all its channels, played through it.</div>
 </div></section>
 
 <footer><div class="wrap">

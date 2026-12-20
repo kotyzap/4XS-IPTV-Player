@@ -650,6 +650,34 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(req.method === 'OPTIONS' ? 204 : 200, ok ? { 'Access-Control-Allow-Origin': 'https://iptv.4xs.dev', 'Access-Control-Allow-Private-Network': 'true', 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } : {});
     res.end(req.method === 'OPTIONS' || !ok ? '' : JSON.stringify({ app: '4xs-iptv' })); return;
   }
+  // /csfd — ČSFD TV tips. POST only from the "ČSFD tips → 4XS IPTV" bookmark clicked on csfd.cz in your own
+  // browser (ČSFD blocks automated fetching, so nothing here ever contacts csfd.cz). GET → saved csfd.json for the guide.
+  if (parsed.pathname === '/csfd') {
+    const fromCsfd = req.headers.origin === 'https://www.csfd.cz' || req.headers.origin === `http://localhost:${PORT}`;   // localhost: csfd-bookmark.html fallback
+    const h = fromCsfd ? { 'Access-Control-Allow-Origin': req.headers.origin, 'Access-Control-Allow-Private-Network': 'true', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type' } : {};
+    const f = path.join(__dirname, 'csfd.json');
+    if (req.method === 'OPTIONS') { res.writeHead(204, h); res.end(); return; }
+    if (req.method === 'POST') {
+      if (!fromCsfd) { res.writeHead(403); res.end(); return; }
+      let body = ''; req.setEncoding('utf8');
+      req.on('data', c => { body += c; if (body.length > 300000) req.destroy(); });
+      req.on('end', () => {
+        try {
+          const j = JSON.parse(body);
+          const tips = (Array.isArray(j.tips) ? j.tips : []).slice(0, 400).map(t => ({ s: +t.s, e: +t.e, t: String(t.t).slice(0, 120), y: String(t.y || '').slice(0, 4), c: String(t.c || '').slice(0, 40), r: ['red', 'blue', 'grey', 'gray'].includes(t.r) ? t.r : '', u: String(t.u || '').slice(0, 160), g: String(t.g || '').slice(0, 100), d: String(t.d || '').slice(0, 900) })).filter(t => t.s && t.t);
+          // ČSFD % per film page, kept between clicks so the bookmark only looks up films it hasn't seen in 2 weeks
+          let films = {}; try { films = JSON.parse(fs.readFileSync(f, 'utf8')).films || {}; } catch {}
+          for (const [u, p] of Object.entries(j.films || {})) if (/^\/film\//.test(u) && +p >= 0 && +p <= 100) films[u.slice(0, 160)] = { p: +p, at: Date.now() };
+          for (const u of Object.keys(films)) if (Date.now() - films[u].at > 60 * 86400e3) delete films[u];
+          fs.writeFileSync(f, JSON.stringify({ at: Date.now(), tips, films }));
+          res.writeHead(200, { ...h, 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: true, n: tips.length }));
+        } catch { res.writeHead(400, h); res.end(); }
+      });
+      return;
+    }
+    fs.readFile(f, (err, data) => { res.writeHead(200, { ...h, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(err ? '{"tips":[],"films":{}}' : data); });
+    return;
+  }
   if (req.method === 'OPTIONS') { res.writeHead(204, CORS); res.end(); return; }
 
   if (parsed.pathname.startsWith('/tx/')) { serveTx(parsed, res); return; }
@@ -701,6 +729,12 @@ const server = http.createServer(async (req, res) => {
   // Stream Deck (4XS IPTV Deck plugin): /deck/channels → [{num, n}] from channels.js; /deck/mjpeg?num=N → that
   // channel as MJPEG (ffmpeg, small and few fps — the deck shows 15 tiny keys), &audio=1 adds the sound on the Mac's
   // speakers. ffmpeg stops when the deck hangs up.
+  // /channels.json — the whole channel list (channels.js) for the 4XS IPTV Chrome extension on this Mac,
+  // which then plays them through /proxy here (HEVC transcode, ČT/Prima quirks) instead of only its public list.
+  if (parsed.pathname === '/channels.json') {
+    res.writeHead(200, { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(allChannels())); return;
+  }
   if (parsed.pathname === '/deck/channels') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(deckChannels().map((c, i) => ({ num: i + 1, n: c.n, u: c.u })))); return;
@@ -892,11 +926,12 @@ const server = http.createServer(async (req, res) => {
 });
 
 // Channel list for the Stream Deck: channels.js (else channels.example.js), HLS only — no YouTube / Twitch.
-function deckChannels() {
+function deckChannels() { return allChannels().filter(c => /\.m3u8?s?(\?|$)/i.test(c.u)); }
+function allChannels() {
   for (const f of ['channels.js', 'channels.example.js']) {
     try {
       const list = require('vm').runInNewContext(fs.readFileSync(path.join(__dirname, f), 'utf8') + ';BASE_CHANNELS', {});
-      if (Array.isArray(list) && list.length) return list.filter(c => /\.m3u8?s?(\?|$)/i.test(c.u));
+      if (Array.isArray(list) && list.length) return list;
     } catch {}
   }
   return [];

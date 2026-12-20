@@ -45,6 +45,10 @@ h2{font-size:34px;letter-spacing:-.8px;line-height:1.15;margin-bottom:10px}
 .tour{display:grid;grid-template-columns:repeat(2,1fr);gap:28px;margin-top:28px}
 @media(max-width:760px){.tour{grid-template-columns:1fr}}
 .tour .shot{border-radius:14px;box-shadow:0 18px 50px rgba(15,23,42,.18)}
+.shot video{display:block;width:100%;height:auto}
+.tour3{grid-template-columns:repeat(3,1fr)}
+@media(max-width:760px){.tour3{grid-template-columns:1fr}}
+.soon{display:inline-block;vertical-align:middle;margin-left:8px;padding:3px 10px;border-radius:999px;background:#7c3aed;color:#fff;font-size:13px;font-weight:700;letter-spacing:.3px}
 figcaption{color:var(--text2);font-size:15px;margin-top:12px;line-height:1.5}
 figcaption::first-letter{text-transform:uppercase}
 .phones{display:grid;grid-template-columns:repeat(4,1fr);gap:26px;margin-top:28px;align-items:start}
@@ -76,7 +80,7 @@ nav a.l,.logo,.btn{white-space:nowrap}
 </head>
 <body>
 <nav><div class="wrap">
-  <span class="logo">📺 4XS IPTV Player<span class="ver">v4.5</span></span>
+  <span class="logo">📺 4XS IPTV Player<span class="ver">v4.6</span></span>
   <span class="sp"></span>
   <a class="l" href="#features">Funkce</a>
   <a class="l opt" href="#bigscreen">Velká obrazovka</a>
@@ -188,6 +192,18 @@ nav a.l,.logo,.btn{white-space:nowrap}
       <figcaption>levé horní tlačítko promění tlačítka v názvy kanálů — šipkami listujete, klepnutím kanál pustíte.</figcaption></figure>
   </div>
   <p class="cap" style="margin-top:14px">Ilustrace vytvořené ze skutečného výstupu pluginu na živém kanálu.</p>
+  <h3 style="margin-top:56px;text-align:center;font-size:26px;letter-spacing:-.4px">Chystáme: TV průvodce přímo na decku <span class="soon">náhled</span></h3>
+  <p class="cap">Když v prohlížeči běží televize, z decku se stane průvodce. Názvy se vlní přes tři tlačítka; ťuknutím přepnete teď ⇄ potom, podržením, dokud se kroužek nezavře, nahráváte.</p>
+  <div class="tour tour3">
+    <figure><h3>Řádky kanálů</h3><div class="shot"><video src="../screenshots/deck-guide-rows.mp4" poster="../screenshots/deck-guide-rows.jpg" width="1020" height="642" autoplay muted loop playsinline aria-label="Návrh pro Stream Deck: tři řádky kanálů s vlnícími se názvy a tlačítkem pro nahrávání"></video></div>
+      <figcaption>váš kanál uprostřed, sousední nad ním a pod ním; ▲ ▼ posouvají, prostřední pravé tlačítko otáčí stránky.</figcaption></figure>
+    <figure><h3>Nejlepší filmy dnes večer</h3><div class="shot"><video src="../screenshots/deck-guide-best.mp4" poster="../screenshots/deck-guide-best.jpg" width="1020" height="642" autoplay muted loop playsinline aria-label="Návrh pro Stream Deck: nejlépe hodnocené filmy dnešního večera s odpočtem"></video></div>
+      <figcaption>nejlépe hodnocené filmy, které dnes ještě poběží, s odpočtem; podržením naplánujete nahrávání.</figcaption></figure>
+    <figure><h3>Karta filmu</h3><div class="shot"><video src="../screenshots/deck-guide-card.mp4" poster="../screenshots/deck-guide-card.jpg" width="1020" height="642" autoplay muted loop playsinline aria-label="Návrh pro Stream Deck: karta filmu s hodnocením, délkou, žánrem a dějem"></video></div>
+      <figcaption>prostřední tlačítko názvu otevře celou kartu: hodnocení, délka, žánr, ČSFD a děj.</figcaption></figure>
+  </div>
+  <p class="cap" style="margin-top:14px">Návrhy se skutečným dnešním programem — v pluginu zatím nejsou.</p>
+  <script>if(matchMedia("(prefers-reduced-motion: reduce)").matches)document.querySelectorAll(".tour3 video").forEach(v=>{v.removeAttribute("autoplay");v.pause()})</script>
 </div></section>
 
 <section><div class="wrap">
@@ -229,6 +245,19 @@ nav a.l,.logo,.btn{white-space:nowrap}
   </div>
   <div class="note">📺 Obsahuje 85 českých a zahraničních kanálů z veřejného playlistu <a href="https://github.com/iptv-org/iptv">iptv-org</a> — vlastní načtete v ⚙ Nastavení. Sledujte jen to, k čemu máte právo.</div>
   <p class="cap" style="margin-top:14px">Windows, Linux nebo chcete zdrojový kód? Všechno je na <a href="https://github.com/kotyzap/4XS-IPTV-Player">GitHubu</a> — <code>node server.js</code> běží kdekoli.</p>
+</div></section>
+
+<section id="chrome"><div class="wrap">
+  <h2>Rozšíření pro Chrome</h2>
+  <p class="lead">Chrome, Edge nebo Brave na jakémkoli počítači. Bez instalace zipu a bez serveru — přehrávač běží přímo v prohlížeči.</p>
+  <p style="text-align:center;margin:22px 0"><a class="dl" href="https://github.com/kotyzap/4XS-IPTV-Player/releases/latest/download/4XS-IPTV-Chrome.zip">⬇︎ Stáhnout rozšíření pro Chrome</a></p>
+  <div class="steps">
+    <div><b>1 · Rozbalte a složku si nechte</b>
+      <p class="cap" style="text-align:left">Složku <b>4XS-IPTV-Chrome</b> dejte tam, kde může zůstat (třeba do Dokumentů) — Chrome rozšíření spouští odtamtud.</p></div>
+    <div><b>2 · Nahrajte ho do Chromu</b>
+      <p class="cap" style="text-align:left">Otevřete <code>chrome://extensions</code>, vpravo nahoře zapněte <b>Režim pro vývojáře</b>, klikněte na <b>Načíst rozbalené</b> a vyberte složku. Připněte si 📺 4XS IPTV na lištu a kliknutím spustíte televizi.</p></div>
+  </div>
+  <div class="note">📺 Není v Internetovém obchodě Chrome — instaluje se ze složky. Nová verze: stáhněte znovu, nahraďte složku a v <code>chrome://extensions</code> u rozšíření klikněte na ↻. Stejné volné kanály jako iptv.4xs.dev; bez aplikace pro Mac neumí nahrávání ani převod HEVC. Běží vám na stejném počítači aplikace pro Mac? Rozšíření ji najde a ukáže všechny její kanály, přehrávané přes ni.</div>
 </div></section>
 
 <footer><div class="wrap">

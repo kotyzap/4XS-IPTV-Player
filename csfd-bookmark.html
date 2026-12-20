@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ČSFD tips → 4XS IPTV</title>
+<style>
+:root{--bg:#f6f7f9;--fg:#15171a;--card:#fff;--mut:#5b6270;--line:#e3e6eb}
+[data-theme=dark]{--bg:#121417;--fg:#eceff3;--card:#1b1e23;--mut:#9aa3b2;--line:#2a2f37}
+body{margin:0;font:15px/1.5 -apple-system,system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+main{max-width:620px;margin:40px auto;padding:0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin-bottom:16px}
+h1{font-size:22px;margin:0 0 6px} p{margin:8px 0} .mut{color:var(--mut);font-size:13px}
+.bm{display:inline-block;padding:10px 16px;border-radius:12px;background:#ba0305;color:#fff;font-weight:700;text-decoration:none;cursor:grab}
+#theme{position:fixed;top:14px;right:14px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;padding:6px 10px;cursor:pointer}
+#st{font-weight:600}
+</style></head>
+<body>
+<button id="theme" title="Light / dark">◐</button>
+<main>
+  <div class="card">
+    <h1>ČSFD tips → 4XS IPTV</h1>
+    <p>Drag this button to your bookmarks bar:</p>
+    <p><a class="bm" id="bm" href="#">ČSFD tips → 4XS IPTV</a></p>
+    <p>Then, once every day or two, open <a href="https://www.csfd.cz/televize/" target="_blank" rel="noopener">csfd.cz/televize</a> and click the bookmark.
+      It reads ČSFD's TV tips for today and the next two days from the page you already have open and hands them to the TV on this Mac.
+      The guide then marks those films with a <b style="background:#ba0305;color:#fff;border-radius:4px;padding:0 4px;font-size:11px">ČSFD</b> badge (red = ČSFD's top rated).</p>
+    <p>Where ČSFD has a film, its rating (%) and Czech description replace the TMDB ones; everything else keeps the TMDB stars.
+      The first click takes about half a minute (it opens each film's ČSFD page once, slowly); later clicks only look up new films.</p>
+    <p class="mut">It runs only in your own browser, while you're on ČSFD — like you clicking through the days and films yourself. The TV app never contacts ČSFD on its own. Local app only (not iptv.4xs.dev).</p>
+  </div>
+  <div class="card"><span id="st"></span></div>
+</main>
+<script>
+// The bookmark. Runs on www.csfd.cz in your browser: loads the TV tips for today, +1 and +2 days, sends them to the local TV.
+function csfdTips() {
+  if (location.hostname !== 'www.csfd.cz') { alert('Open csfd.cz/televize first, then click the bookmark.'); return; }
+  const PORT = 8765, days = [0, 1, 2], tips = [];
+  const parse = (html, d) => {
+    const doc = new DOMParser().parseFromString(html, 'text/html'), base = new Date(); base.setHours(0, 0, 0, 0); base.setDate(base.getDate() + d);
+    for (const a of doc.querySelectorAll('article')) {
+      const t = a.querySelector('.film-title-name'), m = a.textContent.match(/(\d\d):(\d\d)\s*-\s*(\d\d):(\d\d)\s*na\s+([^\n]+)/);
+      if (!t || !m) continue;
+      const s = new Date(base); s.setHours(+m[1], +m[2]); const e = new Date(base); e.setHours(+m[3], +m[4]); if (e <= s) e.setDate(e.getDate() + 1);
+      const ic = a.querySelector('h3 i.icon'), r = ic ? (['red', 'blue', 'grey', 'gray'].find(c => ic.classList.contains(c)) || '') : '';
+      const txt = el => (el ? el.textContent : '').replace(/\s+/g, ' ').trim();
+      tips.push({ s: s / 1000, e: e / 1000, t: txt(t), y: txt(a.querySelector('.film-title-info .info')), c: m[5].trim(), r, u: t.getAttribute('href') || '',
+        g: txt(a.querySelector('.film-origins-genres')), d: txt(a.querySelector('.p-tvtips-2row')).replace(/\s*(více|zobrazit více)\s*$/i, '') });
+    }
+  };
+  // ČSFD % lives only on each film's page: look up the films the TV doesn't know yet (or not for 2 weeks), one by one, max 40
+  const wait = ms => new Promise(r => setTimeout(r, ms)), films = {};
+  Promise.all(days.map(d => fetch('/televize/' + (d ? '?day=' + d : ''), { credentials: 'include' }).then(r => r.text()).then(h => parse(h, d))))
+    .then(() => fetch('http://localhost:' + PORT + '/csfd').then(r => r.json()).catch(() => ({})))
+    .then(async known => {
+      if (!tips.length) throw new Error('no tips found on the page');
+      const kf = known.films || {}, todo = [...new Set(tips.map(t => t.u))].filter(u => u && !(kf[u] && Date.now() - kf[u].at < 14 * 86400e3)).slice(0, 40);
+      for (const u of todo) {
+        try {
+          const h = await fetch(u).then(r => r.text()), p = (new DOMParser().parseFromString(h, 'text/html').querySelector('.film-rating-average') || {}).textContent || '';
+          if (/\d/.test(p)) films[u] = parseInt(p, 10);
+        } catch {}
+        await wait(700);
+      }
+      const body = JSON.stringify({ tips, films });
+      return fetch('http://localhost:' + PORT + '/csfd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
+        .then(r => r.json()).then(j => alert('4XS IPTV: ' + j.n + ' ČSFD tips saved (today + 2 days), ' + Object.keys(films).length + ' new ratings.'))
+        .catch(() => { location.href = 'http://localhost:' + PORT + '/csfd-bookmark.html#' + encodeURIComponent(body); });   // browser refused https → localhost: let the local page send them
+    })
+    .catch(e => alert('4XS IPTV: could not read the ČSFD tips (' + e.message + ').'));
+}
+document.getElementById('bm').href = 'javascript:' + encodeURIComponent('(' + csfdTips + ')()');
+
+// Fallback landing: tips handed over in the URL hash → send them from here (same origin as the TV).
+const st = document.getElementById('st');
+fetch('/csfd', { cache: 'no-store' }).then(r => r.json()).then(j => {
+  const n = (j.tips || []).length;
+  st.textContent = n ? `Saved now: ${n} ČSFD tips, last sent ${new Date(j.at).toLocaleString()}.` : 'No ČSFD tips saved yet.';
+}).catch(() => st.textContent = 'The TV app is not running on this Mac.');
+if (location.hash.length > 1) {
+  fetch('/csfd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: decodeURIComponent(location.hash.slice(1)) })
+    .then(r => r.json()).then(j => { st.textContent = `✓ ${j.n} ČSFD tips saved. They show in the TV guide within a few minutes.`; history.replaceState(null, '', location.pathname); })
+    .catch(() => st.textContent = 'Could not save the tips.');
+}
+
+// light by default, toggle remembered
+const th = localStorage.getItem('csfd-theme'); if (th) document.documentElement.dataset.theme = th;
+document.getElementById('theme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; localStorage.setItem('csfd-theme', t); };
+</script>
+</body></html>

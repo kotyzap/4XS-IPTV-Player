@@ -15,5 +15,6 @@ node_modules/
 .watch-key
 watch.m3u
 usage.json
+csfd.json
 dist/
 runtime/

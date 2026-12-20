@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v4.5</title>
+<title>4XS IPTV v4.6</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -237,6 +237,9 @@ body.tv-open #tvg{opacity:1;transform:none;pointer-events:auto}
 .tg-bi b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%} .tg-bi span{font-size:12px;opacity:.7}
 .tg-film{display:flex;gap:10px;margin-top:6px;align-items:flex-start} .tg-film img{width:46px;border-radius:6px;flex:none}
 .tg-ov{font-size:12px;line-height:1.4;opacity:.85;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;max-width:640px}
+.csfd-tip{display:inline-block;font-size:9.5px;font-weight:700;line-height:1;padding:2px 4px;margin-right:4px;border-radius:4px;vertical-align:1px;background:rgba(127,127,127,.18);color:inherit;letter-spacing:.02em}
+.csfd-tip.red{background:#ba0305;color:#fff} .csfd-tip.blue{background:#658db4;color:#fff}
+.csfd-tip.tmdb{background:none;box-shadow:inset 0 0 0 1.5px currentColor;color:var(--text2)} .csfd-tip.tmdb.red{color:#ba0305} .csfd-tip.tmdb.blue{color:#658db4}
 .tg-tmdb{font-size:11px;opacity:.7;text-decoration:none;color:inherit} .tg-tmdb:hover{text-decoration:underline}
 .rt-l{font-size:13px;font-weight:700;color:#d97706;white-space:nowrap;margin-left:6px;text-decoration:none} .rt-l:hover{text-decoration:underline}
 .tg-p b,.tg-p span{position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .tg-p b{font-size:13px;font-weight:600} .tg-p.now b{font-weight:700}
@@ -519,7 +522,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '4.5';
+const VERSION = '4.6';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -714,9 +717,11 @@ const IS_LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const IS_PHONE = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700;
 // Local server proxy, or the private relay of the hosted version (/me/), or none (streams play directly).
 const RELAY = IS_LOCAL ? null : (window.PROXY_BASE || null);
-const PROXY = IS_LOCAL ? location.origin + '/proxy?url=' : (RELAY ? location.origin + RELAY : null);
+// Chrome extension on a Mac that also runs the local app: mac.js found it and loaded its channels → play them through its proxy.
+const MAC = !IS_LOCAL && window.MAC_BASE || null;
+const PROXY = IS_LOCAL ? location.origin + '/proxy?url=' : MAC ? MAC + '/proxy?url=' : (RELAY ? location.origin + RELAY : null);
 if (IS_FILE) $('file-banner').classList.add('show');
-if (!IS_LOCAL && !IS_FILE && !RELAY) $('web-note').hidden = false;
+if (!IS_LOCAL && !IS_FILE && !RELAY && !MAC) $('web-note').hidden = false;
 const viaProxy = u => PROXY && !u.includes('/proxy?url=') ? PROXY + encodeURIComponent(u) : u;
 // Chrome/Safari on Apple silicon decode HEVC themselves — multiview tiles then skip the local ffmpeg transcode.
 const HEVC_OK = !!window.MediaSource?.isTypeSupported?.('video/mp4; codecs="hvc1.1.6.L120.90"');
@@ -727,7 +732,7 @@ const slowCfg = ch => (ch.ms > 1000 || (ch.bucket === 'iptvorg' && !String(ch.sr
   ? { lowLatencyMode: false, liveSyncDurationCount: 6, maxBufferLength: 60, maxMaxBufferLength: 120 } : {};
 function makeLoader(noTx) {
   if (!PROXY) return undefined;
-  const Base = Hls.DefaultConfig.loader, tx = IS_LOCAL && noTx ? '&tx=0' : '';
+  const Base = Hls.DefaultConfig.loader, tx = (IS_LOCAL || MAC) && noTx ? '&tx=0' : '';
   return class extends Base { load(ctx, cfg, cb) {
     const u = ctx.url || '';
     if (u && !u.includes('/proxy?url=') && !u.startsWith(location.origin)) ctx = { ...ctx, url: PROXY + encodeURIComponent(u) + tx };
@@ -766,7 +771,7 @@ function progPct(cur) {
 }
 // Schedule built every 3 h by .github/workflows/epg.yml (epg-build.js) from a free XMLTV feed.
 const EPG_URL = 'https://raw.githubusercontent.com/kotyzap/4XS-IPTV-Player/epg/epg.json';
-let epgSched = null, epgSchedTs = 0;
+let epgSched = null, epgSchedTs = 0, csfdTips = [], csfdFilms = {};
 const hhmm = s => new Date(s * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
 function epgNow() { // schedule → { key: { current, next } } — same shape as the local server's /epg
   const now = Date.now() / 1000, out = {};
@@ -781,6 +786,7 @@ async function fetchEPG() {
     // every 15 min; the ?t= changes every 5 min so GitHub's CDN can't hand out an older copy (it caches ~5 min)
     if (Date.now() - epgSchedTs > 15 * 60e3) { const r = await fetch(EPG_URL + '?t=' + Math.floor(Date.now() / 300e3), { cache: 'no-cache' }); if (r.ok) { epgSched = await r.json(); epgSchedTs = Date.now(); } }
   } catch {}
+  if (IS_LOCAL) try { const j = await (await fetch('/csfd', { cache: 'no-store' })).json(); csfdTips = j.tips || []; csfdFilms = j.films || {}; } catch {}
   try {
     if (epgSched) epg = epgNow();
     else if (IS_LOCAL) { const r = await fetch('/epg'); if (!r.ok) return; epg = await r.json(); }
@@ -1135,7 +1141,7 @@ function updateBar() {
 }
 function toggleFav(ch) {
   if (!ch) return; favs.has(ch.u) ? favs.delete(ch.u) : favs.add(ch.u);
-  LS.set('iptv-favs', [...favs]); renderCats(); renderList(); updateBar();
+  LS.set('iptv-favs', [...favs]); saveResume(); renderCats(); renderList(); updateBar();
   toast(favs.has(ch.u) ? `★ ${ch.n} added to favorites` : `☆ ${ch.n} removed from favorites`);
 }
 $('b-fav').onclick = () => toggleFav(channels.find(c => c.id === activeId));
@@ -1229,16 +1235,33 @@ function schedFor(ch) {
 }
 // Film rating from TMDB (4th field in epg.json), shown before the title; the programme card links to ČSFD.
 // Film details from epg.json "films" (TMDB): original title, year, genres, Czech overview, poster.
+// With a ČSFD tip: ČSFD's year, country/genres and Czech description replace TMDB's (poster stays from TMDB).
 function filmInfo(p) {
-  const f = p && p[4] && epgSched?.films?.[p[4]]; if (!f) return '';
-  const meta = [f.t && f.t !== p[2] ? esc(f.t) : '', f.y || '', ...(f.g || []).map(esc)].filter(Boolean).join(' · ');
+  const f = p && p[4] && epgSched?.films?.[p[4]], c = csfdTip(p); if (!f && !c) return '';
+  if (!f) return `<div class="tg-film"><div>${c.y || c.g ? `<div class="tg-meta">${esc([c.y, c.g].filter(Boolean).join(' · '))}</div>` : ''}${c.d ? `<div class="tg-ov">${esc(c.d)}</div>` : ''}
+    <a class="tg-tmdb" href="https://www.csfd.cz${esc(c.u)}" target="_blank" rel="noopener">ČSFD ↗</a></div></div>`;
+  const meta = c ? [f.t && f.t !== p[2] ? esc(f.t) : '', esc(c.y || f.y || ''), esc(c.g)].filter(Boolean).join(' · ')
+    : [f.t && f.t !== p[2] ? esc(f.t) : '', f.y || '', ...(f.g || []).map(esc)].filter(Boolean).join(' · ');
+  const ov = (c && c.d) || f.o;
   return `<div class="tg-film">${f.p ? `<img src="https://image.tmdb.org/t/p/w92${esc(f.p)}" alt="" loading="lazy">` : ''}<div>
-    ${meta ? `<div class="tg-meta">${meta}</div>` : ''}${f.o ? `<div class="tg-ov">${esc(f.o)}</div>` : ''}
-    <a class="tg-tmdb" href="https://www.themoviedb.org/${String(p[4]).startsWith('tv') ? 'tv/' + String(p[4]).slice(2) : 'movie/' + p[4]}" target="_blank" rel="noopener">${f.s ? 'Series rating · ' : ''}TMDB ↗</a></div></div>`;
+    ${meta ? `<div class="tg-meta">${meta}</div>` : ''}${ov ? `<div class="tg-ov">${esc(ov)}</div>` : ''}
+    ${c ? `<a class="tg-tmdb" href="https://www.csfd.cz${esc(c.u)}" target="_blank" rel="noopener">ČSFD ↗</a> · ` : ''}<a class="tg-tmdb" href="https://www.themoviedb.org/${String(p[4]).startsWith('tv') ? 'tv/' + String(p[4]).slice(2) : 'movie/' + p[4]}" target="_blank" rel="noopener">${f.s ? 'Series rating · ' : ''}TMDB ↗</a></div></div>`;
 }
 // rating of whatever is on now (by title) — multiview tiles and the channel list use the now/next EPG, not the schedule
 const rtNow = (ch, t) => t ? rt(schedFor(ch).find(q => q[2] === t)) : '';
-const rt = p => p && p[3] ? `<span class="rt" title="${String(p[4]).startsWith('tv') ? 'TMDB rating of the series' : 'TMDB rating'}">★${(+p[3]).toFixed(1)}</span>` : '';
+// ČSFD rating (%) wins where the ČSFD bookmark gave us one; otherwise the TMDB stars.
+// TMDB 0–10 shown ×10 as % in the same colours, outlined so it reads as "not ČSFD".
+const tmdbPct = p => Math.round(+p[3] * 10);
+const rt = p => csfdBadge(p) || (p && p[3] ? `<span class="csfd-tip tmdb${csfdCls({}, tmdbPct(p))}" title="${String(p[4]).startsWith('tv') ? 'TMDB rating of the series' : 'TMDB rating'} (${(+p[3]).toFixed(1)}/10)">${tmdbPct(p)} %</span>` : '');
+// ČSFD TV tips (local app only): saved by the "ČSFD tips → 4XS IPTV" bookmark clicked on csfd.cz (see csfd-bookmark.html).
+// A programme matches a tip when the title is the same and it starts within 20 min of it.
+const csfdNorm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const csfdTip = p => p && csfdTips.length ? csfdTips.find(t => Math.abs(t.s - p[0]) < 1200 && csfdNorm(t.t) === csfdNorm(p[2])) : null;
+const csfdPct = t => t && csfdFilms[t.u] ? csfdFilms[t.u].p : null;
+const csfdCls = (t, pc) => pc != null ? (pc >= 70 ? ' red' : pc >= 30 ? ' blue' : '') : t.r === 'red' ? ' red' : '';   // ČSFD colours: red ≥ 70 %, blue 30–69 %
+const csfdBadge = p => { const t = csfdTip(p); if (!t) return ''; const pc = csfdPct(t);
+  return `<span class="csfd-tip${csfdCls(t, pc)}" title="ČSFD rating">${pc != null ? pc + ' %' : 'ČSFD'}</span>`; };
+const csfdHref = p => { const t = csfdTip(p); return t?.u ? 'https://www.csfd.cz' + t.u : 'https://www.csfd.cz/hledat/?q=' + encodeURIComponent(p[2]); };
 const dur = m => (m = Math.round(m)) < 90 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '');
 function tvChannels() {
   return channels.filter(c => !hiddenCh.has(c.u) && !(onlyOk && c.status === 'dead') && schedFor(c).length)
@@ -1362,7 +1385,7 @@ function renderRecs(body, now) {
   const st = r => ({ recording: '<b class="rec-live">● REC</b>', scheduled: `in ${dur((r.start - now) / 60)}`, done: 'Recorded', missed: 'Missed — the Mac was off or the server stopped', failed: 'Failed' }[r.state] || r.state);
   body.innerHTML = `<div class="tg-top"><div class="tg-tophd"><button class="tg-act" data-v="grid">‹ Timeline</button><b>⏺ Recordings on this Mac</b><span class="tg-meta">${esc(recDirName)}</span></div>
     ${!L.length ? '<div class="tg-empty">Nothing recorded yet. Pick a film in the guide and press ⏺ Record.</div>' : L.map(r => `<div class="tg-tc"><div class="tg-tt"><span class="mono" style="background:linear-gradient(135deg,#ef4444,#b91c1c)">⏺</span><div style="min-width:0">
-      <div class="tg-tn">${r.r ? `<span class="rt">★${(+r.r).toFixed(1)}</span> ` : ''}${esc(r.title)}</div>
+      <div class="tg-tn">${r.r ? `<span class="rt">${Math.round(r.r * 10)} %</span> ` : ''}${esc(r.title)}</div>
       <div class="tg-meta">${new Date(r.start * 1000).toLocaleDateString('cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric' })} ${hhmm(r.start)} – ${hhmm(r.end)} · ${esc(r.n)} · ${st(r)}${r.size ? ' · ' + gb(r.size) : ''}</div></div>
       <div class="tg-tb">${r.size ? `<button class="tg-act go" data-playrec="${esc(r.id)}">▶ Play</button>` : ''}<button class="tg-act" data-unrec="${esc(r.id)}" data-ask="${r.state === 'done' || r.size ? 1 : ''}">${r.state === 'scheduled' ? 'Cancel' : '🗑 Delete'}</button></div></div></div>`).join('')}</div>`;
 }
@@ -1402,7 +1425,7 @@ function renderTV(scrollToNow) {
     body.innerHTML = `<div class="tg-top"><div class="tg-tophd"><button class="tg-act" data-v="grid">‹ Timeline</button><b>★ Top films · next 12 h</b><span class="tg-tks">${[...G.keys()].map(k => `<button class="cat" data-tk="${k}">${k === 'now' ? 'Now' : hhmm(k)} <i>${G.get(k).length}</i></button>`).join('')}</span></div>${!F.length ? '<div class="tg-empty">No rated films in the next 12 hours.</div>' : [...G].map(([k, fs]) => `<div class="tg-th" data-th="${k}">${k === 'now' ? 'On now' : hhmm(k) + ' – ' + hhmm(k + 3600)}</div>` +
       fs.sort((a, b) => b[1][3] - a[1][3]).map(([c, p]) => { const on = p[0] <= now;
         return `<div class="tg-tc"><div class="tg-tt"><span class="mono" style="background:${grad(c)}">${esc(mono(c.n))}</span><div style="min-width:0">
-          <div class="tg-tn">${rt(p)} ${esc(p[2])} <a class="tg-csfd" href="https://www.csfd.cz/hledat/?q=${encodeURIComponent(p[2])}" target="_blank" rel="noopener">ČSFD ↗</a></div>
+          <div class="tg-tn">${rt(p)} ${esc(p[2])} <a class="tg-csfd" href="${esc(csfdHref(p))}" target="_blank" rel="noopener">ČSFD ↗</a></div>
           <div class="tg-meta">${hhmm(p[0])} – ${hhmm(p[1])} · ${dur((p[1] - p[0]) / 60)} · ${c.num} ${esc(c.n)}${on ? ` · <b>on now, ${dur((p[1] - now) / 60)} left</b>` : ''}</div></div>
           <div class="tg-tb">${recBtn(c, p)}${on ? '' : `<button class="tg-act" data-ch="${c.id}" data-s="${p[0]}" data-bell>⏰ ${hhmm(p[0])}</button>`}<button class="tg-act go" data-watch="${c.id}">▶ Watch</button></div></div>
           ${filmInfo(p)}</div>`; }).join('')).join('')}</div>`;
@@ -1441,7 +1464,7 @@ function renderTV(scrollToNow) {
     const bestRow = !B.all.length ? '' : `<div class="tg-row tg-bestrow" style="--bh:${n <= 1 ? 1 : n <= 3 ? 1.3 : n <= 5 ? 2 : 3.8}"><button class="tg-ch" data-v="top" title="All rated films, hour by hour"><span class="r-num"></span><span class="mono" style="background:linear-gradient(135deg,#f59e0b,#d97706)">★</span>
       <span class="tg-cm2" style="min-width:0"><div class="tg-cn">Best rated</div><div class="tg-cs">All ${B.all.length} films ›</div></span></button><div class="tg-tl tg-btl" data-t0="${t0}" data-pps="${pps}" data-n="${n}" style="width:${W}px">${B.all.map(([c, p, ln]) => {
       const l = +x(p[0]), w = Math.max(3, +x(p[1]) - l - 2), o = Math.min(1, Math.max(.3, (p[3] - 6) / 2.2));
-        return ln < 0 ? '' : `<i class="tg-bs" style="left:${l}px;width:${w}px;top:calc(4px + ${ln} * (100% - 8px) / ${n});height:calc((100% - 8px) / ${n} - 3px);background:${p[3] >= 8 ? '#c2410c' : p[3] >= 7.2 ? '#d97706' : '#e5a01a'}">${w > 60 ? `<em>★${p[3].toFixed(1)}</em> ${esc(p[2])}` : ''}</i>`;
+        return ln < 0 ? '' : `<i class="tg-bs" style="left:${l}px;width:${w}px;top:calc(4px + ${ln} * (100% - 8px) / ${n});height:calc((100% - 8px) / ${n} - 3px);background:${p[3] >= 8 ? '#c2410c' : p[3] >= 7.2 ? '#d97706' : '#e5a01a'}">${w > 60 ? `<em>${csfdPct(csfdTip(p)) ?? tmdbPct(p)} %</em> ${esc(p[2])}` : ''}</i>`;
     }).join('')}</div></div>`;
     tvBest = B.all;
     body.innerHTML = `<div class="tg-scroll"><div class="tg-inner" style="width:calc(var(--tg-ch) + ${W}px)">
@@ -1477,7 +1500,7 @@ function renderTVCard() {
   const p = s[k], nx = s[k + 1], now = Date.now() / 1000, st = p[1] <= now ? 'past' : p[0] <= now ? 'now' : 'fut';
   const badge = st === 'now' ? `<span class="tg-badge live">ON NOW · ${dur((p[1] - now) / 60)} left</span>` : st === 'past' ? '<span class="tg-badge">ENDED</span>' : `<span class="tg-badge">in ${dur((p[0] - now) / 60)}</span>`;
   card.innerHTML = `<span class="mono" style="background:${grad(ch)}">${esc(mono(ch.n))}</span><div class="tg-cm">
-    <div class="tg-meta" style="font-size:12px;font-weight:600">${ch.num}&nbsp; ${esc(ch.n)}${badge}</div><div class="tg-ct">${esc(p[2])}${p[3] ? ` <a class="rt-l" href="https://www.csfd.cz/hledat/?q=${encodeURIComponent(p[2])}" target="_blank" rel="noopener" title="TMDB rating — open on ČSFD">★ ${(+p[3]).toFixed(1)} · ČSFD ↗</a>` : ''}</div>${filmInfo(p)}
+    <div class="tg-meta" style="font-size:12px;font-weight:600">${ch.num}&nbsp; ${esc(ch.n)}${badge}</div><div class="tg-ct">${esc(p[2])}${csfdBadge(p) ? ` <a class="rt-l" href="${esc(csfdHref(p))}" target="_blank" rel="noopener" title="ČSFD">${csfdBadge(p)}ČSFD ↗</a>` : p[3] ? ` <a class="rt-l" href="${esc(csfdHref(p))}" target="_blank" rel="noopener" title="TMDB rating — open on ČSFD">${rt(p)}ČSFD ↗</a>` : ''}</div>${filmInfo(p)}
     <div class="tg-meta">${hhmm(p[0])} – ${hhmm(p[1])} · ${dur((p[1] - p[0]) / 60)}${nx ? ` · Then ${hhmm(nx[0])} ${esc(nx[2])}` : ''}</div>
     ${st === 'now' ? `<div class="prog" style="max-width:420px;margin-top:4px"><i style="width:${Math.round((now - p[0]) / (p[1] - p[0]) * 100)}%"></i></div>` : ''}</div>
     ${recBtn(ch, p)}${st === 'fut' ? `<button class="tg-act" data-ch="${ch.id}" data-s="${p[0]}" data-bell>⏰ Switch at ${hhmm(p[0])}</button>` : ''}
@@ -2009,6 +2032,7 @@ $('clock').textContent = new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit
 // Resume: a reload within 2 h goes back to the same channel / tiles; later opens start fresh (Start in…).
 const RESUME_MS = 2 * 3600e3;
 function saveResume() {
+  LS.set('iptv-favnames', Object.fromEntries(channels.filter(c => favs.has(c.u)).map(c => [c.u, c.n])));   // for the extension popup
   const ch = channels.find(c => c.id === activeId);
   if (!gridOn && !ch) return;
   LS.set('iptv-resume', { at: Date.now(), grid: gridOn, u: gridOn ? null : ch.u, cells: gridOn ? gridCells.slice(0, nCells()) : null, focus: gridFocus });
@@ -2030,7 +2054,12 @@ function startResume() {
     if (resume.focus > 0 && resume.focus < nCells()) focusCell(resume.focus);
   } else { const ch = channels.find(c => c.u === resume.u); ch ? play(ch.id) : startFresh(); }
 }
-if (fresh) startFresh();
+// ?ch=<stream URL> starts on that channel, ?guide=1 opens the TV guide (used by the Chrome extension's popup)
+const qp = new URLSearchParams(location.search), qch = qp.get('ch') && channels.find(c => c.u === qp.get('ch'));
+if (qp.get('guide')) setTimeout(() => openTV(), 400);
+if (qp.has('ch') || qp.has('guide')) history.replaceState(null, '', location.pathname);
+if (qch) play(qch.id);
+else if (fresh) startFresh();
 else {   // channels from iptv-org lists arrive a moment later — wait for them only when the saved state needs them
   const need = resume.grid ? (resume.cells || []).filter(Boolean) : [resume.u];
   if (need.every(u => channels.some(c => c.u === u)) || !iptvorgLoaded.length) startResume();

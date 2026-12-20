@@ -9,7 +9,7 @@ SRC="$(pwd)"
 DIR="$HOME/Applications/4XS IPTV"
 set -e
 mkdir -p "$DIR"
-for f in index.html server.js channels.js channels.example.js config.example.json StartTV.command README.md LICENSE "4XS IPTV Deck.streamDeckPlugin"; do
+for f in index.html server.js csfd-bookmark.html channels.js channels.example.js config.example.json StartTV.command README.md LICENSE "4XS IPTV Deck.streamDeckPlugin"; do
   [[ -e "$SRC/$f" && "$SRC" != "$DIR" ]] && cp -Rf "$SRC/$f" "$DIR/"
 done
 cd "$DIR"

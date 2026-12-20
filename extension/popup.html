@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>4XS IPTV</title>
+<style>
+:root{--bg:#fff;--fg:#16181c;--mut:#6b7280;--line:#e5e7eb;--hov:#f3f4f6;--acc:#ba0305}
+[data-theme=dark]{--bg:#17191d;--fg:#eceff3;--mut:#9aa3b2;--line:#2a2f37;--hov:#22262c}
+body{margin:0;width:340px;font:13px/1.35 -apple-system,system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+header b{flex:1;font-size:14px} #theme{border:0;background:none;color:var(--mut);cursor:pointer;font-size:15px}
+.acts{display:flex;gap:8px;padding:10px 12px}
+.acts button{flex:1;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--hov);color:var(--fg);font-weight:600;cursor:pointer}
+.acts button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+h4{margin:4px 12px 2px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+#favs{max-height:380px;overflow:auto;padding:0 6px 8px}
+.ch{display:flex;flex-direction:column;width:100%;text-align:left;padding:7px 8px;border:0;border-radius:8px;background:none;color:inherit;cursor:pointer}
+.ch:hover{background:var(--hov)} .ch b{font-size:13px} .ch span{color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{padding:6px 12px 12px;color:var(--mut)}
+</style></head>
+<body>
+<header><b>📺 4XS IPTV</b><button id="theme" title="Light / dark">◐</button></header>
+<div class="acts"><button class="p" id="open">▶ Watch</button><button id="guide">📅 TV guide</button></div>
+<h4>★ Favorites</h4>
+<div id="favs"></div>
+<script src="popup.js"></script>
+</body></html>

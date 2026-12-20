@@ -1,0 +1,38 @@
+// Toolbar popup: Watch, TV guide, and your ★ favorites with what's on now — click one to watch it.
+// Favorites live in the player's localStorage (same extension origin), names saved there as "iptv-favnames".
+const $ = id => document.getElementById(id);
+const get = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const epgKey = n => String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '').replace(/(hd|fhd|uhd|sd|4k)$/, '');
+const hhmm = s => new Date(s * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+// open the player (or reuse its tab) with an optional ?ch= / ?guide=1
+async function openPlayer(q) {
+  const base = chrome.runtime.getURL('index.html'), url = base + (q ? '?' + q : '');
+  const tab = (await chrome.runtime.getContexts({ contextTypes: ['TAB'] })).find(c => c.documentUrl.startsWith(base));   // the player tab, if open (no "tabs" permission needed)
+  if (tab) { await chrome.tabs.update(tab.tabId, q ? { url, active: true } : { active: true }); await chrome.windows.update(tab.windowId, { focused: true }); }
+  else await chrome.tabs.create({ url });
+  window.close();
+}
+$('open').onclick = () => openPlayer('');
+$('guide').onclick = () => openPlayer('guide=1');
+
+const favs = get('iptv-favs', []), names = get('iptv-favnames', {});
+const list = favs.filter(u => names[u]);
+$('favs').innerHTML = list.length ? list.map(u => `<button class="ch" data-u="${esc(u)}"><b>${esc(names[u])}</b><span data-k="${epgKey(names[u])}">&nbsp;</span></button>`).join('')
+  : '<div class="empty">No favorites yet — in the player, press ☆ on a channel.</div>';
+$('favs').onclick = e => { const b = e.target.closest('[data-u]'); if (b) openPlayer('ch=' + encodeURIComponent(b.dataset.u)); };
+
+// what's on now, from the same schedule the guide uses
+if (list.length) fetch('https://raw.githubusercontent.com/kotyzap/4XS-IPTV-Player/epg/epg.json?t=' + Math.floor(Date.now() / 300e3))
+  .then(r => r.json()).then(j => {
+    const now = Date.now() / 1000;
+    document.querySelectorAll('[data-k]').forEach(el => {
+      const l = j.ch[el.dataset.k] || [], p = l.find(q => q[0] <= now && now < q[1]);
+      if (p) el.textContent = `${hhmm(p[0])}–${hhmm(p[1])} · ${p[2]}${p[3] ? ` · ${Math.round(p[3] * 10)} %` : ''}`;
+    });
+  }).catch(() => {});
+
+// light by default, toggle remembered
+const th = get('iptv-popup-theme', 'light'); document.documentElement.dataset.theme = th;
+$('theme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; localStorage.setItem('iptv-popup-theme', JSON.stringify(t)); };

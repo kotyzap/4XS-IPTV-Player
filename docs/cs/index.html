@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="cs" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4XS IPTV Player — přehrávač televize pro vaše playlisty</title>
+<meta name="description" content="IPTV přehrávač přes celou obrazovku: skleněné ovládání, průvodce kanály, multiview, převod HEVC a kontrola funkčnosti streamů. Česká televize na Macu, iPhonu, Apple Watch i Stream Decku. Zdarma, MIT.">
+<meta property="og:title" content="4XS IPTV Player">
+<meta property="og:description" content="IPTV přehrávač přes celou obrazovku se skleněným ovládáním a kontrolou funkčnosti streamů.">
+<meta property="og:image" content="https://kotyzap.github.io/4XS-IPTV-Player/screenshots/player.jpg">
+<link rel="alternate" hreflang="en" href="https://kotyzap.github.io/4XS-IPTV-Player/">
+<link rel="alternate" hreflang="cs" href="https://kotyzap.github.io/4XS-IPTV-Player/cs/">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--text:#0f172a;--text2:#475569;--line:#e2e8f0;--accent:#2563eb;--accent2:#7c3aed;--code:#0f172a;--codetext:#e2e8f0}
+[data-theme="dark"]{--bg:#0b0e16;--card:#131826;--text:#f1f5f9;--text2:#a3adc2;--line:#232a3d;--accent:#60a5fa;--accent2:#a78bfa;--code:#0a0d14}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+nav{position:sticky;top:0;z-index:10;backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);background:color-mix(in srgb,var(--bg) 78%,transparent);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:18px;height:60px}
+.logo{font-weight:800;letter-spacing:-.3px;font-size:17px;color:var(--text)}
+.ver{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2));margin-left:6px;vertical-align:2px}
+nav .sp{flex:1} nav a.l{color:var(--text2);font-size:14px;font-weight:500}
+#theme{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;font-size:16px}
+.hero{padding:72px 0 36px;text-align:center}
+.hero h1{font-size:clamp(36px,6vw,64px);line-height:1.05;letter-spacing:-1.5px;font-weight:800}
+.grad{background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{max-width:680px;margin:18px auto 0;color:var(--text2);font-size:19px}
+.cta{display:flex;gap:12px;justify-content:center;margin-top:28px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 22px;border-radius:12px;font-weight:600;font-size:15px}
+.btn.p{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:0 8px 24px rgba(37,99,235,.3)}
+.btn.s{background:var(--card);color:var(--text);border:1px solid var(--line)}
+.btn:hover{text-decoration:none;transform:translateY(-1px)}
+.shot{border-radius:18px;overflow:hidden;box-shadow:0 30px 80px rgba(15,23,42,.25);border:1px solid var(--line);background:#000}
+.shot img{display:block;width:100%;height:auto}
+.hero .shot{margin:44px auto 0;max-width:1060px}
+section{padding:64px 0}
+h2{font-size:34px;letter-spacing:-.8px;line-height:1.15;margin-bottom:10px}
+.lead{color:var(--text2);font-size:18px;max-width:720px}
+.feats{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin-top:32px}
+.f{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+.f .i{font-size:26px} .f h3{font-size:17px;margin:8px 0 4px} .f p{color:var(--text2);font-size:15px}
+.tour{display:grid;grid-template-columns:repeat(2,1fr);gap:28px;margin-top:28px}
+@media(max-width:760px){.tour{grid-template-columns:1fr}}
+.tour .shot{border-radius:14px;box-shadow:0 18px 50px rgba(15,23,42,.18)}
+figcaption{color:var(--text2);font-size:15px;margin-top:12px;line-height:1.5}
+figcaption::first-letter{text-transform:uppercase}
+.phones{display:grid;grid-template-columns:repeat(4,1fr);gap:26px;margin-top:28px;align-items:start}
+@media(max-width:760px){.phones{grid-template-columns:1fr 1fr}}
+.phone{border-radius:38px;padding:9px;background:#0b0e16;box-shadow:0 24px 60px rgba(15,23,42,.28)}
+.phone img{display:block;width:100%;height:auto;border-radius:30px}
+.phone-l{max-width:900px;margin:34px auto 0;border-radius:34px;padding:9px;background:#0b0e16;box-shadow:0 24px 60px rgba(15,23,42,.28)}
+.phone-l img{display:block;width:100%;height:auto;border-radius:26px}
+.phones figcaption,.phone-cap{text-align:center}
+.tour h3{font-size:22px;letter-spacing:-.4px;margin:0 0 12px;text-align:left}
+figcaption kbd{min-width:0;padding:1px 6px;font-size:12px}
+.cap{color:var(--text2);font-size:15px;margin-top:14px;text-align:center}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:26px}
+.k{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:15px}
+kbd{min-width:34px;text-align:center;padding:3px 8px;border-radius:8px;background:var(--bg);border:1px solid var(--line);border-bottom-width:3px;font:600 13px ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);color:var(--codetext);border-radius:14px;padding:18px 20px;overflow-x:auto;font:14px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;margin-top:14px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px;margin-top:22px}
+.note{margin-top:28px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent2);border-radius:12px;padding:16px 18px;color:var(--text2);font-size:15px}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:26px;counter-reset:s}
+.how div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;font-size:15px;color:var(--text2)}
+.how b{display:block;color:var(--text);margin-bottom:4px}
+footer{border-top:1px solid var(--line);padding:30px 0;color:var(--text2);font-size:14px}
+footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.dl{display:inline-block;padding:14px 26px;border-radius:999px;background:var(--accent,#2f6df6);color:#fff;font-weight:700;font-size:17px;text-decoration:none;box-shadow:0 10px 30px rgba(47,109,246,.3)}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <span class="logo">📺 4XS IPTV Player<span class="ver">v3.3</span></span>
+  <span class="sp"></span>
+  <a class="l" href="#features">Funkce</a>
+  <a class="l" href="#bigscreen">Velká obrazovka</a>
+  <a class="l" href="#tour">Prohlídka</a>
+  <a class="l" href="#streamdeck">Stream Deck</a>
+  <a class="l" href="#mobile">Mobil</a>
+  <a class="l" href="#install">Instalace</a>
+  <a class="l" href="https://github.com/kotyzap/4XS-IPTV-Player">GitHub</a>
+  <a class="btn p" style="height:36px;padding:0 14px;font-size:14px" href="https://iptv.4xs.dev">▶ Sledovat</a>
+  <a class="l" href="../" hreflang="en" title="English">EN</a>
+  <button id="theme" title="Světlý / tmavý">◐</button>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <h1>Vaše playlisty,<br><span class="grad">jako skutečná televize.</span></h1>
+  <p>IPTV přehrávač přes celou obrazovku s matně skleněným ovládáním, vysouvacím průvodcem kanály s tím, co právě běží, multiview až pro 18 kanálů — a kontrolou, která potichu schová každý kanál, který nefunguje.</p>
+  <div class="cta">
+    <a class="btn p" href="https://iptv.4xs.dev">▶ Sledovat — iptv.4xs.dev</a>
+    <a class="btn s" href="#install">⬇ Stáhnout na Mac</a>
+    <a class="btn s" href="https://github.com/kotyzap/4XS-IPTV-Player">★ GitHub</a>
+  </div>
+  <div class="shot"><img src="../screenshots/player.jpg" alt="Přehrávač s živým kanálem a skleněným info pruhem" width="1600" height="900"></div>
+</div></header>
+
+<section id="features"><div class="wrap">
+  <h2>Všechno, co umí televize. Nic navíc.</h2>
+  <p class="lead">Obraz vyplní celou obrazovku. Ovládání se ukáže, když pohnete myší nebo stisknete klávesu, a pak zase zmizí.</p>
+  <div class="feats">
+    <div class="f"><div class="i">🪟</div><h3>Skleněné ovládání</h3><p>Matně skleněné vrstvy pro hodiny, ovládání a info pruh s číslem kanálu, rozlišením, HEVC a odezvou.</p></div>
+    <div class="f"><div class="i">🩺</div><h3>Kontrola streamů</h3><p>Při startu a pak každých 15 minut načte playlist každého kanálu i skutečný kousek videa. Nefunkční kanály schová.</p></div>
+    <div class="f"><div class="i">🗂</div><h3>Průvodce kanály</h3><p>Hledání, oblíbené, tečky stavu, průběh pořadu. Kombinujte země a žánry — třeba 🇨🇿 + 🇺🇸 + Zprávy.</p></div>
+    <div class="f"><div class="i">⌨️</div><h3>Klávesy jako na ovladači</h3><p>↑↓ přepínají, číslo skočí na kanál, Backspace vrátí předchozí. Myš není potřeba.</p></div>
+    <div class="f"><div class="i">⊞</div><h3>Multiview až 6×3</h3><p>2×2 a 3×3 všude, na počítači i 4×4 a 6×3 — 18 živých kanálů. Klik na dlaždici zapne její zvuk, dvojklik ji zvětší přes celou obrazovku.</p></div>
+    <div class="f"><div class="i">🎞</div><h3>HEVC, které prostě hraje</h3><p>H.265 se pro jeden kanál převádí na H.264 přes ffmpeg; v multiview ho Mac dekóduje sám — bez ffmpeg pro každou dlaždici.</p></div>
+    <div class="f"><div class="i">📅</div><h3>TV program</h3><p>Skutečný program pro ~80 českých kanálů a velké světové zpravodajské stanice — časová osa od hodiny zpět po 12 hodin dopředu, na telefonu Teď a potom, celý den každého kanálu. <kbd>P</kbd> a k tomu „přepni mě, až to začne“.</p></div>
+    <div class="f"><div class="i">📶</div><h3>Měřič přenosu</h3><p>Ukazatel vedle kontroly kanálů ukazuje, kolik videa právě teče — šikovné při 18 dlaždicích.</p></div>
+    <div class="f"><div class="i">📡</div><h3>Twitch a YouTube</h3><p>Vložte odkaz na živý kanál nebo video a stane se z něj očíslovaný kanál jako každý jiný.</p></div>
+    <div class="f"><div class="i">🌍</div><h3>Země × kategorie</h3><p>Přidejte libovolnou zemi z iptv-org — nebo ji zkombinujte s kategorií (zprávy, byznys, počasí, sport…) a dostanete jen ty kanály.</p></div>
+    <div class="f"><div class="i">🪶</div><h3>Žádné závislosti</h3><p>Jeden HTML soubor a jeden Node skript. Žádné npm install, žádný build, žádný účet, žádný cloud.</p></div>
+  </div>
+</div></section>
+
+<section id="tvguide"><div class="wrap">
+  <h2>TV program jako na skutečné televizi</h2>
+  <p class="lead">Otevře se klávesou <kbd>P</kbd> nebo tlačítkem nad seznamem kanálů. Posouvejte časovou osu, klikněte na pořad pro detaily a pak ho sledujte hned, nebo nechte přehrávač, ať vás přepne, až začne. Na telefonu se otevře <b>Teď a potom</b>; klepnutím na kanál uvidíte celý jeho den.</p>
+  <div class="shot" style="margin-top:28px"><img src="../screenshots/tvguide.jpg" alt="Časová osa TV programu s vybraným pořadem" width="1600" height="900" loading="lazy"></div>
+</div></section>
+
+<section id="bigscreen"><div class="wrap">
+  <h2>Až 18 kanálů na velké obrazovce</h2>
+  <p class="lead">Na počítači přepíná <kbd>L</kbd> multiview 2×2 → 3×3 → 4×4 → 6×3. Klávesa <kbd>E</kbd> ukáže na každé dlaždici, co právě běží; ukazatel nahoře ukazuje přenos. Na obrázku: 49″ monitor 32:9 v rozlišení 3840×1080 s 18 živými kanály v 1080p.</p>
+  <div class="shot" style="margin-top:28px"><img src="../screenshots/multiview-6x3.jpg" alt="Multiview 6×3 s informacemi o pořadu na každé dlaždici" width="2560" height="720" loading="lazy"></div>
+  <div class="shot" style="margin-top:22px"><img src="../screenshots/multiview-6x3-guide.jpg" alt="Multiview 6×3 s otevřeným průvodcem kanály" width="2560" height="720" loading="lazy"></div>
+  <p class="cap">Průvodce kanály se vysune přes stěnu dlaždic — u každého kanálu s aktuálním pořadem a jeho průběhem.</p>
+</div></section>
+
+<section id="tour"><div class="wrap">
+  <h2>Rychlá prohlídka</h2>
+  <div class="tour">
+    <figure><h3>Průvodce kanály</h3><div class="shot"><img src="../screenshots/guide.jpg" alt="Průvodce kanály" width="1600" height="900" loading="lazy"></div>
+      <figcaption>vysune se klávesou <kbd>G</kbd> nebo dotykem levého okraje — pod každým kanálem to, co právě běží. Zelené tečky a odezvy pocházejí z kontroly streamů.</figcaption></figure>
+    <figure><h3>Multiview s informacemi</h3><div class="shot"><img src="../screenshots/multiview-tileinfo.jpg" alt="Multiview 3×3 s informacemi o pořadu na každé dlaždici" width="1600" height="900" loading="lazy"></div>
+      <figcaption>3×3 s <kbd>E</kbd>: kanál, pořad a průběh na každé dlaždici. Zvuk má vybraná dlaždice; dvojklikem ji pustíte přes celou obrazovku.</figcaption></figure>
+    <figure><h3>Nastavení a stav</h3><div class="shot"><img src="../screenshots/settings.jpg" alt="Nastavení a stav streamů" width="1600" height="900" loading="lazy"></div>
+      <figcaption>stav streamů na první pohled, přizpůsobení obrazu, úvodní obrazovka, Twitch / YouTube, playlisty M3U a iptv-org.</figcaption></figure>
+    <figure><h3>Tmavý režim</h3><div class="shot"><img src="../screenshots/dark.jpg" alt="Tmavý režim" width="1600" height="900" loading="lazy"></div>
+      <figcaption>každá vrstva se řídí světlým / tmavým režimem. Tady je průvodce seřazený podle nejrychlejšího streamu.</figcaption></figure>
+  </div>
+</div></section>
+
+<section id="mobile"><div class="wrap">
+  <h2>Na telefonu</h2>
+  <p class="lead">Stejný přehrávač na iPhonu i Androidu — kompaktní ovládání, průvodce přes celou obrazovku a multiview na výšku i na šířku. Stačí otevřít <a href="https://iptv.4xs.dev">iptv.4xs.dev</a>.</p>
+  <div class="phones">
+    <figure><div class="phone"><img src="../screenshots/phone-grid.jpg" alt="Multiview 2×2 na telefonu" width="780" height="1688" loading="lazy"></div><figcaption>Multiview 2×2</figcaption></figure>
+    <figure><div class="phone"><img src="../screenshots/phone-player.jpg" alt="Jeden kanál s info pruhem na telefonu" width="780" height="1688" loading="lazy"></div><figcaption>Jeden kanál</figcaption></figure>
+    <figure><div class="phone"><img src="../screenshots/phone-guide.jpg" alt="Průvodce kanály na telefonu" width="780" height="1688" loading="lazy"></div><figcaption>Průvodce kanály</figcaption></figure>
+    <figure><div class="phone"><img src="../screenshots/phone-tvguide.jpg" alt="TV program, Teď a potom, na telefonu" width="780" height="1688" loading="lazy"></div><figcaption>TV program</figcaption></figure>
+  </div>
+  <div class="phone-l"><img src="../screenshots/phone-landscape.jpg" alt="Multiview 2×2 na telefonu na šířku" width="1688" height="780" loading="lazy"></div>
+  <p class="cap phone-cap">Otočte telefon na šířku a máte čtyři kanály přes celou šířku.</p>
+</div></section>
+
+<section id="streamdeck"><div class="wrap">
+  <h2>Dokonce i na Stream Decku</h2>
+  <p class="cap">Aplikace na Macu pustí živou televizi na 15tlačítkový Stream Deck — obraz přes všechna tlačítka, zvuk z reproduktorů Macu.</p>
+  <div class="tour">
+    <figure><h3>Živá televize na 15 tlačítkách</h3><div class="shot"><img src="../screenshots/deck-live.jpg" alt="ČT Sport přes 15 tlačítek Stream Decku" width="1188" height="816" loading="lazy"></div>
+      <figcaption>prostřední levé a pravé tlačítko přepínají kanály; klepnutí na obraz vypne a zapne zvuk.</figcaption></figure>
+    <figure><h3>Výběr kanálu</h3><div class="shot"><img src="../screenshots/deck-picker.jpg" alt="Výběr kanálu na Stream Decku s názvy kanálů na tlačítkách" width="1188" height="816" loading="lazy"></div>
+      <figcaption>levé horní tlačítko promění tlačítka v názvy kanálů — šipkami listujete, klepnutím kanál pustíte.</figcaption></figure>
+  </div>
+  <p class="cap" style="margin-top:14px">Ilustrace vytvořené ze skutečného výstupu pluginu na živém kanálu.</p>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Klávesnice</h2>
+  <div class="keys">
+    <div class="k"><kbd>↑</kbd><kbd>↓</kbd>Přepínání kanálů</div>
+    <div class="k"><kbd>0–9</kbd>Skok na číslo kanálu</div>
+    <div class="k"><kbd>⌫</kbd>Předchozí kanál</div>
+    <div class="k"><kbd>G</kbd>Průvodce kanály</div>
+    <div class="k"><kbd>P</kbd>TV program</div>
+    <div class="k"><kbd>/</kbd>Hledání</div>
+    <div class="k"><kbd>Q</kbd>Multiview</div>
+    <div class="k"><kbd>L</kbd>Rozložení multiview</div>
+    <div class="k"><kbd>E</kbd>Info na dlaždicích</div>
+    <div class="k"><kbd>F</kbd>Celá obrazovka</div>
+    <div class="k"><kbd>M</kbd>Ztlumit</div>
+    <div class="k"><kbd>T</kbd>Světlý / tmavý</div>
+    <div class="k"><kbd>S</kbd>Nastavení</div>
+  </div>
+</div></section>
+
+<section id="watch"><div class="wrap">
+  <h2>Sledujte v prohlížeči — nebo u sebe</h2>
+  <div class="steps">
+    <div class="f"><div class="i">🌐</div><h3><a href="https://iptv.4xs.dev">iptv.4xs.dev</a></h3><p>Otevřete a sledujte — nic se neinstaluje, funguje všude. Video jde <b>přímo od každé stanice do vašeho prohlížeče</b>; web jen servíruje stránku. Hraje streamy, které přehrávání v prohlížeči dovolí (https + CORS): vestavěné volné kanály a jakýkoli kompatibilní M3U nebo seznam iptv-org, který načtete v ⚙ Nastavení.</p></div>
+    <div class="f"><div class="i">💻</div><h3>Na vašem počítači</h3><p>Stáhněte si verzi pro Mac (níže) a přehrajete <b>jakýkoli</b> playlist: místní proxy zvládne i streamy přes obyčejné http, weby, které blokují prohlížeče, a převede HEVC na H.264 přes ffmpeg. Multiview až 6×3, vlastní seznam kanálů, další XMLTV programy a multiview jako úvodní obrazovka.</p></div>
+  </div>
+</div></section>
+
+<section id="install"><div class="wrap">
+  <h2>Instalace za minutu</h2>
+  <p class="lead">Pro Mac. Jeden zip, dva dvojkliky — žádný Terminál, žádné heslo.</p>
+  <p style="text-align:center;margin:22px 0"><a class="dl" href="https://github.com/kotyzap/4XS-IPTV-Player/releases/latest/download/IPTV-Mac.zip">⬇︎ Stáhnout IPTV pro Mac</a></p>
+  <div class="steps">
+    <div><b>1 · Rozbalte a dvakrát klikněte na Install.command</b>
+      <p class="cap" style="text-align:left">Stáhne do složky vše, co televize potřebuje, dá vám na plochu zástupce <b>IPTV</b> a zeptá se, jestli se má televize spouštět sama se startem Macu. Napoprvé může macOS napsat, že soubor nejde otevřít: klikněte pravým tlačítkem → Otevřít → Otevřít.</p></div>
+    <div><b>2 · Sledujte</b>
+      <p class="cap" style="text-align:left">Otevřete zástupce IPTV (nebo dvakrát klikněte na <b>StartTV.command</b>, pokud jste automatické spouštění nezvolili). Máte 15tlačítkový Stream Deck? Instalace přidá i plugin Deck IPTV.</p></div>
+  </div>
+  <div class="note">📺 Obsahuje 85 českých a zahraničních kanálů z veřejného playlistu <a href="https://github.com/iptv-org/iptv">iptv-org</a> — vlastní načtete v ⚙ Nastavení. Sledujte jen to, k čemu máte právo.</div>
+  <p class="cap" style="margin-top:14px">Windows, Linux nebo chcete zdrojový kód? Všechno je na <a href="https://github.com/kotyzap/4XS-IPTV-Player">GitHubu</a> — <code>node server.js</code> běží kdekoli.</p>
+</div></section>
+
+<footer><div class="wrap">
+  <span>Vytvořil <b>Pavel Kotyza</b> · <a href="https://www.4xs.dev">4xs.dev</a></span>
+  <span>☕ <a href="https://ko-fi.com/pavelk">Podpořte na Ko-fi</a></span>
+  <span>Licence MIT</span>
+  <span style="margin-left:auto"><a href="https://github.com/kotyzap/4XS-IPTV-Player">GitHub</a></span>
+</div></footer>
+
+<script>
+const root = document.documentElement;
+try { const s = localStorage.getItem('theme'); if (s) root.dataset.theme = s; } catch {}
+document.getElementById('theme').onclick = () => {
+  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('theme', root.dataset.theme); } catch {}
+};
+</script>
+</body>
+</html>

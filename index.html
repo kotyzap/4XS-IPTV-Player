@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v3.23</title>
+<title>4XS IPTV v3.24</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -99,6 +99,15 @@ body.idle #top{transform:translateY(-12px)}
 #bar{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(1000px,calc(100% - 32px));
   border-radius:26px;padding:16px 20px;display:flex;gap:18px;align-items:center;z-index:20}
 #bar.empty{display:none}
+#b-up{position:absolute;left:0;right:0;bottom:calc(100% + 10px);border-radius:20px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
+#b-up[hidden]{display:none}
+.up-r{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:12px;font-size:14px}
+.up-r.now{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.up-r b{width:46px;font-variant-numeric:tabular-nums} .up-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.up-r i{font-style:normal;font-size:12px;opacity:.6;white-space:nowrap}
+.up-r button{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px} .up-r button[data-uprec]{color:#dc2626} .up-r button[data-uprec].on{background:#dc2626;color:#fff}
+.up-all{align-self:flex-end;font-size:12px;font-weight:700;color:var(--accent);padding:4px 8px}
+#b-day.on{background:var(--accent);color:#fff;border-radius:50%}
 #b-num{min-width:64px;height:64px;border-radius:18px;display:flex;align-items:center;justify-content:center;
   font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2))}
 .b-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
@@ -390,6 +399,7 @@ body.settings-open #settings{transform:none}
   </header>
 
   <footer id="bar" class="osd glass empty">
+    <div id="b-up" class="glass" hidden></div>
     <div id="b-num">–</div>
     <div class="b-main">
       <div class="b-title"><span id="b-name"></span><span id="b-badges"></span></div>
@@ -400,7 +410,7 @@ body.settings-open #settings{transform:none}
     <div class="b-actions">
       <button class="ib" id="b-stop" title="Stop — no data used (Space)">⏹</button>
       <button class="ib" id="b-fav" title="Favorite (★)">☆</button>
-      <button class="ib" id="b-day" title="This channel's whole day in the TV guide">📅</button>
+      <button class="ib" id="b-day" title="Coming up on this channel">📅</button>
       <button class="ib" id="b-home" title="Start with this channel">🏠</button>
       <button class="ib" id="b-hide" title="Hide this channel — it's off air (bring it back in Settings)">⊘</button>
       <button class="ib" id="b-mute" title="Mute (M)">🔇</button>
@@ -490,7 +500,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '3.23';
+const VERSION = '3.24';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -940,7 +950,7 @@ function updateBar() {
   const rOf = t => rt(schedFor(ch).find(q => q[2] === t));   // TMDB rating of a film, from the full schedule
   $('b-now').innerHTML = (cur ? rOf(cur.title) + esc(cur.title) : '● Live') + (fsMode(ch) || (ch.dvr && ch.id === activeId && behindLive() > 45) ? `<button id="b-fs" title="Watch this programme from the start">${fsLabel(ch)}</button>` : '') + barRec(ch);
   $('b-fs')?.addEventListener('click', e => { e.stopPropagation(); fromStart(ch); });
-  scrubState();
+  scrubState(); renderUp();
   $('b-rec')?.addEventListener('click', e => { e.stopPropagation(); barRecClick(ch); });
   $('b-times').textContent = cur ? `${cur.start} – ${cur.end}` : '';
   $('b-prog').style.width = (p ?? (ch.dvr ? 100 : 0)) + '%';
@@ -966,7 +976,27 @@ function toggleFav(ch) {
 }
 $('b-fav').onclick = () => toggleFav(channels.find(c => c.id === activeId));
 $('b-hide').onclick = () => hideChannel(channels.find(c => c.id === activeId));
-$('b-day').onclick = () => { const ch = channels.find(c => c.id === activeId); if (!ch) return; openTV(); tvDay = ch.id; renderTV(); };
+// 📅: the next few programmes of this channel, right above the info bar — the picture stays visible
+let upOpen = false;
+function renderUp() {
+  const box = $('b-up'), ch = channels.find(c => c.id === activeId);
+  box.hidden = !upOpen || !ch || gridOn; $('b-day').classList.toggle('on', upOpen); if (box.hidden) return;
+  const now = Date.now() / 1000, L = schedFor(ch).filter(p => p[1] > now).slice(0, 6);
+  box.innerHTML = (L.length ? L.map(p => { const on = p[0] <= now, r = IS_LOCAL && !ch.kind && recOf(ch, p);
+    return `<div class="up-r${on ? ' now' : ''}"><b>${on ? 'Now' : hhmm(p[0])}</b><span class="up-t">${rt(p)}${esc(p[2])}</span><i>${dur((p[1] - p[0]) / 60)}</i>
+      ${on ? '' : `<button data-upsw="${p[0]}" title="Switch to ${esc(ch.n)} when it starts">⏰</button>`}${IS_LOCAL && !ch.kind ? `<button data-uprec="${p[0]}" class="${r ? 'on' : ''}" title="${r ? 'Cancel recording' : 'Record on the Mac'}">${r ? '● REC' : '⏺ REC'}</button>` : ''}</div>`; }).join('')
+    : '<div class="up-r"><span class="up-t">No schedule for this channel.</span></div>')
+    + `<button class="up-all" data-upall>Whole day in the TV guide ›</button>`;
+}
+$('b-day').onclick = e => { e.stopPropagation(); upOpen = !upOpen; renderUp(); };
+$('b-up').onclick = async e => {
+  e.stopPropagation();
+  const ch = channels.find(c => c.id === activeId), b = e.target.closest('button'); if (!ch || !b) return;
+  if (b.hasAttribute('data-upall')) { upOpen = false; renderUp(); openTV(); tvDay = ch.id; return renderTV(); }
+  const p = schedFor(ch).find(q => q[0] === +(b.dataset.upsw || b.dataset.uprec)); if (!p) return;
+  if (b.dataset.upsw) { scheduleSwitch(ch, p[2], hhmm(p[0])); return renderUp(); }
+  const r = recOf(ch, p); r ? await recDel(r.id) : await recAdd(ch, p); toast(r ? `⏺ Recording of ${p[2]} cancelled` : `⏺ ${p[2]} will be recorded`); renderUp(); updateBar();
+};
 function hideChannel(ch) {
   if (!ch) return;
   hiddenCh.add(ch.u); LS.set('iptv-hidden', [...hiddenCh]);

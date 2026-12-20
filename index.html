@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v3.13</title>
+<title>4XS IPTV v3.14</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -112,6 +112,9 @@ body.idle #top{transform:translateY(-12px)}
 #b-times{font-size:12px;color:var(--text2);font-variant-numeric:tabular-nums;margin-left:auto;white-space:nowrap}
 .prog{height:4px;border-radius:4px;background:var(--muted);overflow:hidden}
 .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:4px}
+#b-pbar{position:relative} #b-ph{display:none}
+#b-pbar.seek{height:8px;cursor:pointer;overflow:visible;touch-action:none} #b-pbar.seek i{border-radius:4px 0 0 4px}
+#b-pbar.seek #b-ph{display:block;position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--accent),0 1px 4px rgba(0,0,0,.4);pointer-events:none}
 #b-next{font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #b-next button{color:var(--accent);font-weight:600;font-size:12px;margin-left:6px}
 #b-fs{color:var(--accent);font-weight:700;font-size:12px;margin-left:8px;vertical-align:middle}
@@ -211,7 +214,9 @@ body.tv-open #tvg{opacity:1;transform:none;pointer-events:auto}
 .tg-bs{position:absolute;border-radius:5px;pointer-events:none;font:600 11px/1 system-ui;font-style:normal;color:#fff;padding:0 6px;display:flex;align-items:center;gap:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tg-bs em{font-style:normal;font-weight:800}
 #tg-bpop{position:fixed;z-index:50;width:280px;max-height:320px;overflow:auto;padding:6px;border-radius:12px;background:var(--tg-solid);box-shadow:0 8px 28px rgba(0,0,0,.25);border:1px solid var(--muted)}
-#tg-bpop[hidden]{display:none} .tg-bph{font-size:11px;font-weight:700;color:#d97706;padding:4px 8px}
+#tg-bpop[hidden],#tg-tip[hidden]{display:none}
+#tg-tip{position:fixed;z-index:51;max-width:320px;padding:8px 11px;border-radius:10px;background:var(--tg-solid);box-shadow:0 8px 24px rgba(0,0,0,.22);border:1px solid var(--muted);pointer-events:none;display:flex;flex-direction:column;gap:2px}
+#tg-tip b{font-size:13px} #tg-tip span{font-size:11px;opacity:.75} #tg-tip i{font-size:11px;font-style:normal;opacity:.85;margin-top:3px;line-height:1.35} .tg-bph{font-size:11px;font-weight:700;color:#d97706;padding:4px 8px}
 #tg-bpop button{display:flex;flex-direction:column;align-items:flex-start;width:100%;padding:6px 8px;border-radius:8px;text-align:left;background:none;border:0;color:inherit;cursor:pointer}
 #tg-bpop button:hover{background:var(--muted)} #tg-bpop b{font-size:13px} #tg-bpop span{font-size:11px;opacity:.7} .tg-bpe{font-size:12px;opacity:.6;padding:6px 8px}
 .tg-row.tg-flash .tg-tl{animation:tgflash 1.6s} @keyframes tgflash{0%,60%{background:color-mix(in srgb,#f59e0b 22%,transparent)}100%{background:none}}
@@ -385,7 +390,7 @@ body.settings-open #settings{transform:none}
     <div class="b-main">
       <div class="b-title"><span id="b-name"></span><span id="b-badges"></span></div>
       <div class="b-epg"><span id="b-now"></span><span id="b-times"></span></div>
-      <div class="prog"><i id="b-prog"></i></div>
+      <div class="prog" id="b-pbar"><i id="b-prog"></i><b id="b-ph"></b></div>
       <div id="b-next"></div>
     </div>
     <div class="b-actions">
@@ -477,7 +482,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '3.13';
+const VERSION = '3.14';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -921,8 +926,9 @@ function updateBar() {
     + (ch.status === 'live' ? msChip(ch.ms) : '');
   const e = epgFor(ch), cur = e?.current, p = progPct(cur);
   const rOf = t => rt(schedFor(ch).find(q => q[2] === t));   // TMDB rating of a film, from the full schedule
-  $('b-now').innerHTML = (cur ? rOf(cur.title) + esc(cur.title) : '● Live') + (fsMode(ch) ? `<button id="b-fs" title="Watch this programme from the start">⏮ From start</button>` : '') + barRec(ch);
+  $('b-now').innerHTML = (cur ? rOf(cur.title) + esc(cur.title) : '● Live') + (fsMode(ch) || (ch.dvr && ch.id === activeId && behindLive() > 45) ? `<button id="b-fs" title="Watch this programme from the start">⏮ From start</button>` : '') + barRec(ch);
   $('b-fs')?.addEventListener('click', e => { e.stopPropagation(); fromStart(ch); });
+  scrubState();
   $('b-rec')?.addEventListener('click', e => { e.stopPropagation(); barRecClick(ch); });
   $('b-times').textContent = cur ? `${cur.start} – ${cur.end}` : '';
   $('b-prog').style.width = (p ?? 0) + '%';
@@ -1058,7 +1064,32 @@ function fsMode(ch) {
   const r = recList.find(x => x.u === ch.u && x.size && x.start <= p[0] + 120 && (x.state === 'recording' || x.state === 'done') && x.end >= p[0]);
   return r ? { rec: r.id } : null;
 }
+// Rewindable stream (TV Noe): the bar under the title becomes a scrubber — drag or click to any point of the programme
+// that the broadcaster still keeps; the white dot is where you are, the blue fill is live. "⏭ Live" jumps back.
+function behindLive() { const s = video.seekable; return s.length ? Math.max(0, s.end(s.length - 1) - video.currentTime) : 0; }
+function scrubState() {
+  const ch = channels.find(c => c.id === activeId), p = ch && !gridOn && ch.dvr && barProg(ch);
+  const bar = $('b-pbar'); bar.classList.toggle('seek', !!p); if (!p) return;
+  const now = Date.now() / 1000, at = now - behindLive();
+  $('b-ph').style.left = Math.max(0, Math.min(100, (at - p[0]) / (p[1] - p[0]) * 100)) + '%';
+  const fs = $('b-fs'); if (fs) fs.textContent = behindLive() > 45 ? '⏭ Live' : '⏮ From start';
+}
+function scrubTo(e) {
+  const ch = channels.find(c => c.id === activeId), p = ch && ch.dvr && barProg(ch), s = video.seekable; if (!p || !s.length) return;
+  const r = $('b-pbar').getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+  const now = Date.now() / 1000, t = Math.min(now, p[0] + f * (p[1] - p[0]));
+  video.currentTime = Math.max(s.start(0), s.end(s.length - 1) - (now - t)); scrubState();
+}
+$('b-pbar').addEventListener('pointerdown', e => {
+  if (!$('b-pbar').classList.contains('seek')) return;
+  e.stopPropagation(); $('b-pbar').setPointerCapture(e.pointerId); scrubTo(e);
+  const mv = ev => scrubTo(ev), up = () => { $('b-pbar').removeEventListener('pointermove', mv); $('b-pbar').removeEventListener('pointerup', up); };
+  $('b-pbar').addEventListener('pointermove', mv); $('b-pbar').addEventListener('pointerup', up);
+});
+$('b-pbar').addEventListener('click', e => e.stopPropagation());
+let scrubT = 0; video.addEventListener('timeupdate', () => { if (Date.now() - scrubT > 1000) { scrubT = Date.now(); scrubState(); } });
 function fromStart(ch) {
+  if (ch && ch.id === activeId && ch.dvr && behindLive() > 45) { const s = video.seekable; video.currentTime = s.end(s.length - 1) - 10; scrubState(); return toast(`⏭ ${ch.n} live`); }
   const m = ch && fsMode(ch); if (!m) return;
   if (m.rec) return recPlay(m.rec);
   const seek = () => { const s = video.seekable; if (!s.length) return false; video.currentTime = Math.max(s.start(0), s.end(s.length - 1) - (Date.now() / 1000 - barProg(ch)[0])); return true; };
@@ -1236,7 +1267,20 @@ $('tvg').addEventListener('click', e => {
   sc.scrollTo({ top: Math.max(0, row.offsetTop - stick - 8), left: b ? Math.max(0, b.offsetLeft - 60) : sc.scrollLeft, behavior: 'smooth' });
   row.classList.add('tg-flash'); setTimeout(() => row.classList.remove('tg-flash'), 1600);
 });
-document.getElementById('tvg').insertAdjacentHTML('beforeend', '<div id="tg-bpop" hidden></div>');
+document.getElementById('tvg').insertAdjacentHTML('beforeend', '<div id="tg-bpop" hidden></div><div id="tg-tip" hidden></div>');
+// timeline: hovering a programme shows its full title, time, rating and a line of the plot (titles get cut in narrow blocks)
+$('tvg').addEventListener('mouseover', e => {
+  const b = e.target.closest('.tg-p'), tip = $('tg-tip');
+  if (!b || b.closest('.tg-bestrow')) { tip.hidden = true; return; }
+  b.removeAttribute('title');
+  const c = channels.find(x => x.id === +b.dataset.ch), p = c && schedFor(c).find(q => q[0] === +b.dataset.s); if (!p) return;
+  const f = p[4] && epgSched?.films?.[p[4]], meta = f ? [f.y, ...(f.g || []).slice(0, 2)].filter(Boolean).join(' · ') : '';
+  tip.innerHTML = `<b>${rt(p)} ${esc(p[2])}</b><span>${hhmm(p[0])} – ${hhmm(p[1])} · ${dur((p[1] - p[0]) / 60)} · ${esc(c.n)}</span>${meta ? `<span>${esc(meta)}</span>` : ''}${f?.o ? `<i>${esc(f.o.length > 140 ? f.o.slice(0, 140) + '…' : f.o)}</i>` : ''}`;
+  tip.hidden = false; const r = b.getBoundingClientRect(), w = tip.offsetWidth;
+  tip.style.left = Math.min(innerWidth - w - 8, Math.max(8, r.left)) + 'px';
+  tip.style.top = (r.bottom + 6 + tip.offsetHeight > innerHeight ? r.top - tip.offsetHeight - 6 : r.bottom + 6) + 'px';
+});
+$('tvg').addEventListener('mouseleave', () => $('tg-tip').hidden = true);
 $('tg-close').onclick = closeTV;
 $('tg-back').onclick = () => { closeTV(); openGuide(); };
 $('tg-rec').onclick = () => { tvDay = null; tvView = 'rec'; recLoad().then(() => renderTV()); };

@@ -197,6 +197,8 @@ body.tv-open #tvg{opacity:1;transform:none;pointer-events:auto}
 .tg-p.past{color:var(--text2)} .tg-p.now{background:rgba(37,99,235,.13)} [data-theme="dark"] .tg-p.now{background:rgba(96,165,250,.17)}
 .tg-p.now::before{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--p);background:rgba(37,99,235,.15)}
 .tg-p.sel{box-shadow:inset 0 0 0 2px var(--accent)} .tg-p.tiny{padding:0}
+.rt{display:inline-block;margin-right:5px;font-weight:700;color:#d97706;font-variant-numeric:tabular-nums}
+.rt-l{font-size:13px;font-weight:700;color:#d97706;white-space:nowrap;margin-left:6px;text-decoration:none} .rt-l:hover{text-decoration:underline}
 .tg-p b,.tg-p span{position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .tg-p b{font-size:13px;font-weight:600} .tg-p.now b{font-weight:700}
 .tg-p span{font-size:11px;opacity:.8;font-variant-numeric:tabular-nums}
 .tg-card{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(940px,calc(100% - 32px));border-radius:22px;padding:14px 16px;display:flex;gap:14px;align-items:center;background:var(--glass-strong);z-index:5}
@@ -930,7 +932,7 @@ let tvView = null, tvDay = null, tvSel = null, tvCat = 'All';   // tvSel = [chan
 function schedFor(ch) {
   if (epgSched) {
     const k = epgKeyFor(ch), l = (k && epgSched.ch[k]) || [];
-    return l.map((p, i) => l[i + 1] && l[i + 1][0] < p[1] ? [p[0], l[i + 1][0], p[2]] : p).filter(p => p[1] > p[0]);   // overlaps: cut at the next start
+    return l.map((p, i) => l[i + 1] && l[i + 1][0] < p[1] ? [p[0], l[i + 1][0], p[2], p[3]] : p).filter(p => p[1] > p[0]);   // overlaps: cut at the next start
   }
   const e = epgFor(ch), out = [];                      // local fallback: /epg only knows now + next
   const ts = s => hm(s).getTime() / 1000;
@@ -938,6 +940,8 @@ function schedFor(ch) {
   if (e?.next) { const s = ts(e.next.start); out.push([s, out[0] ? Math.max(out[0][1], s) + 3600 : s + 3600, e.next.title]); }
   return out;
 }
+// Film rating from TMDB (4th field in epg.json), shown before the title; the programme card links to ČSFD.
+const rt = p => p && p[3] ? `<span class="rt" title="TMDB rating">★${(+p[3]).toFixed(1)}</span>` : '';
 const dur = m => (m = Math.round(m)) < 90 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '');
 function tvChannels() {
   return channels.filter(c => !(onlyOk && c.status === 'dead') && schedFor(c).length)
@@ -973,9 +977,9 @@ function renderTV(scrollToNow) {
       const pc = cur ? Math.round((now - cur[0]) / (cur[1] - cur[0]) * 100) : 0;
       return `<button class="tg-nn" data-day="${c.id}"><span class="mono" style="background:${grad(c)}">${esc(mono(c.n))}</span><span style="min-width:0">
         <span class="tg-nh"><span>${c.num}</span><span>${esc(c.n)}</span>${favs.has(c.u) ? '<i>★</i>' : ''}<em>${cur ? dur((cur[1] - now) / 60) + ' left' : ''}</em></span>
-        <span class="tg-nt">${cur ? esc(cur[2]) : '—'}</span>
+        <span class="tg-nt">${cur ? rt(cur) + esc(cur[2]) : '—'}</span>
         ${cur ? `<span class="tg-nl"><span>${hhmm(cur[0])} – ${hhmm(cur[1])}</span><span class="prog"><i style="width:${pc}%"></i></span></span>` : ''}
-        ${nx ? `<span class="tg-nx"><b>${hhmm(nx[0])}</b> ${esc(nx[2])}</span>` : ''}</span><span class="tg-chev">›</span></button>`;
+        ${nx ? `<span class="tg-nx"><b>${hhmm(nx[0])}</b> ${rt(nx)}${esc(nx[2])}</span>` : ''}</span><span class="tg-chev">›</span></button>`;
     }).join('')}</div>`;
   } else {
     const pph = innerHeight <= 500 ? 240 : 200, pps = pph / 3600;
@@ -986,7 +990,7 @@ function renderTV(scrollToNow) {
       const blocks = schedFor(c).filter(p => p[1] > t0 && p[0] < t1).map(p => {
         const l = +x(p[0]), w = Math.max(3, +x(p[1]) - l - 3), st = p[1] <= now ? 'past' : p[0] <= now ? 'now' : 'fut';
         const sel = tvSel && tvSel[0] === c.id && tvSel[1] === p[0], tiny = w < 46;
-        return `<button class="tg-p ${st}${sel ? ' sel' : ''}${tiny ? ' tiny' : ''}" data-ch="${c.id}" data-s="${p[0]}" title="${hhmm(p[0])}–${hhmm(p[1])} ${esc(p[2])}" style="left:${l}px;width:${w}px${st === 'now' ? `;--p:${Math.round((now - p[0]) / (p[1] - p[0]) * 100)}%` : ''}">${tiny ? '' : `<b>${esc(p[2])}</b><span>${hhmm(p[0])} – ${hhmm(p[1])}</span>`}</button>`;
+        return `<button class="tg-p ${st}${sel ? ' sel' : ''}${tiny ? ' tiny' : ''}" data-ch="${c.id}" data-s="${p[0]}" title="${hhmm(p[0])}–${hhmm(p[1])} ${esc(p[2])}" style="left:${l}px;width:${w}px${st === 'now' ? `;--p:${Math.round((now - p[0]) / (p[1] - p[0]) * 100)}%` : ''}">${tiny ? '' : `<b>${rt(p)}${esc(p[2])}</b><span>${hhmm(p[0])} – ${hhmm(p[1])}</span>`}</button>`;
       }).join('');
       return `<div class="tg-row"><button class="tg-ch" data-day="${c.id}" title="${esc(c.n)} — whole day"><span class="r-num">${c.num}</span><span class="mono" style="background:${grad(c)}">${esc(mono(c.n))}</span>
         <span class="tg-cm2" style="min-width:0"><div class="tg-cn">${esc(c.n)}</div><div class="tg-cs${favs.has(c.u) ? ' fav' : ''}">${favs.has(c.u) ? '★ Favorite' : esc(cats(c).find(g => !isSrc(g)) || '')}</div></span></button>
@@ -1012,7 +1016,7 @@ function renderTVDay(ch, now) {
     <button class="tg-x" id="tg-dfav" title="Favorite" style="color:#d97706">${favs.has(ch.u) ? '★' : '☆'}</button></div>
     <div class="tg-list">${items.map(p => {
       const st = p[1] <= now ? 'past' : p[0] <= now ? 'now' : 'fut', armed = sched && sched.ch === ch && Math.abs(sched.at / 1000 - p[0]) < 60;
-      return `<div class="tg-di ${st}"><time>${hhmm(p[0])}</time><div style="min-width:0"><div class="dt">${esc(p[2])}</div>${st === 'now' ? `<div class="dl"><span class="tg-live">ON NOW</span><span class="prog"><i style="width:${Math.round((now - p[0]) / (p[1] - p[0]) * 100)}%"></i></span><span>until ${hhmm(p[1])}</span></div>` : ''}</div>
+      return `<div class="tg-di ${st}"><time>${hhmm(p[0])}</time><div style="min-width:0"><div class="dt">${rt(p)}${esc(p[2])}</div>${st === 'now' ? `<div class="dl"><span class="tg-live">ON NOW</span><span class="prog"><i style="width:${Math.round((now - p[0]) / (p[1] - p[0]) * 100)}%"></i></span><span>until ${hhmm(p[1])}</span></div>` : ''}</div>
         ${st === 'fut' ? `<button class="tg-bell${armed ? ' on' : ''}" data-ch="${ch.id}" data-s="${p[0]}" title="Switch me to ${esc(ch.n)} at ${hhmm(p[0])}">⏰</button>` : '<span></span>'}</div>`;
     }).join('')}</div><button class="tg-watch" data-watch="${ch.id}">▶ Watch ${esc(ch.n)} live</button>`;
   $('tg-dback').onclick = () => { tvDay = null; renderTV(true); };
@@ -1025,7 +1029,7 @@ function renderTVCard() {
   const p = s[k], nx = s[k + 1], now = Date.now() / 1000, st = p[1] <= now ? 'past' : p[0] <= now ? 'now' : 'fut';
   const badge = st === 'now' ? `<span class="tg-badge live">ON NOW · ${dur((p[1] - now) / 60)} left</span>` : st === 'past' ? '<span class="tg-badge">ENDED</span>' : `<span class="tg-badge">in ${dur((p[0] - now) / 60)}</span>`;
   card.innerHTML = `<span class="mono" style="background:${grad(ch)}">${esc(mono(ch.n))}</span><div class="tg-cm">
-    <div class="tg-meta" style="font-size:12px;font-weight:600">${ch.num}&nbsp; ${esc(ch.n)}${badge}</div><div class="tg-ct">${esc(p[2])}</div>
+    <div class="tg-meta" style="font-size:12px;font-weight:600">${ch.num}&nbsp; ${esc(ch.n)}${badge}</div><div class="tg-ct">${esc(p[2])}${p[3] ? ` <a class="rt-l" href="https://www.csfd.cz/hledat/?q=${encodeURIComponent(p[2])}" target="_blank" rel="noopener" title="TMDB rating — open on ČSFD">★ ${(+p[3]).toFixed(1)} · ČSFD ↗</a>` : ''}</div>
     <div class="tg-meta">${hhmm(p[0])} – ${hhmm(p[1])} · ${dur((p[1] - p[0]) / 60)}${nx ? ` · Then ${hhmm(nx[0])} ${esc(nx[2])}` : ''}</div>
     ${st === 'now' ? `<div class="prog" style="max-width:420px;margin-top:4px"><i style="width:${Math.round((now - p[0]) / (p[1] - p[0]) * 100)}%"></i></div>` : ''}</div>
     ${st === 'fut' ? `<button class="tg-act" data-ch="${ch.id}" data-s="${p[0]}" data-bell>⏰ Switch me at ${hhmm(p[0])}</button>` : ''}

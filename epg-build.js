@@ -1,8 +1,13 @@
 #!/usr/bin/env node
 // Builds epg.json — a small now/next schedule for the player — from a free public XMLTV feed.
 // Run: node epg-build.js [out=epg.json]   (GitHub Action runs it every 3 h → branch "epg")
-// Output: { generated, ch: { <epgKey>: [[startSec, stopSec, title], …] } }
-const fs = require('fs'), zlib = require('zlib');
+// Output: { generated, ch: { <epgKey>: [[startSec, stopSec, title, rating?], …] } }
+// Films get their TMDB rating (0–10) when the TMDB_TOKEN secret is set (API Read Access Token from themoviedb.org).
+// Lookups are cached in ratings.json next to the output (kept on the "epg" branch), so each film is asked once.
+// This product uses the TMDB API but is not endorsed or certified by TMDB.
+const fs = require('fs'), zlib = require('zlib'), path = require('path');
+const NOT_FILM = /zpráv|sport|dokument|děti|dět|animovan|hudb|magazín|soutěž|reality|zábav|publicist|nábožensk|vzděl/i;
+const CACHE_URL = 'https://raw.githubusercontent.com/kotyzap/4XS-IPTV-Player/epg/ratings.json';
 const FEED = 'https://epgshare01.online/epgshare01/epg_ripper_CZ1.xml.gz';
 const BEFORE = 3600, AHEAD = 12 * 3600; // keep programmes overlapping [now-1h, now+12h]
 
@@ -32,13 +37,17 @@ const t = s => { const m = s.match(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)\s*([+
   const names = {}; // feed id → display names
   for (const m of xml.matchAll(/<channel\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/channel>/g))
     names[m[1]] = [...m[2].matchAll(/<display-name[^>]*>([^<]*)/g)].map(d => ent(d[1]).trim()).filter(Boolean);
-  const progs = {};
+  const progs = {}, films = [];
   for (const m of xml.matchAll(/<programme\b([^>]*)>([\s\S]*?)<\/programme>/g)) {
     const a = m[1], id = (a.match(/\bchannel="([^"]+)"/) || [])[1];
     const s = t((a.match(/\bstart="([^"]+)"/) || [])[1] || ''), e = t((a.match(/\bstop="([^"]+)"/) || [])[1] || '');
     if (!id || !(e > lo) || !(s < hi)) continue;
     const title = ent(((m[2].match(/<title\b[^>]*>([\s\S]*?)<\/title>/) || [])[1] || '').replace(/<[^>]*>/g, '').trim());
-    (progs[id] || (progs[id] = [])).push([s, e, title]);
+    const p = [s, e, title];
+    // a film: has a year, no episode number, runs 65+ min and isn't news / sport / documentary / kids
+    const year = +((m[2].match(/<date>(\d{4})/) || [])[1] || 0), cat = (m[2].match(/<category[^>]*>([^<]*)/) || [])[1] || '';
+    if (year > 1900 && !/<episode-num/.test(m[2]) && e - s >= 65 * 60 && !NOT_FILM.test(cat)) films.push([p, title, year]);
+    (progs[id] || (progs[id] = [])).push(p);
   }
   const byName = {}; // display-name key → programmes (first feed channel wins)
   for (const [id, list] of Object.entries(progs)) for (const n of names[id] || [id]) if (!/\([a-z.]{2,3}\)$/i.test(n)) byName[key(n)] ??= list; // skip "(pl)", "(hr)"… variants
@@ -51,6 +60,41 @@ const t = s => { const m = s.match(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)\s*([+
   }
   for (const k in ch) ch[k] = [...new Map(ch[k].map(p => [p[0], p])).values()].sort((a, b) => a[0] - b[0]);
   const out = process.argv[2] || 'epg.json';
+  if (process.env.TMDB_TOKEN) await rate(films, path.join(path.dirname(out), 'ratings.json'));
   fs.writeFileSync(out, JSON.stringify({ generated: Math.round(now), ch }));
   console.log(`${out}: ${Object.keys(ch).length} keys, ${fs.statSync(out).size} bytes`);
 })().catch(e => { console.error(e.message); process.exit(1); });
+
+// TMDB rating for every film in the window: search the Czech title (+ year, then ±1), take the first hit with
+// enough votes. Cache: "title|year" → { r: rating | null, at: day } — misses are retried after a week.
+async function rate(films, cacheFile) {
+  let cache = {};
+  try { const r = await fetch(CACHE_URL); if (r.ok) cache = await r.json(); } catch {}
+  const today = Math.floor(Date.now() / 864e5), todo = new Map();
+  for (const [, title, year] of films) {
+    const k = title + '|' + year, c = cache[k];
+    if (!c || (c.r == null && today - c.at > 7)) todo.set(k, [title, year]);
+  }
+  const ask = async (q) => {
+    const r = await fetch('https://api.themoviedb.org/3/search/movie?include_adult=false&language=cs-CZ&' + q,
+      { headers: { Authorization: 'Bearer ' + process.env.TMDB_TOKEN, accept: 'application/json' } });
+    return r.ok ? (await r.json()).results || [] : [];
+  };
+  const list = [...todo]; let n = 0, hit = 0;
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    while (n < list.length) {
+      const [k, [title, year]] = list[n++];
+      let best = null;
+      for (const y of [year, year - 1, year + 1]) {
+        const res = (await ask(`query=${encodeURIComponent(title)}&primary_release_year=${y}`)).filter(f => f.vote_count >= 15);
+        if (res.length) { best = res[0]; break; }
+      }
+      cache[k] = { r: best ? Math.round(best.vote_average * 10) / 10 : null, at: today };
+      if (best) hit++;
+    }
+  }));
+  for (const k in cache) if (today - cache[k].at > 120) delete cache[k];      // forget films not seen for ~4 months
+  for (const [p, title, year] of films) { const c = cache[title + '|' + year]; if (c && c.r) p[3] = c.r; }
+  fs.writeFileSync(cacheFile, JSON.stringify(cache));
+  console.log(`ratings: ${films.length} film slots, ${todo.size} looked up (${hit} found), cache ${Object.keys(cache).length}`);
+}

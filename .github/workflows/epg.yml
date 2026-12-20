@@ -12,8 +12,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node epg-build.js /tmp/epg.json
+        env: { TMDB_TOKEN: '${{ secrets.TMDB_TOKEN }}' }
       - run: |
-          cd /tmp && mkdir out && mv epg.json out/ && cd out
-          git init -q -b epg && git add epg.json
+          cd /tmp && mkdir out && mv epg.json out/ && (mv ratings.json out/ 2>/dev/null || true) && cd out
+          git init -q -b epg && git add .
           git -c user.name=epg-bot -c user.email=actions@github.com commit -qm "EPG $(date -u +%FT%TZ)"
           git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" epg

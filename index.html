@@ -235,6 +235,10 @@ body.tv-open #tvg{opacity:1;transform:none;pointer-events:auto}
 #numpad.on{display:flex}
 #toast{position:absolute;top:74px;left:50%;transform:translateX(-50%);border-radius:999px;padding:10px 18px;font-size:13px;font-weight:600;z-index:40;opacity:0;transition:opacity .25s;pointer-events:none}
 #toast.on{opacity:1}
+#still{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:rgba(0,0,0,.55)} #still[hidden]{display:none}
+#still .box{border-radius:20px;padding:26px 30px;text-align:center;display:grid;gap:8px;max-width:320px}
+#still .box div{font-size:40px} #still small{opacity:.75}
+#still button{margin-top:8px;padding:12px 18px;border:0;border-radius:12px;background:var(--accent);color:#fff;font:600 15px/1.2 inherit;cursor:pointer}
 #hint{position:absolute;right:16px;bottom:16px;border-radius:18px;padding:14px 16px;font-size:12px;z-index:25;display:none;line-height:1.9}
 #hint.on{display:block}
 kbd{display:inline-block;min-width:22px;text-align:center;padding:0 6px;border-radius:6px;background:var(--muted);font:600 11px/20px ui-monospace,monospace;margin-right:6px}
@@ -435,6 +439,7 @@ body.settings-open #settings{transform:none}
 
   <div id="numpad" class="glass"></div>
   <div id="toast" class="glass"></div>
+  <div id="still" hidden><div class="box glass"><div>😴</div><b>Are you still watching?</b><small>Paused to save data</small><button id="still-yes">Yes, keep watching</button></div></div>
   <div id="hint" class="glass osd"><kbd>G</kbd>guide &nbsp; <kbd>↑↓</kbd>zap &nbsp; <kbd>0-9</kbd>number &nbsp; <kbd>S</kbd>settings</div>
 </div>
 <script src="channels.example.js"></script>
@@ -487,6 +492,7 @@ applyOrder();
 // ── proxy ───────────────────────────────────────────────────────────────────
 const IS_FILE = location.protocol === 'file:';
 const IS_LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
+const IS_PHONE = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700;
 // Local server proxy, or the private relay of the hosted version (/me/), or none (streams play directly).
 const RELAY = IS_LOCAL ? null : (window.PROXY_BASE || null);
 const PROXY = IS_LOCAL ? location.origin + '/proxy?url=' : (RELAY ? location.origin + RELAY : null);
@@ -1085,6 +1091,28 @@ if (HB) setInterval(() => {
   if (ch.length) fetch(HB, { method: 'POST', body: JSON.stringify({ ch }), keepalive: true }).catch(() => {});
 }, 60000);
 
+// ── STILL WATCHING? ─────────────────────────────────────────────────────────
+// Private site only (every stream there costs Cloudflare Worker requests): after 2 h without a touch on a computer,
+// 1 h on a phone, everything stops (no data) and asks. The local app and the public site never ask.
+const IDLE_ASK = IS_PHONE ? 3600e3 : 7200e3;
+let lastTouch = Date.now(), asleep = false;
+['pointerdown', 'keydown', 'touchstart', 'wheel', 'mousemove'].forEach(ev => document.addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true }));
+if (RELAY) setInterval(() => {
+  if (asleep || Date.now() - lastTouch < IDLE_ASK) return;
+  if (gridOn) { asleep = 'grid'; for (let i = 0; i < nCells(); i++) clearCell(i); }
+  else if (activeId !== null && !stopped) { asleep = 'single'; stopPlayback(); }
+  else return;
+  $('still').hidden = false;
+}, 30000);
+$('still').onclick = () => {
+  $('still').hidden = true; lastTouch = Date.now();
+  if (asleep === 'grid' && gridOn) {
+    for (let i = 0; i < nCells(); i++) { const ch = gridCells[i] && channels.find(c => c.u === gridCells[i]); if (ch) loadCell(i, ch, false); }
+    focusCell(gridFocus);
+  } else if (asleep === 'single' && activeId !== null) play(activeId);
+  asleep = false;
+};
+
 // ── NUMBER ENTRY ────────────────────────────────────────────────────────────
 let numBuf = '', numT = null;
 function numKey(d) {
@@ -1222,7 +1250,6 @@ function fillGrid(page) {
 // Layouts: [columns, rows]. Up to 18 tiles exist; tiles beyond the current layout are hidden and stopped.
 const LAYOUTS = { '2×2': [2, 2], '3×3': [3, 3], '4×4': [4, 4], '6×3': [6, 3] }, MAXC = 18;
 // All layouts on the local app (home 49" screen); phones and the hosted site go up to 3×3.
-const IS_PHONE = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700;
 const MY_LAYOUTS = IS_LOCAL && !IS_PHONE ? Object.keys(LAYOUTS) : ['2×2', '3×3'];
 let layout = MY_LAYOUTS.includes(LS.get('iptv-layout', '2×2')) ? LS.get('iptv-layout', '2×2') : '2×2';
 const nCells = () => LAYOUTS[layout][0] * LAYOUTS[layout][1];

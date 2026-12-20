@@ -7,7 +7,7 @@ built-in health checker that hides channels that don't work.
 
 [![Watch now](https://img.shields.io/badge/▶%20Watch%20now-iptv.4xs.dev-7c3aed?style=flat-square)](https://iptv.4xs.dev)
 [![Project page](https://img.shields.io/badge/Project%20page-kotyzap.github.io-2563eb?style=flat-square)](https://kotyzap.github.io/4XS-IPTV-Player/)
-![Version](https://img.shields.io/badge/version-3.6-7c3aed?style=flat-square)
+![Version](https://img.shields.io/badge/version-3.7-7c3aed?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-16a34a?style=flat-square)
 
 ![Player with the info banner](docs/screenshots/player.jpg)
@@ -114,7 +114,7 @@ keys switch channels, the top-left key opens a channel picker, any other key mut
 
 No `npm install`, no build step, no account: `server.js` uses only Node's standard library.
 
-**Film ratings in the TV guide** come from [TMDB](https://www.themoviedb.org) (★ 7.8 before the title; the programme card links
+**Film and series ratings in the TV guide** come from [TMDB](https://www.themoviedb.org) (★ 7.8 before the title; the programme card links
 to the film on ČSFD). The EPG workflow looks them up when the repository has a `TMDB_TOKEN` secret (TMDB "API Read Access Token")
 and caches them in `ratings.json` on the `epg` branch. *This product uses the TMDB API but is not endorsed or certified by TMDB.*
 

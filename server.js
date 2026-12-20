@@ -643,6 +643,13 @@ function serveTx(parsed, res) {
 const server = http.createServer(async (req, res) => {
   const parsed = url.parse(req.url, true);
 
+  // /ping — lets iptv.4xs.dev (open on this same computer) see that the free local app is running and offer to switch.
+  // Answers only that page; Access-Control-Allow-Private-Network is what browsers ask before a public site may call localhost.
+  if (parsed.pathname === '/ping') {
+    const ok = req.headers.origin === 'https://iptv.4xs.dev';
+    res.writeHead(req.method === 'OPTIONS' ? 204 : 200, ok ? { 'Access-Control-Allow-Origin': 'https://iptv.4xs.dev', 'Access-Control-Allow-Private-Network': 'true', 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } : {});
+    res.end(req.method === 'OPTIONS' || !ok ? '' : JSON.stringify({ app: '4xs-iptv' })); return;
+  }
   if (req.method === 'OPTIONS') { res.writeHead(204, CORS); res.end(); return; }
 
   if (parsed.pathname.startsWith('/tx/')) { serveTx(parsed, res); return; }

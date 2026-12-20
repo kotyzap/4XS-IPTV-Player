@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v4.18</title>
+<title>4XS IPTV v4.19</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -532,7 +532,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '4.18';
+const VERSION = '4.19';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -621,7 +621,7 @@ const CS = {
   'No schedule for this channel.': 'Pro tento kanál není program.', 'Whole day in the TV guide ›': 'Celý den v TV programu ›',
   '🏠 Start channel cleared': '🏠 Startovní kanál zrušen', 'Cancel': 'Zrušit', 'Cancel this recording': 'Zrušit nahrávání', 'Record on this Mac': 'Nahrát na tomto Macu',
   "Stop and keep what's recorded": 'Zastavit a nechat nahrané', 'Start recording now on the Mac — then switch channels freely': 'Začít nahrávat na Macu — pak klidně přepínejte',
-  '⏺ REC NOW': '⏺ Nahrát', '⏺ REC': '⏺ Nahrát', '● REC ✕': '● Nahrává ✕', '● REC': '● Nahrává', '⏺ Recordings': '⏺ Nahrávky', '⏮ From start': '⏮ Od začátku', '⏭ Live': '⏭ Živě', 'Missed — the Mac was off or the server stopped': 'Zmeškáno — Mac byl vypnutý nebo server neběžel',
+  '⏺ REC NOW': '⏺ Nahrát', 'Switch then': 'Přepni', '⏺ REC': '⏺ Nahrát', '● REC ✕': '● Nahrává ✕', '● REC': '● Nahrává', '⏺ Recordings': '⏺ Nahrávky', '⏮ From start': '⏮ Od začátku', '⏭ Live': '⏭ Živě', 'Missed — the Mac was off or the server stopped': 'Zmeškáno — Mac byl vypnutý nebo server neběžel',
   'Recorded': 'Nahráno', 'Failed': 'Selhalo', '‹ Timeline': '‹ Časová osa', '⏺ Recordings on this Mac': '⏺ Nahrávky na tomto Macu',
   'Nothing recorded yet. Pick a film in the guide and press ⏺ Record.': 'Zatím nic nenahráno. Vyberte film v programu a stiskněte ⏺ Nahrát.',
   '⏺ Record': '⏺ Nahrát', '▶ Play': '▶ Přehrát', '🗑 Delete': '🗑 Smazat', 'On now': 'Teď běží', '★ Top films · next 12 h': '★ Nejlepší filmy · příštích 12 h',

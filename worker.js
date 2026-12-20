@@ -45,7 +45,10 @@ export default {
         else if (act === 'remove') await removeUser(env, String(f.get('user')));
         else { label = String(f.get('label') || ''); link = await createInvite(env, url.origin, label); }
       }
-      return new Response(invitePage(link, label, { ...await listAll(env), cap: +env.MEMBER_DAILY || 30000, usage: await usageToday(env),
+      const watching = await env.PRIVATE.get('watch:' + new Date().toISOString().slice(0, 10), { type: 'json' }) || { who: {}, ch: {} };
+      const pend = hbAgg.get(new Date().toISOString().slice(0, 10));   // this isolate's not-yet-saved minutes
+      if (pend) for (const f of ['who', 'ch']) for (const [k, v] of Object.entries(pend[f])) watching[f][k] = (watching[f][k] || 0) + v;
+      return new Response(invitePage(link, label, { ...await listAll(env), watching, cap: +env.MEMBER_DAILY || 30000, usage: await usageToday(env),
         budget: { used: +(await env.PRIVATE.get('use:all:' + new Date().toISOString().slice(0, 10))) || 0, max: +env.IPTV_DAILY || 50000 } }), { headers: { ...priv('text/html; charset=utf-8'), 'X-Admin-Via': admin ? 'access' : 'owner' } });
     }
 
@@ -73,6 +76,7 @@ export default {
       return new Response(js || '', { headers: priv('text/javascript; charset=utf-8') });
     }
     if (url.pathname === '/me/channels.example.js') return env.ASSETS.fetch(new Request(url.origin + '/channels.example.js'));
+    if (url.pathname === '/me/hb' && req.method === 'POST') return heartbeat(req, env, ctx, owner ? 'Pavel' : (member.label || 'Guest'));
     if (url.pathname === '/me/proxy') {
       // shared counter flushed to KV every 5 min (keeps KV writes low)
       if (await overCap(env, ctx, 'all', +env.IPTV_DAILY || 50000, 300000))
@@ -112,6 +116,25 @@ async function accessEmail(req, env) {
 
 // Today's account-wide use against the Workers Free plan's daily limits (reset 00:00 UTC), from the GraphQL
 // Analytics API. Cached 5 min per isolate; analytics lag a few minutes. Returns null without the token.
+// Watch minutes from the private player's once-a-minute heartbeat (who + channels on screen).
+const hbAgg = new Map();
+async function heartbeat(req, env, ctx, who) {
+  let ch = []; try { ch = (await req.json()).ch; } catch {}
+  ch = (Array.isArray(ch) ? ch : []).slice(0, 18).map(s => String(s).slice(0, 60));
+  const day = new Date().toISOString().slice(0, 10);
+  let a = hbAgg.get(day); if (!a) { a = { who: {}, ch: {}, at: Date.now() }; hbAgg.set(day, a); }
+  if (ch.length) { a.who[who] = (a.who[who] || 0) + 1; for (const c of ch) a.ch[c] = (a.ch[c] || 0) + 1; }
+  if (Date.now() - a.at > 600e3) {
+    const add = { who: a.who, ch: a.ch }; a.who = {}; a.ch = {}; a.at = Date.now();
+    ctx.waitUntil((async () => {
+      const k = 'watch:' + day, cur = await env.PRIVATE.get(k, { type: 'json' }) || { who: {}, ch: {} };
+      for (const f of ['who', 'ch']) for (const [n, v] of Object.entries(add[f])) cur[f][n] = (cur[f][n] || 0) + v;
+      await env.PRIVATE.put(k, JSON.stringify(cur), { expirationTtl: 9 * 86400 });
+    })());
+  }
+  return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+}
+
 let usageCache = null;
 async function usageToday(env) {
   if (!env.CF_API_TOKEN || !env.CF_ACCOUNT_ID) return null;

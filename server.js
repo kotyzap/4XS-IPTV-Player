@@ -685,6 +685,13 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // POST /hb – once a minute from the player: channels on screen → watch minutes in the usage report
+  if (parsed.pathname === '/hb' && req.method === 'POST') {
+    let b = ''; req.setEncoding('utf8'); req.on('data', c => { b += c; if (b.length > 4000) req.destroy(); });
+    req.on('end', () => { try { countWatch(JSON.parse(b).ch); } catch {} res.writeHead(204, CORS); res.end(); });
+    return;
+  }
+
   // /proxy?url=... – proxy + optional HEVC detection/launch
   if (parsed.pathname === '/proxy') {
     countUse();
@@ -820,11 +827,17 @@ const server = http.createServer(async (req, res) => {
 
 // ── Usage report: with "reportAs" in config.json, today's stream requests (all free — straight from the
 // broadcasters) go to Pavel's Mac every 10 min, shown on the iptv.4xs.dev invite page. Only name + count are sent.
-const use = { day: '', n: 0 };
-function countUse() { const d = new Date().toISOString().slice(0, 10); if (use.day !== d) { use.day = d; use.n = 0; } use.n++; }
+const use = { day: '', n: 0, min: 0, ch: {} };
+function useDay() { const d = new Date().toISOString().slice(0, 10); if (use.day !== d) Object.assign(use, { day: d, n: 0, min: 0, ch: {} }); }
+function countUse() { useDay(); use.n++; }
+function countWatch(ch) {
+  useDay(); ch = (Array.isArray(ch) ? ch : []).slice(0, 18).map(s => String(s).slice(0, 60)); if (!ch.length) return;
+  use.min++; for (const c of ch) use.ch[c] = (use.ch[c] || 0) + 1;
+}
 function reportUse() {
-  if (!CFG.reportAs || !use.n) return;
-  const body = JSON.stringify({ name: String(CFG.reportAs).slice(0, 40), day: use.day, requests: use.n });
+  if (!CFG.reportAs || !(use.n || use.min)) return;
+  const top = Object.fromEntries(Object.entries(use.ch).sort((a, b) => b[1] - a[1]).slice(0, 40));
+  const body = JSON.stringify({ name: String(CFG.reportAs).slice(0, 40), day: use.day, requests: use.n, minutes: use.min, ch: top });
   const r = https.request(CFG.reportUrl || 'https://watch.4xs.dev/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, timeout: 10000 }, res => res.resume());
   r.on('error', () => {}); r.on('timeout', () => r.destroy()); r.end(body);
 }

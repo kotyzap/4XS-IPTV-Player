@@ -75,7 +75,17 @@ http.createServer(async (req, res) => {
     return req.on('end', () => {
       try {
         const r = JSON.parse(body), name = String(r.name || '').replace(/[<>&"]/g, '').trim().slice(0, 40), n = Math.max(0, Math.min(1e7, Math.floor(+r.requests || 0)));
-        if (name && r.day === today()) { const u = dayUse(); if (Object.keys(u.local).length < 50 || name in u.local) u.local[name] = Math.max(u.local[name] || 0, n); saveUsage(); }
+        if (name && r.day === today()) {
+          const u = dayUse(), clamp = v => Math.max(0, Math.min(1e7, Math.floor(+v || 0)));
+          if (Object.keys(u.local).length < 50 || name in u.local) {
+            const ch = {}; for (const [k, v] of Object.entries(r.ch && typeof r.ch === 'object' ? r.ch : {}).slice(0, 40)) ch[String(k).replace(/[<>&"]/g, '').slice(0, 60)] = clamp(v);
+            // keep the highest count seen today, so a restarted local app doesn't wipe its earlier numbers
+            const old = typeof u.local[name] === 'object' ? u.local[name] : { requests: +u.local[name] || 0, minutes: 0, ch: {} };
+            for (const [k, v] of Object.entries(old.ch || {})) ch[k] = Math.max(ch[k] || 0, v);
+            u.local[name] = { requests: Math.max(old.requests, n), minutes: Math.max(old.minutes || 0, clamp(r.minutes)), ch };
+          }
+          saveUsage();
+        }
       } catch {}
       res.writeHead(204); res.end();
     });

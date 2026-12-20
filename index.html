@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v3.16</title>
+<title>4XS IPTV v3.17</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -238,6 +238,7 @@ body.tv-open #tvg{opacity:1;transform:none;pointer-events:auto}
 .tg-badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--muted);color:var(--text2);margin-left:8px} .tg-badge.live{background:var(--dead);color:#fff}
 .tg-act{height:44px;padding:0 16px;border-radius:999px;background:var(--muted);font-weight:700;font-size:13px;white-space:nowrap;flex:none}
 .tg-act.go{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+.hid-list{flex-wrap:wrap;gap:6px} .hid-list button{flex:none;padding:6px 12px}
 .tg-recbtn{background:#dc2626} .tg-act.rec{color:#dc2626} .tg-act.rec.on{background:#dc2626;color:#fff} .rec-dot{font-style:normal;color:#dc2626;margin-right:3px} .rec-live{color:#dc2626}
 #recp{position:fixed;inset:0;z-index:200;background:#000;display:flex;flex-direction:column} #recp[hidden]{display:none} #recp video{flex:1;min-height:0;width:100%;background:#000}
 .recp-bar{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;color:#fff;background:#111} .recp-bar button{color:#fff;font-size:18px;padding:4px 10px}
@@ -397,6 +398,7 @@ body.settings-open #settings{transform:none}
       <button class="ib" id="b-stop" title="Stop — no data used (Space)">⏹</button>
       <button class="ib" id="b-fav" title="Favorite (★)">☆</button>
       <button class="ib" id="b-home" title="Start with this channel">🏠</button>
+      <button class="ib" id="b-hide" title="Hide this channel — it's off air (bring it back in Settings)">⊘</button>
       <button class="ib" id="b-mute" title="Mute (M)">🔇</button>
     </div>
   </footer>
@@ -446,6 +448,8 @@ body.settings-open #settings{transform:none}
     <div class="seg" id="ar-seg"><button data-ar="contain" class="on">Fit</button><button data-ar="cover">Zoom</button><button data-ar="fill">Stretch</button></div>
     <h3>Start in</h3>
     <div class="seg" id="start-seg"><button data-m="grid">2×2 multiview</button><button data-m="single">Single channel</button></div>
+    <h3>Hidden channels</h3>
+    <div class="seg hid-list" id="hidden-list"></div>
     <h3>Channel order</h3>
     <div class="seg"><button id="order-reset" title="Drag channels in the guide (or Alt+↑↓) to reorder them">Reset to default order</button></div>
     <h3>Multiview tile info</h3>
@@ -482,7 +486,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '3.16';
+const VERSION = '3.17';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -557,6 +561,7 @@ function makeLoader(noTx) {
 let activeId = null, lastId = null, hls = null;
 let catSel = new Set(), searchQ = '', sortBy = LS.get('iptv-sort', 'num'), onlyOk = LS.get('iptv-only-ok', true);
 let favs = new Set(LS.get('iptv-favs', []));
+let hiddenCh = new Set(LS.get('iptv-hidden', []));   // channels that stream but are off air ("vysílání ukončeno") — out of the list, guide and multiview
 let homeUrl = LS.get('iptv-home', null);
 let userMuted = LS.get('iptv-muted', false), unlocked = false;
 const video = $('video'), embed = $('embed'), player = $('player');
@@ -720,6 +725,7 @@ const isSrc = g => /^[\u{1F1E6}-\u{1F1FF}]{2}/u.test(g); // country chips start 
 function visible() {
   const selSrc = [...catSel].filter(isSrc), selGen = [...catSel].filter(k => k !== '★' && !isSrc(k));
   let L = channels.filter(c => {
+    if (hiddenCh.has(c.u)) return false;
     if (catSel.has('★') && !favs.has(c.u)) return false;
     const cc = cats(c);
     if (selSrc.length && !selSrc.some(k => cc.includes(k))) return false;
@@ -801,7 +807,7 @@ $('watch-m3u').onclick = async () => {
   const key = IS_LOCAL ? (await fetch('/.watch-key').then(r => r.ok ? r.text() : '').catch(() => '')).trim() : '';
   const b64u = u => btoa(unescape(encodeURIComponent(u))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const wurl = u => /^[0-9a-f]+$/.test(key) ? `https://watch.4xs.dev/${key}/${b64u(u)}/index.m3u8` : u;
-  const byNum = [...channels].filter(c => c.status !== 'dead' && !c.kind).sort((a, b) => a.num - b.num);
+  const byNum = [...channels].filter(c => c.status !== 'dead' && !c.kind && !hiddenCh.has(c.u)).sort((a, b) => a.num - b.num);
   const list = [...byNum.filter(c => favs.has(c.u)), ...byNum.filter(c => !favs.has(c.u))];
   const clean = s => String(s).replace(/[,\r\n"]/g, ' ');
   const body = '#EXTM3U\n' + list.map(c => `#EXTINF:-1 group-title="${clean(favs.has(c.u) ? '★ Favorites' : cats(c)[0])}",${clean(c.n)}\n${wurl(c.u)}`).join('\n') + '\n';
@@ -944,6 +950,22 @@ function toggleFav(ch) {
   toast(favs.has(ch.u) ? `★ ${ch.n} added to favorites` : `☆ ${ch.n} removed from favorites`);
 }
 $('b-fav').onclick = () => toggleFav(channels.find(c => c.id === activeId));
+$('b-hide').onclick = () => hideChannel(channels.find(c => c.id === activeId));
+function hideChannel(ch) {
+  if (!ch) return;
+  hiddenCh.add(ch.u); LS.set('iptv-hidden', [...hiddenCh]);
+  toast(`⊘ ${ch.n} hidden — Settings › Hidden channels brings it back`);
+  if (gridOn) healGrid(); else if (activeId === ch.id) zap(1);
+  renderCats(); renderList(); renderHidden(); if (tvOpen()) renderTV();
+}
+function renderHidden() {
+  const L = channels.filter(c => hiddenCh.has(c.u));
+  $('hidden-list').innerHTML = L.length ? L.map(c => `<button data-unhide="${esc(c.u)}" title="Show again">↺ ${esc(c.n)}</button>`).join('') : '<span class="status">None — use ⊘ under the picture or on a multiview tile to hide an off-air channel.</span>';
+}
+$('hidden-list').onclick = e => {
+  const b = e.target.closest('[data-unhide]'); if (!b) return;
+  hiddenCh.delete(b.dataset.unhide); LS.set('iptv-hidden', [...hiddenCh]); renderHidden(); renderCats(); renderList();
+};
 $('b-home').onclick = () => {
   const ch = channels.find(c => c.id === activeId); if (!ch) return;
   homeUrl = homeUrl === ch.u ? null : ch.u; LS.set('iptv-home', homeUrl); updateBar();
@@ -997,7 +1019,7 @@ const rtNow = (ch, t) => t ? rt(schedFor(ch).find(q => q[2] === t)) : '';
 const rt = p => p && p[3] ? `<span class="rt" title="${String(p[4]).startsWith('tv') ? 'TMDB rating of the series' : 'TMDB rating'}">★${(+p[3]).toFixed(1)}</span>` : '';
 const dur = m => (m = Math.round(m)) < 90 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '');
 function tvChannels() {
-  return channels.filter(c => !(onlyOk && c.status === 'dead') && schedFor(c).length)
+  return channels.filter(c => !hiddenCh.has(c.u) && !(onlyOk && c.status === 'dead') && schedFor(c).length)
     .filter(c => !tvCats.size || [...tvCats].some(k => k === '★' ? favs.has(c.u) : cats(c).includes(k)))
     .sort((a, b) => a.num - b.num);
 }
@@ -1419,7 +1441,7 @@ function setTheme(t) { document.documentElement.dataset.theme = t; LS.set('iptv-
 function toggleTheme() { setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); }
 setTheme(LS.get('iptv-theme', 'light'));
 $('theme-btn').onclick = toggleTheme;
-function openSettings() { document.body.classList.add('settings-open'); closeGuide(); closeTV(); wake(); }
+function openSettings() { renderHidden(); document.body.classList.add('settings-open'); closeGuide(); closeTV(); wake(); }
 function closeSettings() { document.body.classList.remove('settings-open'); }
 $('settings-btn').onclick = () => document.body.classList.contains('settings-open') ? closeSettings() : openSettings();
 $('guide-btn').onclick = () => guideOpen() ? closeGuide() : openGuide();
@@ -1452,7 +1474,7 @@ renderStartSeg();
 // channel in channel-number order — skipping offline ones.
 const GRID_STARTERS = ['ČT 1', 'ČT 2', 'ČT24', 'CNN Prima News'];
 function gridDefaults() {
-  const ok = c => c.status !== 'dead' && !c.kind, byNum = [...channels].sort((a, b) => a.num - b.num);
+  const ok = c => c.status !== 'dead' && !c.kind && !hiddenCh.has(c.u), byNum = [...channels].sort((a, b) => a.num - b.num);
   const first = favs.size ? byNum.filter(c => favs.has(c.u))
     : GRID_STARTERS.map(n => channels.find(c => c.n === n)).filter(Boolean);
   const head = new Set(first);
@@ -1467,7 +1489,7 @@ function healGrid() {
   let fixed = 0;
   for (let i = 0; i < n; i++) {
     const ch = gridCells[i] && channels.find(c => c.u === gridCells[i]);
-    if (ch && ch.status !== 'dead') continue;
+    if (ch && ch.status !== 'dead' && !hiddenCh.has(ch.u)) continue;
     const u = pool.shift(); if (!u) break;
     loadCell(i, channels.find(c => c.u === u), false); fixed++;
   }
@@ -1532,7 +1554,7 @@ function renderCellOSD(i) {
   el.innerHTML = `<div class="t-num" style="background:${grad(ch)}">${ch.num}</div>
     <div class="t-main"><div class="t-name">${esc(ch.n)}${ch.hevc || ch.t === 'HEVC' ? '<span class="chip hevc">HEVC</span>' : ''}${ch.status === 'live' ? msChip(ch.ms) : ''}</div>
     <div class="t-epg">${cur ? rtNow(ch, cur.title) + esc(cur.title) + `<span>${esc(cur.start)}–${esc(cur.end)}</span>` : '● Live'}</div>${p != null ? `<div class="prog"><i style="width:${p}%"></i></div>` : ''}</div>
-    <div class="t-act"><button data-a="snd" title="${i !== gridFocus ? 'Play sound from this tile' : video.muted ? 'Unmute (M)' : 'Mute (M)'}">${i !== gridFocus ? '🔈' : video.muted ? '🔇' : '🔊'}</button><button data-a="full" title="Watch full screen">⤢</button></div>`;
+    <div class="t-act"><button data-a="snd" title="${i !== gridFocus ? 'Play sound from this tile' : video.muted ? 'Unmute (M)' : 'Mute (M)'}">${i !== gridFocus ? '🔈' : video.muted ? '🔇' : '🔊'}</button><button data-a="full" title="Watch full screen">⤢</button><button data-a="hide" title="Hide this channel — it's off air">⊘</button></div>`;
 }
 const renderAllCellOSD = () => { for (let i = 0; i < nCells(); i++) renderCellOSD(i); };
 setInterval(() => { if (gridOn) renderAllCellOSD(); }, 30000);
@@ -1608,6 +1630,7 @@ document.querySelectorAll('.cell').forEach(c => {
     if (e.target.closest('.x')) { clearCell(i); gridCells[i] = null; LS.set('iptv-grid', gridCells); return; }
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'full') { if (gridCells[i]) exitGrid(gridCells[i]); return; }
+    if (a === 'hide') { hideChannel(channels.find(c => c.u === gridCells[i])); return; }
     if (a === 'snd' && i === gridFocus) { toggleMute(); renderAllCellOSD(); return; }   // sound tile: mute / unmute
     if (a === 'snd') { userMuted = false; LS.set('iptv-muted', false); }                 // other tile: move sound here
     unlock(); focusCell(i);

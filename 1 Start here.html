@@ -35,7 +35,7 @@ svg .w{fill:var(--win)}svg .s{fill:var(--side)}svg .c{fill:var(--card)}svg .l{st
 <rect class="hl" x="82" y="184" width="236" height="42" rx="11"/>
 <line x1="88" y1="228" x2="312" y2="258" stroke="#ef4444" stroke-width="3"/></svg></div>
 
-<div class="step"><div class="n">2</div><h3>Open Privacy &amp; Security</h3><p>Click the button below. If the browser asks, allow it to open System Settings.</p>
+<div class="step"><div class="n">2</div><h3>Open Privacy &amp; Security</h3><p>Click the purple button below (after step 1). If the browser asks, allow it to open System Settings.</p>
 <svg viewBox="0 0 400 300"><rect class="w" x="0" y="0" width="400" height="300"/>
 <rect class="s" x="0" y="0" width="130" height="300"/>
 <circle cx="16" cy="16" r="5" fill="#ff5f57"/><circle cx="32" cy="16" r="5" fill="#febc2e"/><circle cx="48" cy="16" r="5" fill="#28c840"/>
@@ -74,8 +74,13 @@ svg .w{fill:var(--win)}svg .s{fill:var(--side)}svg .c{fill:var(--card)}svg .l{st
 <text class="m" x="122" y="221" font-size="11">Password  ••••••••</text>
 <text class="m" x="200" y="252" text-anchor="middle" font-size="10">🔒 or Touch ID</text></svg></div>
 </div>
-<p style="text-align:center;margin:30px 0 8px"><a class="big" href="x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension">⚙️ Open Privacy &amp; Security</a></p>
+<div style="text-align:center;margin:30px 0 8px">
+<p id="q" style="font-size:19px;margin:0 0 14px">First: did you double-click <b>Install.command</b> in this folder and see <b>"Install.command" Not Opened</b>?</p>
+<button id="yes" class="big" style="border:0;cursor:pointer;background:#16a34a" onclick="ok()">✅ Yes, I saw it and clicked Done</button>
+<a id="go" class="big" style="opacity:.35;pointer-events:none" href="x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension">⚙️ Open Privacy &amp; Security</a>
+<p id="no" class="lead" style="margin-top:12px">Not yet? Go back to the folder, double-click <b>Install.command</b>, click <b>Done</b>, then come back here.</p></div>
 <p class="lead" style="text-align:center">Next time just open the <b>4XS IPTV</b> shortcut on your Desktop (or double-click StartTV.command).</p>
 </div>
-<script>function t(){var h=document.documentElement;h.dataset.theme=h.dataset.theme==='dark'?'light':'dark';try{localStorage.iptvTheme=h.dataset.theme}catch(e){}}try{if(localStorage.iptvTheme)document.documentElement.dataset.theme=localStorage.iptvTheme}catch(e){}</script>
+<script>function ok(){var g=document.getElementById("go");g.style.opacity=1;g.style.pointerEvents="auto";document.getElementById("yes").style.display="none";document.getElementById("no").style.display="none";document.getElementById("q").textContent="Now click the purple button, then follow steps 3 and 4.";}
+function t(){var h=document.documentElement;h.dataset.theme=h.dataset.theme==='dark'?'light':'dark';try{localStorage.iptvTheme=h.dataset.theme}catch(e){}}try{if(localStorage.iptvTheme)document.documentElement.dataset.theme=localStorage.iptvTheme}catch(e){}</script>
 </body></html>

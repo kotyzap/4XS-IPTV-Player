@@ -1017,7 +1017,8 @@ setInterval(recTick, 15000); setTimeout(recTick, 3000);
 function recRoute(req, res, parsed) {
   // only the local app's own pages may change recordings (no other website via the browser)
   const o = req.headers.origin;
-  if (o && !/^http:\/\/(localhost|127\.0\.0\.1):8765$/.test(o)) { res.writeHead(403); res.end(); return; }
+  // …and the 4XS IPTV extension (fixed ID, see build-extension.js; Chrome / Edge / Brave / Comet name the scheme differently)
+  if (o && !/^http:\/\/(localhost|127\.0\.0\.1):8765$/.test(o) && !/^[a-z]+-extension:\/\/lloieolofdloeibgdgkjmgomdhhcdkef$/.test(o)) { res.writeHead(403); res.end(); return; }
   const json = (code, v) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(v)); };
   const list = () => recs.map(r => ({ ...r, size: recSize(r) }));
   if (parsed.pathname === '/rec' && req.method === 'GET') return json(200, { dir: REC_DIR, recs: list() });

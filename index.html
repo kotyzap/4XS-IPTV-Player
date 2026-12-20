@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v4.16</title>
+<title>4XS IPTV v4.17</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -532,7 +532,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '4.16';
+const VERSION = '4.17';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -743,6 +743,8 @@ const IS_PHONE = matchMedia('(pointer: coarse)').matches && Math.min(screen.widt
 const RELAY = IS_LOCAL ? null : (window.PROXY_BASE || null);
 // Chrome extension on a Mac that also runs the local app: mac.js found it and loaded its channels → play them through its proxy.
 const MAC = !IS_LOCAL && window.MAC_BASE || null;
+// The Mac app's own features (recording, ČSFD tips, Stream Deck 'now'): on its page, or from the extension that found it
+const APP = IS_LOCAL ? '' : MAC || '', HAS_APP = IS_LOCAL || !!MAC;
 const PROXY = IS_LOCAL ? location.origin + '/proxy?url=' : MAC ? MAC + '/proxy?url=' : (RELAY ? location.origin + RELAY : null);
 if (IS_FILE) $('file-banner').classList.add('show');
 if (!IS_LOCAL && !IS_FILE && !RELAY && !MAC) $('web-note').hidden = false;
@@ -759,7 +761,7 @@ function makeLoader(noTx) {
   const Base = Hls.DefaultConfig.loader, tx = (IS_LOCAL || MAC) && noTx ? '&tx=0' : '';
   return class extends Base { load(ctx, cfg, cb) {
     const u = ctx.url || '';
-    if (u && !u.includes('/proxy?url=') && !u.startsWith(location.origin)) ctx = { ...ctx, url: PROXY + encodeURIComponent(u) + tx };
+    if (u && !u.includes('/proxy?url=') && !u.startsWith(location.origin) && !(MAC && u.startsWith(MAC))) ctx = { ...ctx, url: PROXY + encodeURIComponent(u) + tx };
     super.load(ctx, cfg, cb);
   } };
 }
@@ -818,7 +820,7 @@ async function fetchEPG() {
     // every 15 min; the ?t= changes every 5 min so GitHub's CDN can't hand out an older copy (it caches ~5 min)
     if (Date.now() - epgSchedTs > 15 * 60e3) { const r = await fetch(EPG_URL + '?t=' + Math.floor(Date.now() / 300e3), { cache: 'no-cache' }); if (r.ok) { epgSched = await r.json(); epgSchedTs = Date.now(); } }
   } catch {}
-  if (IS_LOCAL) try { const j = await (await fetch('/csfd', { cache: 'no-store' })).json(); csfdTips = j.tips || []; csfdFilms = j.films || {}; } catch {}
+  if (HAS_APP) try { const j = await (await fetch(APP + '/csfd', { cache: 'no-store' })).json(); csfdTips = j.tips || []; csfdFilms = j.films || {}; } catch {}
   try {
     if (epgSched) epg = epgNow();
     else if (IS_LOCAL) { const r = await fetch('/epg'); if (!r.ok) return; epg = await r.json(); }
@@ -1159,9 +1161,9 @@ function updateBar() {
   $('b-prog').style.width = (p ?? (ch.dvr ? 100 : 0)) + '%';
   $('b-prog').parentElement.style.visibility = p == null && !ch.dvr ? 'hidden' : '';
   // next programme: switch to it, or (local app) record it
-  const nxP = e?.next && schedFor(ch).find(q => q[2] === e.next.title && q[0] > Date.now() / 1000 - 60), nxR = nxP && IS_LOCAL && recOf(ch, nxP);
+  const nxP = e?.next && schedFor(ch).find(q => q[2] === e.next.title && q[0] > Date.now() / 1000 - 60), nxR = nxP && HAS_APP && recOf(ch, nxP);
   $('b-next').innerHTML = e?.next ? `Next ${esc(e.next.start)} · ${rOf(e.next.title)}${esc(e.next.title)} <button id="b-sched">Switch then</button>`
-    + (nxP && IS_LOCAL && !ch.kind ? `<button id="b-nrec" class="${nxR ? 'on' : ''}" title="${nxR ? 'Cancel this recording' : 'Record it on the Mac'}">${nxR ? '● REC ✕' : '⏺ REC'}</button>` : '') : '';
+    + (nxP && HAS_APP && !ch.kind ? `<button id="b-nrec" class="${nxR ? 'on' : ''}" title="${nxR ? 'Cancel this recording' : 'Record it on the Mac'}">${nxR ? '● REC ✕' : '⏺ REC'}</button>` : '') : '';
   if (e?.next) $('b-sched').onclick = () => scheduleSwitch(ch, e.next.title, e.next.start);
   $('b-nrec')?.addEventListener('click', async ev => {
     ev.stopPropagation();
@@ -1192,9 +1194,9 @@ function renderUp() {
   if (infoOpen) return renderInfo(box, ch);
   const now = Date.now() / 1000, L = schedFor(ch).filter(p => p[1] > now).slice(0, 6);
   if (!L.length) { box.hidden = true; return; }   // no schedule → no panel
-  box.innerHTML = (L.length ? L.map(p => { const on = p[0] <= now, r = IS_LOCAL && !ch.kind && recOf(ch, p);
+  box.innerHTML = (L.length ? L.map(p => { const on = p[0] <= now, r = HAS_APP && !ch.kind && recOf(ch, p);
     return `<div class="up-r${on ? ' now' : ''}"><b>${on ? 'Now' : hhmm(p[0])}</b><span class="up-t">${rt(p)}${esc(p[2])}${upInfo(p)}</span><i>${dur((p[1] - p[0]) / 60)}</i>
-      ${on ? '' : `<button data-upsw="${p[0]}" title="Switch to ${esc(ch.n)} when it starts">⏰</button>`}${IS_LOCAL && !ch.kind ? `<button data-uprec="${p[0]}" class="${r ? 'on' : ''}" title="${r ? 'Cancel recording' : 'Record on the Mac'}">${r ? '● REC' : on ? '⏺ REC NOW' : '⏺ REC'}</button>` : ''}</div>`; }).join('')
+      ${on ? '' : `<button data-upsw="${p[0]}" title="Switch to ${esc(ch.n)} when it starts">⏰</button>`}${HAS_APP && !ch.kind ? `<button data-uprec="${p[0]}" class="${r ? 'on' : ''}" title="${r ? 'Cancel recording' : 'Record on the Mac'}">${r ? '● REC' : on ? '⏺ REC NOW' : '⏺ REC'}</button>` : ''}</div>`; }).join('')
     : '<div class="up-r"><span class="up-t">No schedule for this channel.</span></div>')
     + `<button class="up-all" data-upall>Whole day in the TV guide ›</button>`;
 }
@@ -1320,15 +1322,15 @@ function openTV(view) {
   if (catSel.size) { tvCats = new Set(catSel); LS.set('iptv-tvcats', [...tvCats]); }   // same channels as the sidebar filter
   if (!tvSel) { const a = channels.find(c => c.id === activeId), cur = a && schedFor(a).find(p => p[0] <= Date.now() / 1000 && Date.now() / 1000 < p[1]); if (cur) tvSel = [a.id, cur[0]]; }
   document.body.classList.add('tv-open'); renderTV(true); wake();
-  if (IS_LOCAL) { $('tg-rec').hidden = false; recLoad().then(() => tvOpen() && renderTV()); }
+  if (HAS_APP) { $('tg-rec').hidden = false; recLoad().then(() => tvOpen() && renderTV()); }
 }
 function closeTV() { document.body.classList.remove('tv-open'); }
 function tvWatch(ch) { if (!ch) return; closeTV(); gridOn ? exitGrid(ch.u) : play(ch.id); }   // Watch = that channel full screen, also from multiview
 // ── Recordings (local app only): the Mac records films picked in the guide; see /rec in server.js ──
 let recList = [], recDirName = '';
 async function recLoad() {
-  if (!IS_LOCAL) return;
-  try { const j = await (await fetch('/rec', { cache: 'no-store' })).json(); recList = j.recs || []; recDirName = (j.dir || '').replace(/^\/Users\/[^/]+/, '~'); } catch {}
+  if (!HAS_APP) return;
+  try { const j = await (await fetch(APP + '/rec', { cache: 'no-store' })).json(); recList = j.recs || []; recDirName = (j.dir || '').replace(/^\/Users\/[^/]+/, '~'); } catch {}
   // REC button in the TV guide header: white when idle, red and pulsing while something is being recorded
   const live = recList.filter(r => r.state === 'recording').length;
   $('tg-rec').classList.toggle('live', !!live); $('tg-rec').textContent = live ? `● REC${live > 1 ? ' ' + live : ''}` : '⏺ REC';
@@ -1336,24 +1338,24 @@ async function recLoad() {
 }
 const recOf = (c, p) => recList.find(r => r.u === c.u && r.start === p[0]);
 function recBtn(c, p) {
-  if (!IS_LOCAL || p[1] <= Date.now() / 1000) return '';
+  if (!HAS_APP || p[1] <= Date.now() / 1000) return '';
   const r = recOf(c, p);
   return r ? `<button class="tg-act rec on" data-unrec="${esc(r.id)}" title="Cancel this recording">⏺ ${r.state === 'recording' ? 'Recording' : 'Scheduled'} ✕</button>`
            : `<button class="tg-act rec" data-rec="${c.id}" data-s="${p[0]}" title="Record on this Mac">${p[0] <= Date.now() / 1000 ? '⏺ REC NOW' : '⏺ REC'}</button>`;
 }
 async function recAdd(c, p) {
-  const r = await fetch('/rec', { method: 'POST', body: JSON.stringify({ u: c.u, n: c.n, title: p[2], start: p[0], end: p[1], r: p[3] || null, f: p[4] || null }) });
+  const r = await fetch(APP + '/rec', { method: 'POST', body: JSON.stringify({ u: c.u, n: c.n, title: p[2], start: p[0], end: p[1], r: p[3] || null, f: p[4] || null }) });
   if (r.ok) recList = (await r.json()).recs; await recLoad(); if (tvOpen()) renderTV();
 }
 async function recDel(id) {
-  const r = await fetch('/rec?id=' + encodeURIComponent(id), { method: 'DELETE' });
+  const r = await fetch(APP + '/rec?id=' + encodeURIComponent(id), { method: 'DELETE' });
   if (r.ok) recList = (await r.json()).recs; await recLoad(); if (tvOpen()) renderTV();
 }
 let recHls = null;
 function recPlay(id) {
   const r = recList.find(x => x.id === id); if (!r) return;
   const v = $('recv'); video.pause(); $('recp-t').textContent = `${r.title} · ${r.n}`; $('recp').hidden = false;
-  const src = `/rec/files/${encodeURIComponent(id)}/index.m3u8`;
+  const src = `${APP}/rec/files/${encodeURIComponent(id)}/index.m3u8`;
   if (Hls.isSupported()) { recHls = new Hls({ enableWorker: true }); recHls.loadSource(src); recHls.attachMedia(v); recHls.on(Hls.Events.MANIFEST_PARSED, () => v.play().catch(() => {})); }
   else { v.src = src; v.play().catch(() => {}); }
 }
@@ -1362,13 +1364,13 @@ $('recp-x').onclick = recClose;
 // info bar under the live picture: ⏺ records what's on now (to its end in the guide; without a guide, the next hour)
 function barProg(ch) { const now = Date.now() / 1000; return schedFor(ch).find(p => p[0] <= now && now < p[1]) || null; }
 function barRec(ch) {
-  if (!IS_LOCAL || ch.kind) return '';
+  if (!HAS_APP || ch.kind) return '';
   const p = barProg(ch), r = p ? recOf(ch, p) : recList.find(x => x.u === ch.u && x.state === 'recording');
   return r ? `<button id="b-rec" class="on" title="Stop and keep what's recorded">● REC ✕</button>` : `<button id="b-rec" title="Start recording now on the Mac — then switch channels freely">⏺ REC NOW</button>`;
 }
 async function barRecClick(ch) {
   const p = barProg(ch), r = p ? recOf(ch, p) : recList.find(x => x.u === ch.u && x.state === 'recording');
-  if (r) { await fetch('/rec/stop?id=' + encodeURIComponent(r.id), { method: 'POST' }); await recLoad(); toast(`⏹ Stopped recording ${r.title}`); return updateBar(); }
+  if (r) { await fetch(APP + '/rec/stop?id=' + encodeURIComponent(r.id), { method: 'POST' }); await recLoad(); toast(`⏹ Stopped recording ${r.title}`); return updateBar(); }
   const now = Math.floor(Date.now() / 1000);
   await recAdd(ch, p || [now, now + 3600, `${ch.n} ${hhmm(now)}`]);
   toast(`⏺ Recording ${p ? p[2] : ch.n} on the Mac — switch channels freely`); updateBar();
@@ -1420,7 +1422,7 @@ function fromStart(ch) {
   const t = setInterval(() => { if (activeId !== ch.id) return clearInterval(t); if (video.readyState >= 2 && seek()) { clearInterval(t); toast(`⏮ ${ch.n} from the start`); } }, 400);
   setTimeout(() => clearInterval(t), 15000);
 }
-if (IS_LOCAL) { recLoad().then(updateBar); setInterval(() => recLoad().then(updateBar), 60000); }
+if (HAS_APP) { recLoad().then(updateBar); setInterval(() => recLoad().then(updateBar), 60000); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && recClose()) e.stopImmediatePropagation(); }, true);
 const gb = n => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.round(n / 1e6) + ' MB';
 function renderRecs(body, now) {
@@ -1658,8 +1660,8 @@ async function offerLocal() {
 setTimeout(offerLocal, 3000);
 // local app: tell the server what's on screen (single view or the sound tile) — the Stream Deck guide follows it
 function reportNow(ch) {
-  if (!IS_LOCAL || !ch || ch.kind) return;
-  fetch('/now', { method: 'POST', body: JSON.stringify({ u: ch.u }) }).catch(() => {});
+  if (!HAS_APP || !ch || ch.kind) return;
+  fetch(APP + '/now', { method: 'POST', body: JSON.stringify({ u: ch.u }) }).catch(() => {});
 }
 function toast(t) { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2200); }
 ['mousemove', 'mousedown', 'touchstart', 'wheel', 'keydown'].forEach(ev => document.addEventListener(ev, wake, { passive: true }));
@@ -1856,7 +1858,7 @@ function fillGrid(page) {
 const LAYOUTS = { '2×2': [2, 2], '3×3': [3, 3], '4×4': [4, 4], '6×3': [6, 3] }, MAXC = 18;
 // All layouts on the local app (home 49" screen); phones and the hosted site go up to 3×3.
 // big layouts on a computer running the app itself: the local page or the Chrome extension (not the website / phone)
-const MY_LAYOUTS = (IS_LOCAL || location.protocol === 'chrome-extension:') && !IS_PHONE ? Object.keys(LAYOUTS) : ['2×2', '3×3'];
+const MY_LAYOUTS = (IS_LOCAL || /-extension:$/.test(location.protocol)) && !IS_PHONE ? Object.keys(LAYOUTS) : ['2×2', '3×3'];
 let layout = MY_LAYOUTS.includes(LS.get('iptv-layout', '2×2')) ? LS.get('iptv-layout', '2×2') : '2×2';
 const nCells = () => LAYOUTS[layout][0] * LAYOUTS[layout][1];
 const gridHls = Array(MAXC).fill(null), gridCells = LS.get('iptv-grid', []);

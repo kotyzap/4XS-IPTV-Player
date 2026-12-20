@@ -63,6 +63,8 @@ PY`);
 
   fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify({
     manifest_version: 3,
+    // fixed public key → the same extension ID (lloieolofdloeibgdgkjmgomdhhcdkef) on every computer, so the Mac app can allow exactly this extension
+    key: 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAviC9ntzWs2v6dgktVEROKWbr5Q1UI+YDlFD4IQW8oe17CIHUmc87XBxq1lUPhYmIvYqeqz/K3OvaZ6dDNHtDDNWjVQ94uF/8PqWLjU7MsUDMKaP6Z/1ahnuHedCD6OILWtFkrbk0dgLUywilNvSXWxFvy7SAzJ17quPCmCntWIPd75IYh5GzZ1tqlKnv2mzG0IJUX7hKqpMt4wfnrWVDdn8X3TgUwUbziRXujngGoB1SfPhJriUoKWTYpmULdWahUsegR5kcZbuc6HAwgMtPkp152N/EDfOartEdDBspPhxCZc1nVr+1RPmBakuk7EQs8cTML6Jt+UANKzWUvCNGOwIDAQAB',
     name: '4XS IPTV',
     version,
     description: 'Free live news TV from the broadcasters\' own public streams, with a TV guide and multiview. By Pavel Kotyza.',

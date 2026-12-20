@@ -1374,14 +1374,40 @@ $('iptvorg-btn').onclick = () => { const v = $('iptvorg-sel').value + ($('iptvor
 
 // ── INIT ────────────────────────────────────────────────────────────────────
 renderCats(); renderList(); updateHealth(); renderOrgChips();
-iptvorgLoaded.forEach(v => loadOrg(v, false));
+const orgReady = Promise.all(iptvorgLoaded.map(v => loadOrg(v, false)));
 setTimeout(fetchEPG, 600); setInterval(fetchEPG, 60e3);
 setTimeout(checkAll, 1500); setInterval(() => { if (!checking && !stopped) checkAll(); }, 15 * 60e3);   // no background checks while stopped
 $('clock').textContent = new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
+// Resume: a reload within 30 min goes back to the same channel / tiles; later opens start fresh (Start in…).
+const RESUME_MS = 30 * 60e3;
+function saveResume() {
+  const ch = channels.find(c => c.id === activeId);
+  if (!gridOn && !ch) return;
+  LS.set('iptv-resume', { at: Date.now(), grid: gridOn, u: gridOn ? null : ch.u, cells: gridOn ? gridCells.slice(0, nCells()) : null, focus: gridFocus });
+}
+addEventListener('pagehide', saveResume);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveResume(); });
+setInterval(() => { if (!document.hidden) saveResume(); }, 20e3);
+const resume = LS.get('iptv-resume', null), fresh = !resume || Date.now() - resume.at > RESUME_MS;
 const start = channels.find(c => c.u === homeUrl) || channels.find(c => c.n === 'ČT24') || channels[0];
 const canGrid = channels.filter(c => !c.kind).length >= 2;
-if (startMode === 'grid' && canGrid) { gridCells.fill(null); activeId = start ? start.id : null; quietGrid = true; enterGrid(); quietGrid = false; preGridId = start ? start.id : null; }
-else if (start) play(start.id); else msg('📺', 'No channels yet — press <b>S</b> to load an M3U playlist or an iptv-org list');
+function startFresh() {
+  if (startMode === 'grid' && canGrid) { gridCells.fill(null); activeId = start ? start.id : null; quietGrid = true; enterGrid(); quietGrid = false; preGridId = start ? start.id : null; }
+  else if (start) play(start.id); else msg('📺', 'No channels yet — press <b>S</b> to load an M3U playlist or an iptv-org list');
+}
+function startResume() {
+  if (resume.grid) {
+    gridCells.fill(null); resume.cells.forEach((u, i) => { gridCells[i] = channels.some(c => c.u === u) ? u : null; });
+    activeId = start ? start.id : null; quietGrid = true; enterGrid(); quietGrid = false; preGridId = activeId;
+    if (resume.focus > 0 && resume.focus < nCells()) focusCell(resume.focus);
+  } else { const ch = channels.find(c => c.u === resume.u); ch ? play(ch.id) : startFresh(); }
+}
+if (fresh) startFresh();
+else {   // channels from iptv-org lists arrive a moment later — wait for them only when the saved state needs them
+  const need = resume.grid ? (resume.cells || []).filter(Boolean) : [resume.u];
+  if (need.every(u => channels.some(c => c.u === u)) || !iptvorgLoaded.length) startResume();
+  else orgReady.then(startResume);
+}
 if (!LS.get('iptv-hint-seen', false)) { $('hint').classList.add('on'); setTimeout(() => { $('hint').classList.remove('on'); LS.set('iptv-hint-seen', true); }, 9000); }
 </script>
 </body>

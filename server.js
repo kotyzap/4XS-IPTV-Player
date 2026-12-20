@@ -653,6 +653,9 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // ── Recordings (local app only): /rec list/add/delete, /rec/files/<id>/… playback ──
+  if (parsed.pathname === '/rec' || parsed.pathname.startsWith('/rec/')) { recRoute(req, res, parsed); return; }
+
   // /rawproxy?url=... – plain proxy for FFmpeg
   if (parsed.pathname === '/rawproxy') {
     const rawUrl = parsed.query.url;
@@ -885,3 +888,102 @@ server.listen(PORT, '127.0.0.1', () => {
   console.log(`   Debug:    http://localhost:${PORT}/epg/channels\n`);
   console.log('   Ctrl+C to stop.\n');
 });
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  RECORDINGS — films picked in the TV guide, recorded by this Mac as HLS (H.264) for the local app.
+//  Folder: config.json "recordDir" (e.g. a QNAP share mounted on the Mac), default ~/Movies/4XS IPTV Recordings.
+// ══════════════════════════════════════════════════════════════════════════════
+const REC_DIR = CFG.recordDir || path.join(os.homedir(), 'Movies', '4XS IPTV Recordings');
+const REC_DB = path.join(REC_DIR, 'recordings.json');
+const PRE = 120, POST = 300;            // start 2 min early, keep going 5 min after the guide's end
+const recProcs = new Map();
+let recs = [];
+try { fs.mkdirSync(REC_DIR, { recursive: true }); recs = JSON.parse(fs.readFileSync(REC_DB, 'utf8')); } catch {}
+const recSave = () => { try { fs.writeFileSync(REC_DB, JSON.stringify(recs, null, 1)); } catch (e) { console.warn('[rec] save failed:', e.message); } };
+const recDir = r => path.join(REC_DIR, r.id);
+function recSize(r) { try { return fs.readdirSync(recDir(r)).reduce((a, f) => a + fs.statSync(path.join(recDir(r), f)).size, 0); } catch { return 0; } }
+
+function recStart(r) {
+  const now = Date.now() / 1000, secs = Math.round(r.end + POST - now);
+  if (secs < 30 || !FFMPEG) return;
+  fs.mkdirSync(recDir(r), { recursive: true });
+  // append_list: after a restart of this server the same recording carries on in the same playlist
+  const ff = spawn(FFMPEG, ['-loglevel', 'warning', '-fflags', '+genpts+discardcorrupt',
+    '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5',
+    '-i', `http://localhost:${PORT}/rawproxy?url=` + encodeURIComponent(r.u), '-t', String(secs),
+    '-map', '0:v:0', '-map', '0:a:0?',
+    ...(HW_ENCODER ? ['-c:v', HW_ENCODER, '-b:v', '3500k'] : ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23']),
+    '-c:a', 'aac', '-b:a', '160k', '-ar', '48000',
+    '-f', 'hls', '-hls_time', '6', '-hls_list_size', '0', '-hls_playlist_type', 'event', '-hls_flags', 'append_list',
+    '-hls_segment_filename', path.join(recDir(r), 'seg%05d.ts'), path.join(recDir(r), 'index.m3u8')]);
+  ff.stderr.on('data', d => { const m = d.toString().trim(); if (m) console.log(`[rec:${r.id}] ${m.slice(0, 120)}`); });
+  ff.on('close', code => {
+    recProcs.delete(r.id);
+    if (!recs.includes(r)) return;                       // deleted meanwhile
+    if (Date.now() / 1000 >= r.end) {                    // finished: close the playlist so players can seek to the end
+      const f = path.join(recDir(r), 'index.m3u8');
+      try { const t = fs.readFileSync(f, 'utf8'); if (!t.includes('#EXT-X-ENDLIST')) fs.appendFileSync(f, '#EXT-X-ENDLIST\n'); } catch {}
+      r.state = fs.existsSync(f) ? 'done' : 'failed';
+    } else r.state = 'scheduled';                        // stream dropped early → the scheduler tries again
+    recSave(); console.log(`[rec] ${r.title}: ${r.state} (ffmpeg ${code})`);
+  });
+  recProcs.set(r.id, ff); r.state = 'recording'; recSave();
+  console.log(`[rec] recording ${r.title} (${r.n}) for ${secs}s → ${recDir(r)}`);
+}
+function recTick() {
+  const now = Date.now() / 1000;
+  for (const r of recs) {
+    if (recProcs.has(r.id) || r.state === 'done' || r.state === 'failed' || r.stopped) continue;
+    if (now >= r.end + POST - 30) { r.state = fs.existsSync(path.join(recDir(r), 'index.m3u8')) ? 'done' : 'missed'; recSave(); continue; }
+    if (now >= r.start - PRE) recStart(r);
+  }
+}
+setInterval(recTick, 15000); setTimeout(recTick, 3000);
+
+function recRoute(req, res, parsed) {
+  // only the local app's own pages may change recordings (no other website via the browser)
+  const o = req.headers.origin;
+  if (o && !/^http:\/\/(localhost|127\.0\.0\.1):8765$/.test(o)) { res.writeHead(403); res.end(); return; }
+  const json = (code, v) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(v)); };
+  const list = () => recs.map(r => ({ ...r, size: recSize(r) }));
+  if (parsed.pathname === '/rec' && req.method === 'GET') return json(200, { dir: REC_DIR, recs: list() });
+  if (parsed.pathname === '/rec' && req.method === 'POST') {
+    let b = ''; req.setEncoding('utf8'); req.on('data', c => { b += c; if (b.length > 8000) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const q = JSON.parse(b);
+        if (!/^https?:\/\//.test(q.u) || !(q.end > q.start) || q.end < Date.now() / 1000) return json(400, { error: 'bad request' });
+        if (recs.some(r => r.u === q.u && r.start === q.start)) return json(200, { recs: list() });
+        const slug = String(q.title || 'rec').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').slice(0, 40);
+        recs.push({ id: `${new Date(q.start * 1000).toISOString().slice(0, 10)}-${slug}-${Date.now().toString(36)}`,
+          u: q.u, n: String(q.n || ''), title: String(q.title || ''), start: +q.start, end: +q.end, r: q.r || null, f: q.f || null, state: 'scheduled' });
+        recSave(); recTick(); json(200, { recs: list() });
+      } catch { json(400, { error: 'bad json' }); }
+    });
+    return;
+  }
+  // POST /rec/stop?id= — end a running recording now and keep it (its end moves to now)
+  if (parsed.pathname === '/rec/stop' && req.method === 'POST') {
+    const r = recs.find(x => x.id === parsed.query.id); if (!r) return json(404, { error: 'not found' });
+    r.end = Math.min(r.end, Date.now() / 1000); r.stopped = true;   // stopped by hand: the scheduler won't restart it
+    const ff = recProcs.get(r.id); if (ff) ff.kill('SIGINT'); else { r.state = 'missed'; recSave(); }
+    return json(200, { recs: list() });
+  }
+  if (parsed.pathname === '/rec' && req.method === 'DELETE') {
+    const r = recs.find(x => x.id === parsed.query.id); if (!r) return json(404, { error: 'not found' });
+    recs = recs.filter(x => x !== r); recSave();
+    recProcs.get(r.id)?.kill('SIGINT');
+    setTimeout(() => { try { fs.rmSync(recDir(r), { recursive: true, force: true }); } catch {} }, 1500);
+    return json(200, { recs: list() });
+  }
+  // /rec/files/<id>/index.m3u8 | seg00001.ts
+  const m = parsed.pathname.match(/^\/rec\/files\/([\w.-]+)\/(index\.m3u8|seg\d+\.ts)$/);
+  const r = m && recs.find(x => x.id === m[1]);
+  if (!r) { res.writeHead(404); res.end(); return; }
+  const f = path.join(recDir(r), m[2]);
+  fs.stat(f, (err, st) => {
+    if (err) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'Content-Type': m[2].endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp2t', 'Content-Length': st.size, 'Cache-Control': 'no-store' });
+    fs.createReadStream(f).pipe(res);
+  });
+}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v3.11</title>
+<title>4XS IPTV v3.12</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -114,6 +114,7 @@ body.idle #top{transform:translateY(-12px)}
 .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:4px}
 #b-next{font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #b-next button{color:var(--accent);font-weight:600;font-size:12px;margin-left:6px}
+#b-rec{color:#dc2626;font-weight:700;font-size:12px;margin-left:8px;vertical-align:middle} #b-rec.on{background:#dc2626;color:#fff;border-radius:999px;padding:2px 8px}
 .b-actions{display:flex;gap:4px}
 .b-actions .ib{width:40px;height:40px;font-size:18px}
 #b-fav.on{color:#f59e0b}
@@ -230,6 +231,9 @@ body.tv-open #tvg{opacity:1;transform:none;pointer-events:auto}
 .tg-badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--muted);color:var(--text2);margin-left:8px} .tg-badge.live{background:var(--dead);color:#fff}
 .tg-act{height:44px;padding:0 16px;border-radius:999px;background:var(--muted);font-weight:700;font-size:13px;white-space:nowrap;flex:none}
 .tg-act.go{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+.tg-recbtn{background:#dc2626} .tg-act.rec{color:#dc2626} .tg-act.rec.on{background:#dc2626;color:#fff} .rec-dot{font-style:normal;color:#dc2626;margin-right:3px} .rec-live{color:#dc2626}
+#recp{position:fixed;inset:0;z-index:200;background:#000;display:flex;flex-direction:column} #recp[hidden]{display:none} #recp video{flex:1;min-height:0;width:100%;background:#000}
+.recp-bar{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;color:#fff;background:#111} .recp-bar button{color:#fff;font-size:18px;padding:4px 10px}
 .tg-list{flex:1;overflow-y:auto;padding:0 8px 12px}
 .tg-nn{display:grid;grid-template-columns:44px 1fr 16px;gap:11px;align-items:start;width:100%;padding:10px 8px;border-bottom:1px solid var(--muted);text-align:left;border-radius:12px}
 .tg-nn:hover{background:var(--hover)} .tg-nn .mono{width:44px;height:44px}
@@ -410,12 +414,14 @@ body.settings-open #settings{transform:none}
     <div id="list"></div>
   </aside>
 
+  <div id="recp" hidden><video id="recv" controls playsinline></video><div class="recp-bar"><b id="recp-t"></b><button id="recp-x" title="Close (Esc)">✕</button></div></div>
   <section id="tvg" class="glass" aria-label="TV guide">
     <div class="tg-head">
       <button class="tg-b" id="tg-back" title="Back to the channel list">‹ Channels</button>
       <b class="tg-title">TV guide</b><span class="tg-day" id="tg-day"></span>
       <div class="seg tg-tabs" id="tg-tabs"><button data-v="list">Now &amp; next</button><button data-v="grid">Timeline</button><button data-v="top">★ Top films</button></div>
       <div class="tg-cats" id="tg-cats"></div>
+      <button class="tg-nowbtn tg-recbtn" id="tg-rec" title="Recordings on this Mac" hidden>⏺ Recordings</button>
       <button class="tg-nowbtn" id="tg-now" title="Jump to now">◷ Now</button>
       <button class="tg-x" id="tg-close" title="Close (Esc)">✕</button>
     </div>
@@ -469,7 +475,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '3.11';
+const VERSION = '3.12';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -911,7 +917,8 @@ function updateBar() {
     + (ch.status === 'live' ? msChip(ch.ms) : '');
   const e = epgFor(ch), cur = e?.current, p = progPct(cur);
   const rOf = t => rt(schedFor(ch).find(q => q[2] === t));   // TMDB rating of a film, from the full schedule
-  $('b-now').innerHTML = cur ? rOf(cur.title) + esc(cur.title) : '● Live';
+  $('b-now').innerHTML = (cur ? rOf(cur.title) + esc(cur.title) : '● Live') + barRec(ch);
+  $('b-rec')?.addEventListener('click', e => { e.stopPropagation(); barRecClick(ch); });
   $('b-times').textContent = cur ? `${cur.start} – ${cur.end}` : '';
   $('b-prog').style.width = (p ?? 0) + '%';
   $('b-prog').parentElement.style.visibility = p == null ? 'hidden' : '';
@@ -988,9 +995,67 @@ function openTV(view) {
   tvView = view || (isPortraitPhone() ? 'list' : 'grid'); tvDay = null;
   if (!tvSel) { const a = channels.find(c => c.id === activeId), cur = a && schedFor(a).find(p => p[0] <= Date.now() / 1000 && Date.now() / 1000 < p[1]); if (cur) tvSel = [a.id, cur[0]]; }
   document.body.classList.add('tv-open'); renderTV(true); wake();
+  if (IS_LOCAL) { $('tg-rec').hidden = false; recLoad().then(() => tvOpen() && renderTV()); }
 }
 function closeTV() { document.body.classList.remove('tv-open'); }
 function tvWatch(ch) { if (!ch) return; closeTV(); gridOn ? loadIntoFocused(ch) : play(ch.id); }
+// ── Recordings (local app only): the Mac records films picked in the guide; see /rec in server.js ──
+let recList = [], recDirName = '';
+async function recLoad() {
+  if (!IS_LOCAL) return;
+  try { const j = await (await fetch('/rec', { cache: 'no-store' })).json(); recList = j.recs || []; recDirName = j.dir || ''; } catch {}
+}
+const recOf = (c, p) => recList.find(r => r.u === c.u && r.start === p[0]);
+function recBtn(c, p) {
+  if (!IS_LOCAL || p[1] <= Date.now() / 1000) return '';
+  const r = recOf(c, p);
+  return r ? `<button class="tg-act rec on" data-unrec="${esc(r.id)}" title="Cancel this recording">⏺ ${r.state === 'recording' ? 'Recording' : 'Scheduled'} ✕</button>`
+           : `<button class="tg-act rec" data-rec="${c.id}" data-s="${p[0]}" title="Record on this Mac">⏺ Record</button>`;
+}
+async function recAdd(c, p) {
+  const r = await fetch('/rec', { method: 'POST', body: JSON.stringify({ u: c.u, n: c.n, title: p[2], start: p[0], end: p[1], r: p[3] || null, f: p[4] || null }) });
+  if (r.ok) recList = (await r.json()).recs; if (tvOpen()) renderTV();
+}
+async function recDel(id) {
+  const r = await fetch('/rec?id=' + encodeURIComponent(id), { method: 'DELETE' });
+  if (r.ok) recList = (await r.json()).recs; renderTV();
+}
+let recHls = null;
+function recPlay(id) {
+  const r = recList.find(x => x.id === id); if (!r) return;
+  const v = $('recv'); video.pause(); $('recp-t').textContent = `${r.title} · ${r.n}`; $('recp').hidden = false;
+  const src = `/rec/files/${encodeURIComponent(id)}/index.m3u8`;
+  if (Hls.isSupported()) { recHls = new Hls({ enableWorker: true }); recHls.loadSource(src); recHls.attachMedia(v); recHls.on(Hls.Events.MANIFEST_PARSED, () => v.play().catch(() => {})); }
+  else { v.src = src; v.play().catch(() => {}); }
+}
+function recClose() { if ($('recp').hidden) return false; recHls?.destroy(); recHls = null; $('recv').removeAttribute('src'); $('recv').load(); $('recp').hidden = true; if (!stopped) video.play().catch(() => {}); return true; }
+$('recp-x').onclick = recClose;
+// info bar under the live picture: ⏺ records what's on now (to its end in the guide; without a guide, the next hour)
+function barProg(ch) { const now = Date.now() / 1000; return schedFor(ch).find(p => p[0] <= now && now < p[1]) || null; }
+function barRec(ch) {
+  if (!IS_LOCAL || ch.kind) return '';
+  const p = barProg(ch), r = p ? recOf(ch, p) : recList.find(x => x.u === ch.u && x.state === 'recording');
+  return r ? `<button id="b-rec" class="on" title="Stop and keep what's recorded">● REC ✕</button>` : `<button id="b-rec" title="Record this now on the Mac">⏺ Record</button>`;
+}
+async function barRecClick(ch) {
+  const p = barProg(ch), r = p ? recOf(ch, p) : recList.find(x => x.u === ch.u && x.state === 'recording');
+  if (r) { await fetch('/rec/stop?id=' + encodeURIComponent(r.id), { method: 'POST' }); await recLoad(); toast(`⏹ Stopped recording ${r.title}`); return updateBar(); }
+  const now = Math.floor(Date.now() / 1000);
+  await recAdd(ch, p || [now, now + 3600, `${ch.n} ${hhmm(now)}`]);
+  toast(`⏺ Recording ${p ? p[2] : ch.n} on the Mac — switch channels freely`); updateBar();
+}
+if (IS_LOCAL) { recLoad().then(updateBar); setInterval(() => recLoad().then(updateBar), 60000); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && recClose()) e.stopImmediatePropagation(); }, true);
+const gb = n => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.round(n / 1e6) + ' MB';
+function renderRecs(body, now) {
+  const L = [...recList].sort((a, b) => (a.state === 'done') - (b.state === 'done') || (a.state === 'done' ? b.start - a.start : a.start - b.start));
+  const st = r => ({ recording: '<b class="rec-live">● REC</b>', scheduled: `in ${dur((r.start - now) / 60)}`, done: 'Recorded', missed: 'Missed — the Mac was off or the server stopped', failed: 'Failed' }[r.state] || r.state);
+  body.innerHTML = `<div class="tg-top"><div class="tg-tophd"><button class="tg-act" data-v="grid">‹ Timeline</button><b>⏺ Recordings on this Mac</b><span class="tg-meta">${esc(recDirName)}</span></div>
+    ${!L.length ? '<div class="tg-empty">Nothing recorded yet. Pick a film in the guide and press ⏺ Record.</div>' : L.map(r => `<div class="tg-tc"><div class="tg-tt"><span class="mono" style="background:linear-gradient(135deg,#ef4444,#b91c1c)">⏺</span><div style="min-width:0">
+      <div class="tg-tn">${r.r ? `<span class="rt">★${(+r.r).toFixed(1)}</span> ` : ''}${esc(r.title)}</div>
+      <div class="tg-meta">${new Date(r.start * 1000).toLocaleDateString('cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric' })} ${hhmm(r.start)} – ${hhmm(r.end)} · ${esc(r.n)} · ${st(r)}${r.size ? ' · ' + gb(r.size) : ''}</div></div>
+      <div class="tg-tb">${r.size ? `<button class="tg-act go" data-playrec="${esc(r.id)}">▶ Play</button>` : ''}<button class="tg-act" data-unrec="${esc(r.id)}" data-ask="${r.state === 'done' || r.size ? 1 : ''}">${r.state === 'scheduled' ? 'Cancel' : '🗑 Delete'}</button></div></div></div>`).join('')}</div>`;
+}
 function bestOf(L, now, until) {
   const seen = new Set(), all = L.flatMap(c => schedFor(c).filter(p => p[3] >= 6.5 && p[4] && !String(p[4]).startsWith('tv') && p[1] > now && p[0] < until).map(p => [c, p]))
     .filter(([, p]) => !seen.has(p[2] + p[0]) && seen.add(p[2] + p[0])).sort((a, b) => a[1][0] - b[1][0] || b[1][3] - a[1][3]);
@@ -1017,6 +1082,7 @@ function renderTV(scrollToNow) {
   const keep = body.querySelector('.tg-scroll, .tg-list, .tg-top'), sx = keep?.scrollLeft || 0, sy = keep?.scrollTop || 0, wasView = body.dataset.v;
   if (tvDay !== null) { renderTVDay(channels.find(c => c.id === tvDay), now); renderTVCard(); return; }
   if (!L.length) { body.innerHTML = `<div class="tg-empty">${epgSched || Object.keys(epg).length ? 'No channel in this filter has a schedule.' : 'Loading the schedule…'}</div>`; renderTVCard(); return; }
+  if (tvView === 'rec') { renderRecs(body, now); if (wasView === 'rec') body.querySelector('.tg-top').scrollTop = sy; body.dataset.v = tvView; return renderTVCard(); }
   if (tvView === 'top') {
     // every rated film from now to +12 h, grouped by the hour it starts (running ones under "On now"), best first in each hour
     const F = bestOf(L, now, now + 12 * 3600).all, G = new Map();
@@ -1026,7 +1092,7 @@ function renderTV(scrollToNow) {
         return `<div class="tg-tc"><div class="tg-tt"><span class="mono" style="background:${grad(c)}">${esc(mono(c.n))}</span><div style="min-width:0">
           <div class="tg-tn">${rt(p)} ${esc(p[2])} <a class="tg-csfd" href="https://www.csfd.cz/hledat/?q=${encodeURIComponent(p[2])}" target="_blank" rel="noopener">ČSFD ↗</a></div>
           <div class="tg-meta">${hhmm(p[0])} – ${hhmm(p[1])} · ${dur((p[1] - p[0]) / 60)} · ${c.num} ${esc(c.n)}${on ? ` · <b>on now, ${dur((p[1] - now) / 60)} left</b>` : ''}</div></div>
-          <div class="tg-tb">${on ? '' : `<button class="tg-act" data-ch="${c.id}" data-s="${p[0]}" data-bell>⏰ ${hhmm(p[0])}</button>`}<button class="tg-act go" data-watch="${c.id}">▶ ${on ? 'Watch' : 'Live'}</button></div></div>
+          <div class="tg-tb">${recBtn(c, p)}${on ? '' : `<button class="tg-act" data-ch="${c.id}" data-s="${p[0]}" data-bell>⏰ ${hhmm(p[0])}</button>`}<button class="tg-act go" data-watch="${c.id}">▶ ${on ? 'Watch' : 'Live'}</button></div></div>
           ${filmInfo(p)}</div>`; }).join('')).join('')}</div>`;
     if (wasView === 'top') body.querySelector('.tg-top').scrollTop = sy;
     body.dataset.v = tvView; return renderTVCard();
@@ -1053,7 +1119,7 @@ function renderTV(scrollToNow) {
       const blocks = schedFor(c).filter(p => p[1] > t0 && p[0] < t1).map(p => {
         const l = +x(p[0]), w = Math.max(3, +x(p[1]) - l - 3), st = p[1] <= now ? 'past' : p[0] <= now ? 'now' : 'fut';
         const sel = tvSel && tvSel[0] === c.id && tvSel[1] === p[0], tiny = w < 46;
-        return `<button class="tg-p ${st}${sel ? ' sel' : ''}${tiny ? ' tiny' : ''}" data-ch="${c.id}" data-s="${p[0]}" title="${hhmm(p[0])}–${hhmm(p[1])} ${esc(p[2])}" style="left:${l}px;width:${w}px${st === 'now' ? `;--p:${Math.round((now - p[0]) / (p[1] - p[0]) * 100)}%` : ''}">${tiny ? '' : `<b>${rt(p)}${esc(p[2])}</b><span>${hhmm(p[0])} – ${hhmm(p[1])}</span>`}</button>`;
+        return `<button class="tg-p ${st}${sel ? ' sel' : ''}${tiny ? ' tiny' : ''}" data-ch="${c.id}" data-s="${p[0]}" title="${hhmm(p[0])}–${hhmm(p[1])} ${esc(p[2])}" style="left:${l}px;width:${w}px${st === 'now' ? `;--p:${Math.round((now - p[0]) / (p[1] - p[0]) * 100)}%` : ''}">${tiny ? '' : `<b>${recOf(c, p) ? '<i class="rec-dot">⏺</i>' : ''}${rt(p)}${esc(p[2])}</b><span>${hhmm(p[0])} – ${hhmm(p[1])}</span>`}</button>`;
       }).join('');
       return `<div class="tg-row"><button class="tg-ch" data-day="${c.id}" title="${esc(c.n)} — whole day"><span class="r-num">${c.num}</span><span class="mono" style="background:${grad(c)}">${esc(mono(c.n))}</span>
         <span class="tg-cm2" style="min-width:0"><div class="tg-cn">${esc(c.n)}</div><div class="tg-cs${favs.has(c.u) ? ' fav' : ''}">${favs.has(c.u) ? '★ Favorite' : esc(cats(c).find(g => !isSrc(g)) || '')}</div></span></button>
@@ -1102,13 +1168,16 @@ function renderTVCard() {
     <div class="tg-meta" style="font-size:12px;font-weight:600">${ch.num}&nbsp; ${esc(ch.n)}${badge}</div><div class="tg-ct">${esc(p[2])}${p[3] ? ` <a class="rt-l" href="https://www.csfd.cz/hledat/?q=${encodeURIComponent(p[2])}" target="_blank" rel="noopener" title="TMDB rating — open on ČSFD">★ ${(+p[3]).toFixed(1)} · ČSFD ↗</a>` : ''}</div>${filmInfo(p)}
     <div class="tg-meta">${hhmm(p[0])} – ${hhmm(p[1])} · ${dur((p[1] - p[0]) / 60)}${nx ? ` · Then ${hhmm(nx[0])} ${esc(nx[2])}` : ''}</div>
     ${st === 'now' ? `<div class="prog" style="max-width:420px;margin-top:4px"><i style="width:${Math.round((now - p[0]) / (p[1] - p[0]) * 100)}%"></i></div>` : ''}</div>
-    ${st === 'fut' ? `<button class="tg-act" data-ch="${ch.id}" data-s="${p[0]}" data-bell>⏰ Switch me at ${hhmm(p[0])}</button>` : ''}
-    <button class="tg-act go" data-watch="${ch.id}">▶ ${st === 'now' ? 'Watch now' : 'Watch live'}</button>`;
+    ${recBtn(ch, p)}${st === 'fut' ? `<button class="tg-act" data-ch="${ch.id}" data-s="${p[0]}" data-bell>⏰ Switch me at ${hhmm(p[0])}</button>` : ''}
+    <button class="tg-act go" data-watch="${ch.id}">▶ ${st === 'now' ? 'Watch' : 'Watch live'}</button>`;
 }
 $('tvg').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   const ch = id => channels.find(c => c.id === +id);
   if (t.dataset.watch) return tvWatch(ch(t.dataset.watch));
+  if (t.dataset.rec) { const c = ch(t.dataset.rec), p = schedFor(c).find(q => q[0] === +t.dataset.s); if (p) recAdd(c, p); return; }
+  if (t.dataset.unrec) { if (t.dataset.ask && !confirm('Delete this recording from the Mac?')) return; return recDel(t.dataset.unrec); }
+  if (t.dataset.playrec) return recPlay(t.dataset.playrec);
   if (t.dataset.tk) { const box = t.closest('.tg-top'), h = box.querySelector(`.tg-th[data-th="${t.dataset.tk}"]`); return box.scrollTo({ top: h.offsetTop - box.querySelector('.tg-tophd').offsetHeight, behavior: 'smooth' }); }
   if (t.classList.contains('tg-bell') || t.hasAttribute('data-bell')) {
     const c = ch(t.dataset.ch), s = schedFor(c).find(p => p[0] === +t.dataset.s); if (s) scheduleSwitch(c, s[2], hhmm(s[0])); return renderTV();
@@ -1146,6 +1215,7 @@ $('tvg').addEventListener('click', e => {
 document.getElementById('tvg').insertAdjacentHTML('beforeend', '<div id="tg-bpop" hidden></div>');
 $('tg-close').onclick = closeTV;
 $('tg-back').onclick = () => { closeTV(); openGuide(); };
+$('tg-rec').onclick = () => { tvDay = null; tvView = 'rec'; recLoad().then(() => renderTV()); };
 $('tg-now').onclick = () => { tvDay = null; tvView = 'grid'; renderTV(true); };
 $('g-tv').onclick = () => openTV();
 $('tg-cats').addEventListener('wheel', e => { const el = e.currentTarget; if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) { el.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });

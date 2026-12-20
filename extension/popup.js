@@ -14,23 +14,12 @@ async function openPlayer(q) {
   else await chrome.tabs.create({ url });
   window.close();
 }
-// Czech: Watch / TV guide also refresh ČSFD ratings in the background (at most every 6 h, background.js); other languages use TMDB
+$('open').onclick = () => openPlayer('');
+$('guide').onclick = () => openPlayer('guide=1');
+// Czech: the first time the menu opens each day, background.js refreshes ČSFD ratings; other languages use TMDB only
 const LANG = get('iptv-lang', null) || ((navigator.language || '').toLowerCase().startsWith('cs') ? 'cs' : 'en');
-const csfdSync = () => { if (LANG === 'cs') chrome.runtime.sendMessage({ csfdSync: true }).catch?.(() => {}); };
-$('open').onclick = () => { csfdSync(); openPlayer(''); };
-$('guide').onclick = () => { csfdSync(); openPlayer('guide=1'); };
-if (LANG !== 'cs') $('csfd').parentElement.hidden = true;   // ČSFD is for Czech users
-// ČSFD ratings: on the ČSFD page you have open, run the same reader as the bookmark (only when you click); elsewhere open ČSFD first
-$('csfd').onclick = async () => {
-  const st = $('csfd-st'); st.hidden = false;
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!/^https:\/\/www\.csfd\.cz\//.test(tab?.url || '')) {
-    await chrome.tabs.create({ url: 'https://www.csfd.cz/televize/' });
-    st.textContent = 'ČSFD is opening — click "ČSFD ratings" again there.'; return;
-  }
-  await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['csfd-grab.js'] });
-  st.textContent = 'Reading on the ČSFD page — a note there shows when it\'s done (about 30 s the first time).';
-};
+if (LANG === 'cs') chrome.runtime.sendMessage({ csfdSync: true }).catch?.(() => {});
+$('ver').textContent = 'v' + chrome.runtime.getManifest().version;
 
 const favs = get('iptv-favs', []), names = get('iptv-favnames', {});
 const list = favs.filter(u => names[u]), nm = u => [].concat(names[u])[0], ek = u => Array.isArray(names[u]) ? names[u][1] : epgKey(names[u]);   // [name, guide key]

@@ -1,8 +1,7 @@
-// Czech users: when you press Watch or TV guide in the toolbar menu, the extension refreshes ČSFD's ratings — at most
-// every 6 hours. It opens csfd.cz/televize in a small window of your own browser (like you visiting it), runs the
+// Czech users: the first time you open the toolbar menu each day, the extension refreshes ČSFD's ratings. It opens csfd.cz/televize in a small window of your own browser (like you visiting it), runs the
 // same reader as the "ČSFD ratings" button there and closes the window when it's done. Other languages: TMDB only,
 // ČSFD is never opened.
-const EVERY = 6 * 3600e3, MAX = 2 * 60e3;   // give up (and close the window) after 2 min
+const MAX = 2 * 60e3, RETRY = 3600e3;   // give up (and close the window) after 2 min; after a failed day, try again in an hour
 let job = null;   // { winId, tabId, timer }
 
 chrome.runtime.onMessage.addListener((msg, sender) => {
@@ -12,8 +11,10 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
 
 async function sync(force) {
   if (job) return;
-  const { csfd } = await chrome.storage.local.get('csfd');
-  if (!force && csfd?.at && Date.now() - csfd.at < EVERY) return;
+  const { csfd, csfdTry } = await chrome.storage.local.get(['csfd', 'csfdTry']);
+  const today = new Date().toDateString();
+  if (!force && ((csfd?.at && new Date(csfd.at).toDateString() === today) || (csfdTry && Date.now() - csfdTry < RETRY))) return;
+  await chrome.storage.local.set({ csfdTry: Date.now() });
   const w = await chrome.windows.create({ url: 'https://www.csfd.cz/televize/', type: 'popup', width: 460, height: 340, top: 40, left: 40, focused: false });
   job = { winId: w.id, tabId: w.tabs[0].id, timer: setTimeout(finish, MAX) };
 }

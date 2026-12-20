@@ -69,6 +69,9 @@ pre{background:var(--code);color:var(--codetext);border-radius:14px;padding:18px
 footer{border-top:1px solid var(--line);padding:30px 0;color:var(--text2);font-size:14px}
 footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 .dl{display:inline-block;padding:14px 26px;border-radius:999px;background:var(--accent,#2f6df6);color:#fff;font-weight:700;font-size:17px;text-decoration:none;box-shadow:0 10px 30px rgba(47,109,246,.3)}
+nav a.l,.logo,.btn{white-space:nowrap}
+@media(max-width:1080px){nav a.l.opt{display:none}}
+@media(max-width:620px){nav .wrap{gap:12px} .ver{display:none} nav a.l:not([hreflang]){display:none}}
 </style>
 </head>
 <body>
@@ -76,10 +79,10 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
   <span class="logo">📺 4XS IPTV Player<span class="ver">v3.3</span></span>
   <span class="sp"></span>
   <a class="l" href="#features">Funkce</a>
-  <a class="l" href="#bigscreen">Velká obrazovka</a>
-  <a class="l" href="#tour">Prohlídka</a>
-  <a class="l" href="#streamdeck">Stream Deck</a>
-  <a class="l" href="#mobile">Mobil</a>
+  <a class="l opt" href="#bigscreen">Velká obrazovka</a>
+  <a class="l opt" href="#tour">Prohlídka</a>
+  <a class="l opt" href="#streamdeck">Stream Deck</a>
+  <a class="l opt" href="#mobile">Mobil</a>
   <a class="l" href="#install">Instalace</a>
   <a class="l" href="https://github.com/kotyzap/4XS-IPTV-Player">GitHub</a>
   <a class="btn p" style="height:36px;padding:0 14px;font-size:14px" href="https://iptv.4xs.dev">▶ Sledovat</a>
@@ -88,8 +91,8 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 </div></nav>
 
 <header class="hero"><div class="wrap">
-  <h1>Veřejná televize zdarma,<br><span class="grad">jako skutečná televize.</span></h1>
-  <p>85 českých a zahraničních kanálů z veřejného playlistu <a href="https://github.com/iptv-org/iptv">iptv-org</a> — nebo vaše vlastní playlisty. IPTV přehrávač přes celou obrazovku s matně skleněným ovládáním, vysouvacím průvodcem kanály s tím, co právě běží, multiview až pro 18 kanálů — a kontrolou, která potichu schová každý kanál, který nefunguje.</p>
+  <h1>Veřejné IPTV zdarma,<br><span class="grad">jako skutečná televize.</span></h1>
+  <p>85 českých a zahraničních kanálů v základu, tisíce dalších z celého světa přes <a href="https://github.com/iptv-org/iptv">iptv-org</a> — a k tomu vaše vlastní playlisty. IPTV přehrávač přes celou obrazovku s matně skleněným ovládáním, vysouvacím průvodcem kanály s tím, co právě běží, multiview až pro 18 kanálů — a kontrolou, která potichu schová každý kanál, který nefunguje.</p>
   <div class="cta">
     <a class="btn p" href="https://iptv.4xs.dev">▶ Sledovat — iptv.4xs.dev</a>
     <a class="btn s" href="#install">⬇ Stáhnout na Mac</a>

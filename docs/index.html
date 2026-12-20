@@ -69,6 +69,9 @@ pre{background:var(--code);color:var(--codetext);border-radius:14px;padding:18px
 footer{border-top:1px solid var(--line);padding:30px 0;color:var(--text2);font-size:14px}
 footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 .dl{display:inline-block;padding:14px 26px;border-radius:999px;background:var(--accent,#2f6df6);color:#fff;font-weight:700;font-size:17px;text-decoration:none;box-shadow:0 10px 30px rgba(47,109,246,.3)}
+nav a.l,.logo,.btn{white-space:nowrap}
+@media(max-width:1080px){nav a.l.opt{display:none}}
+@media(max-width:620px){nav .wrap{gap:12px} .ver{display:none} nav a.l:not([hreflang]){display:none}}
 </style>
 </head>
 <body>
@@ -76,10 +79,10 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
   <span class="logo">📺 4XS IPTV Player<span class="ver">v3.3</span></span>
   <span class="sp"></span>
   <a class="l" href="#features">Features</a>
-  <a class="l" href="#bigscreen">Big screen</a>
-  <a class="l" href="#tour">Tour</a>
-  <a class="l" href="#streamdeck">Stream Deck</a>
-  <a class="l" href="#mobile">Mobile</a>
+  <a class="l opt" href="#bigscreen">Big screen</a>
+  <a class="l opt" href="#tour">Tour</a>
+  <a class="l opt" href="#streamdeck">Stream Deck</a>
+  <a class="l opt" href="#mobile">Mobile</a>
   <a class="l" href="#install">Install</a>
   <a class="l" href="https://github.com/kotyzap/4XS-IPTV-Player">GitHub</a>
   <a class="btn p" style="height:36px;padding:0 14px;font-size:14px" href="https://iptv.4xs.dev">▶ Watch</a>
@@ -88,8 +91,8 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 </div></nav>
 
 <header class="hero"><div class="wrap">
-  <h1>Free public TV,<br><span class="grad">watched like real TV.</span></h1>
-  <p>85 Czech and international channels from the public <a href="https://github.com/iptv-org/iptv">iptv-org</a> playlist — or your own playlists. A full-screen IPTV player with a frosted-glass on-screen display, a slide-in channel guide with what's on now, multiview up to 18 channels — and a health checker that quietly hides every channel that doesn't work.</p>
+  <h1>Free public IPTV,<br><span class="grad">watched like real TV.</span></h1>
+  <p>85 Czech and international channels built in, thousands more from around the world via <a href="https://github.com/iptv-org/iptv">iptv-org</a> — plus your own playlists. A full-screen IPTV player with a frosted-glass on-screen display, a slide-in channel guide with what's on now, multiview up to 18 channels — and a health checker that quietly hides every channel that doesn't work.</p>
   <div class="cta">
     <a class="btn p" href="https://iptv.4xs.dev">▶ Watch now — iptv.4xs.dev</a>
     <a class="btn s" href="#install">⬇ Run it on your computer</a>

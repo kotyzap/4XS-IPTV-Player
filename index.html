@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v3.12</title>
+<title>4XS IPTV v3.13</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -114,6 +114,8 @@ body.idle #top{transform:translateY(-12px)}
 .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:4px}
 #b-next{font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #b-next button{color:var(--accent);font-weight:600;font-size:12px;margin-left:6px}
+#b-fs{color:var(--accent);font-weight:700;font-size:12px;margin-left:8px;vertical-align:middle}
+.r-fs{color:var(--accent);font-size:11px;margin-right:4px;padding:0 2px}
 #b-rec{color:#dc2626;font-weight:700;font-size:12px;margin-left:8px;vertical-align:middle} #b-rec.on{background:#dc2626;color:#fff;border-radius:999px;padding:2px 8px}
 .b-actions{display:flex;gap:4px}
 .b-actions .ib{width:40px;height:40px;font-size:18px}
@@ -421,7 +423,7 @@ body.settings-open #settings{transform:none}
       <b class="tg-title">TV guide</b><span class="tg-day" id="tg-day"></span>
       <div class="seg tg-tabs" id="tg-tabs"><button data-v="list">Now &amp; next</button><button data-v="grid">Timeline</button><button data-v="top">★ Top films</button></div>
       <div class="tg-cats" id="tg-cats"></div>
-      <button class="tg-nowbtn tg-recbtn" id="tg-rec" title="Recordings on this Mac" hidden>⏺ Recordings</button>
+      <button class="tg-nowbtn tg-recbtn" id="tg-rec" title="Recordings on this Mac" hidden>⏺ REC</button>
       <button class="tg-nowbtn" id="tg-now" title="Jump to now">◷ Now</button>
       <button class="tg-x" id="tg-close" title="Close (Esc)">✕</button>
     </div>
@@ -475,7 +477,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '3.12';
+const VERSION = '3.13';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -655,15 +657,16 @@ async function probe(ch) {
     }
     const segs = txt.split('\n').map(s => s.trim()).filter(s => s && !s.startsWith('#'));
     if (!segs.length) return { ok: false };
+    const dvr = Math.round([...txt.matchAll(/#EXTINF:([\d.]+)/g)].reduce((a, m) => a + +m[1], 0));   // seconds of past video the server keeps
     const sr = await fetchT(new URL(segs[segs.length - 1], r.url).href, 12000);
     if (!sr.ok || !sr.body) return { ok: false };
     const rd = sr.body.getReader(); const first = await rd.read(); rd.cancel().catch(() => {});
     if (!first.value || first.value.length < 188) return { ok: false };
-    return { ok: true, ms: Math.round(performance.now() - t0), res: res || undefined, hevc: hevc || ch.t === 'HEVC' };
+    return { ok: true, ms: Math.round(performance.now() - t0), res: res || undefined, hevc: hevc || ch.t === 'HEVC', dvr: dvr > 600 ? dvr : undefined };
   } catch { return { ok: false }; }
 }
 function applyHealth(ch, h) {
-  ch.status = h.ok ? 'live' : 'dead'; ch.ms = h.ms; ch.res = h.res; ch.hevc = h.hevc;
+  ch.status = h.ok ? 'live' : 'dead'; ch.ms = h.ms; ch.res = h.res; ch.hevc = h.hevc; ch.dvr = h.dvr;
   health[ch.u] = { ...h, at: Date.now() };
 }
 async function checkAll() {
@@ -762,12 +765,13 @@ function renderList() {
     return `<div class="row${c.id === activeId ? ' active' : ''}${c.status === 'dead' ? ' dead' : ''}${i === selIdx ? ' sel' : ''}" data-id="${c.id}" draggable="${sortBy === 'num'}">
       <span class="r-num">${c.num}</span>
       <span class="mono" style="background:${grad(c)}">${esc(mono(c.n))}<i class="dot ${c.status}"></i></span>
-      <span class="r-main"><div class="r-name">${esc(c.n)}</div>${e?.current ? `<div class="r-epg">${rtNow(c, e.current.title)}${esc(e.current.title)}</div>${p != null ? `<div class="prog"><i style="width:${p}%"></i></div>` : ''}` : `<div class="r-epg">${esc(cats(c)[0])}</div>`}</span>
+      <span class="r-main"><div class="r-name">${esc(c.n)}</div>${e?.current ? `<div class="r-epg">${fsMode(c) ? `<button class="r-fs" data-fromstart="${c.id}" title="Watch from the start">⏮</button>` : ''}${rtNow(c, e.current.title)}${esc(e.current.title)}</div>${p != null ? `<div class="prog"><i style="width:${p}%"></i></div>` : ''}` : `<div class="r-epg">${esc(cats(c)[0])}</div>`}</span>
       <span class="r-side"><button class="r-fav${favs.has(c.u) ? ' on' : ''}" data-fav="${c.id}">${favs.has(c.u) ? '★' : '☆'}</button>${side}</span>
     </div>`;
   }).join('');
 }
 $('list').onclick = e => {
+  const fs = e.target.closest('[data-fromstart]'); if (fs) { e.stopPropagation(); fromStart(channels.find(c => c.id === +fs.dataset.fromstart)); return; }
   const f = e.target.closest('[data-fav]'); if (f) { e.stopPropagation(); toggleFav(channels.find(c => c.id === +f.dataset.fav)); return; }
   const r = e.target.closest('.row'); if (!r) return;
   pick(channels.find(c => c.id === +r.dataset.id));
@@ -917,7 +921,8 @@ function updateBar() {
     + (ch.status === 'live' ? msChip(ch.ms) : '');
   const e = epgFor(ch), cur = e?.current, p = progPct(cur);
   const rOf = t => rt(schedFor(ch).find(q => q[2] === t));   // TMDB rating of a film, from the full schedule
-  $('b-now').innerHTML = (cur ? rOf(cur.title) + esc(cur.title) : '● Live') + barRec(ch);
+  $('b-now').innerHTML = (cur ? rOf(cur.title) + esc(cur.title) : '● Live') + (fsMode(ch) ? `<button id="b-fs" title="Watch this programme from the start">⏮ From start</button>` : '') + barRec(ch);
+  $('b-fs')?.addEventListener('click', e => { e.stopPropagation(); fromStart(ch); });
   $('b-rec')?.addEventListener('click', e => { e.stopPropagation(); barRecClick(ch); });
   $('b-times').textContent = cur ? `${cur.start} – ${cur.end}` : '';
   $('b-prog').style.width = (p ?? 0) + '%';
@@ -959,7 +964,7 @@ function renderSched() {
 // Phone portrait opens on "Now & next"; everything else on the timeline. Tap a channel → its day.
 const tvOpen = () => document.body.classList.contains('tv-open');
 const isPortraitPhone = () => matchMedia('(max-width:700px)').matches;
-let tvView = null, tvDay = null, tvSel = null, tvCat = 'All', tvBest = [];   // tvSel = [channel id, programme start]
+let tvView = null, tvDay = null, tvSel = null, tvCats = new Set(LS.get('iptv-tvcats', [])), tvBest = [];   // TV guide filter: several categories at once; empty = All   // tvSel = [channel id, programme start]
 let bestN = LS.get('iptv-best', 3);   // Best rated row: top 1/3/5 stripes
 function schedFor(ch) {
   if (epgSched) {
@@ -987,7 +992,7 @@ const rt = p => p && p[3] ? `<span class="rt" title="${String(p[4]).startsWith('
 const dur = m => (m = Math.round(m)) < 90 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '');
 function tvChannels() {
   return channels.filter(c => !(onlyOk && c.status === 'dead') && schedFor(c).length)
-    .filter(c => tvCat === 'All' || (tvCat === '★' ? favs.has(c.u) : cats(c).includes(tvCat)))
+    .filter(c => !tvCats.size || [...tvCats].some(k => k === '★' ? favs.has(c.u) : cats(c).includes(k)))
     .sort((a, b) => a.num - b.num);
 }
 function openTV(view) {
@@ -1044,6 +1049,25 @@ async function barRecClick(ch) {
   await recAdd(ch, p || [now, now + 3600, `${ch.n} ${hhmm(now)}`]);
   toast(`⏺ Recording ${p ? p[2] : ch.n} on the Mac — switch channels freely`); updateBar();
 }
+// ⏮ From start: the stream's own rewind window covers the programme (TV Noe keeps 2 h), or this Mac recorded it
+function fsMode(ch) {
+  const p = barProg(ch); if (!p) return null;
+  const ago = Date.now() / 1000 - p[0];
+  if (ago < 120) return null;                                   // only just started — nothing to rewind
+  if (ch.dvr && ago + 20 < ch.dvr) return { dvr: ago };
+  const r = recList.find(x => x.u === ch.u && x.size && x.start <= p[0] + 120 && (x.state === 'recording' || x.state === 'done') && x.end >= p[0]);
+  return r ? { rec: r.id } : null;
+}
+function fromStart(ch) {
+  const m = ch && fsMode(ch); if (!m) return;
+  if (m.rec) return recPlay(m.rec);
+  const seek = () => { const s = video.seekable; if (!s.length) return false; video.currentTime = Math.max(s.start(0), s.end(s.length - 1) - (Date.now() / 1000 - barProg(ch)[0])); return true; };
+  if (gridOn) exitGrid();
+  if (activeId === ch.id && seek()) return toast(`⏮ ${ch.n} from the start`);
+  play(ch.id);
+  const t = setInterval(() => { if (activeId !== ch.id) return clearInterval(t); if (video.readyState >= 2 && seek()) { clearInterval(t); toast(`⏮ ${ch.n} from the start`); } }, 400);
+  setTimeout(() => clearInterval(t), 15000);
+}
 if (IS_LOCAL) { recLoad().then(updateBar); setInterval(() => recLoad().then(updateBar), 60000); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && recClose()) e.stopImmediatePropagation(); }, true);
 const gb = n => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.round(n / 1e6) + ' MB';
@@ -1073,8 +1097,8 @@ function renderTV(scrollToNow) {
   // chips: All · ★ · genres that have a schedule
   const gm = new Map(); L0.forEach(c => cats(c).filter(g => !isSrc(g)).forEach(g => gm.set(g, (gm.get(g) || 0) + 1)));
   const order = Object.keys(PALETTE), genres = [...gm.keys()].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b, 'cs'));
-  if (tvCat !== 'All' && tvCat !== '★' && !gm.has(tvCat)) tvCat = 'All';
-  const chip = (k, l) => `<button class="cat${tvCat === k ? ' on' : ''}" data-k="${esc(k)}">${esc(l)}</button>`;
+  [...tvCats].forEach(k => k !== '★' && !gm.has(k) && tvCats.delete(k));
+  const chip = (k, l) => `<button class="cat${(k === 'All' ? !tvCats.size : tvCats.has(k)) ? ' on' : ''}" data-k="${esc(k)}">${esc(l)}</button>`;
   $('tg-cats').innerHTML = chip('All', 'All') + (L0.some(c => favs.has(c.u)) ? chip('★', '★ Favorites') : '') + genres.map(g => chip(g, g)).join('');
   $('tg-day').textContent = 'Today · ' + new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
   document.querySelectorAll('#tg-tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === tvView && !tvDay));
@@ -1184,7 +1208,7 @@ $('tvg').addEventListener('click', e => {
   }
   if (t.classList.contains('tg-p')) { tvSel = [+t.dataset.ch, +t.dataset.s]; document.querySelectorAll('#tvg .tg-p.sel').forEach(b => b.classList.remove('sel')); t.classList.add('sel'); return renderTVCard(); }
   if (t.dataset.day) { tvDay = +t.dataset.day; return renderTV(); }
-  if (t.dataset.k) { tvCat = t.dataset.k; return renderTV(); }
+  if (t.dataset.k) { const k = t.dataset.k; k === 'All' ? tvCats.clear() : tvCats.has(k) ? tvCats.delete(k) : tvCats.add(k); LS.set('iptv-tvcats', [...tvCats]); return renderTV(); }
   if (t.dataset.v) { tvView = t.dataset.v; tvDay = null; return renderTV(true); }
 });
 // Best rated row: hover (or tap) a moment → films starting in that 15 minutes; click one → jump to its channel row

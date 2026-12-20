@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v3.19</title>
+<title>4XS IPTV v3.20</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -488,7 +488,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '3.19';
+const VERSION = '3.20';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -995,7 +995,7 @@ function renderSched() {
 const tvOpen = () => document.body.classList.contains('tv-open');
 const isPortraitPhone = () => matchMedia('(max-width:700px)').matches;
 let tvView = null, tvDay = null, tvSel = null, tvCats = new Set(LS.get('iptv-tvcats', [])), tvBest = [];   // TV guide filter: several categories at once; empty = All   // tvSel = [channel id, programme start]
-let bestN = LS.get('iptv-best', 3);   // Best rated row: top 1/3/5 stripes
+let bestN = LS.get('iptv-best', 5);   // Best rated row: top 1/3/5 stripes (default 5)
 function schedFor(ch) {
   if (epgSched) {
     const k = epgKeyFor(ch), l = (k && epgSched.ch[k]) || [];

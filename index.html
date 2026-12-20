@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v4.24</title>
+<title>4XS IPTV v4.25</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -532,7 +532,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '4.24';
+const VERSION = '4.25';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -1306,8 +1306,8 @@ const csfdNorm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-
 const csfdTip = p => p && csfdTips.length ? csfdTips.find(t => Math.abs(t.s - p[0]) < 1200 && csfdNorm(t.t) === csfdNorm(p[2])) : null;
 const csfdPct = t => t && csfdFilms[t.u] ? csfdFilms[t.u].p : null;
 const csfdCls = (t, pc) => pc != null ? (pc >= 70 ? ' red' : pc >= 30 ? ' blue' : '') : t.r === 'red' ? ' red' : '';   // ČSFD colours: red ≥ 70 %, blue 30–69 %
-const csfdBadge = p => { const t = csfdTip(p); if (!t) return ''; const pc = csfdPct(t);
-  return `<span class="csfd-tip${csfdCls(t, pc)}" title="ČSFD rating">${pc != null ? pc + ' %' : 'ČSFD'}</span>`; };
+// only with a number — a tip whose rating isn't known yet falls back to TMDB instead of a bare "ČSFD" label
+const csfdBadge = p => { const t = csfdTip(p), pc = csfdPct(t); return pc == null ? '' : `<span class="csfd-tip${csfdCls(t, pc)}" title="ČSFD rating">${pc} %</span>`; };
 const csfdHref = p => { const t = csfdTip(p); return t?.u ? 'https://www.csfd.cz' + t.u : 'https://www.csfd.cz/hledat/?q=' + encodeURIComponent(p[2]); };
 const dur = m => (m = Math.round(m)) < 90 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '');
 function tvChannels() {

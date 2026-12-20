@@ -660,11 +660,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST') {
       if (!fromCsfd) { res.writeHead(403); res.end(); return; }
       let body = ''; req.setEncoding('utf8');
-      req.on('data', c => { body += c; if (body.length > 300000) req.destroy(); });
+      req.on('data', c => { body += c; if (body.length > 900000) req.destroy(); });
       req.on('end', () => {
         try {
           const j = JSON.parse(body);
-          const tips = (Array.isArray(j.tips) ? j.tips : []).slice(0, 400).map(t => ({ s: +t.s, e: +t.e, t: String(t.t).slice(0, 120), y: String(t.y || '').slice(0, 4), c: String(t.c || '').slice(0, 40), r: ['red', 'blue', 'grey', 'gray'].includes(t.r) ? t.r : '', u: String(t.u || '').slice(0, 160), g: String(t.g || '').slice(0, 100), d: String(t.d || '').slice(0, 900) })).filter(t => t.s && t.t);
+          const tips = (Array.isArray(j.tips) ? j.tips : []).slice(0, 1000).map(t => ({ s: +t.s, e: +t.e, t: String(t.t).slice(0, 120), y: String(t.y || '').slice(0, 4), c: String(t.c || '').slice(0, 40), r: ['red', 'blue', 'grey', 'gray'].includes(t.r) ? t.r : '', u: String(t.u || '').slice(0, 160), g: String(t.g || '').slice(0, 100), d: String(t.d || '').slice(0, 900) })).filter(t => t.s && t.t);
           // ČSFD % per film page, kept between clicks so the bookmark only looks up films it hasn't seen in 2 weeks
           let films = {}; try { films = JSON.parse(fs.readFileSync(f, 'utf8')).films || {}; } catch {}
           for (const [u, p] of Object.entries(j.films || {})) if (/^\/film\//.test(u) && +p >= 0 && +p <= 100) films[u.slice(0, 160)] = { p: +p, at: Date.now() };

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v3.14</title>
+<title>4XS IPTV v3.15</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -482,7 +482,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '3.14';
+const VERSION = '3.15';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -933,7 +933,7 @@ function updateBar() {
   $('b-times').textContent = cur ? `${cur.start} – ${cur.end}` : '';
   $('b-prog').style.width = (p ?? 0) + '%';
   $('b-prog').parentElement.style.visibility = p == null ? 'hidden' : '';
-  $('b-next').innerHTML = e?.next ? `Next ${esc(e.next.start)} · ${rOf(e.next.title)}${esc(e.next.title)} <button id="b-sched">⏰ Switch me then</button>` : '';
+  $('b-next').innerHTML = e?.next ? `Next ${esc(e.next.start)} · ${rOf(e.next.title)}${esc(e.next.title)} <button id="b-sched">⏰ Switch then</button>` : '';
   if (e?.next) $('b-sched').onclick = () => scheduleSwitch(ch, e.next.title, e.next.start);
   $('b-fav').textContent = favs.has(ch.u) ? '★' : '☆'; $('b-fav').classList.toggle('on', favs.has(ch.u));
   $('b-home').style.opacity = homeUrl === ch.u ? 1 : .45;
@@ -1021,7 +1021,7 @@ function recBtn(c, p) {
   if (!IS_LOCAL || p[1] <= Date.now() / 1000) return '';
   const r = recOf(c, p);
   return r ? `<button class="tg-act rec on" data-unrec="${esc(r.id)}" title="Cancel this recording">⏺ ${r.state === 'recording' ? 'Recording' : 'Scheduled'} ✕</button>`
-           : `<button class="tg-act rec" data-rec="${c.id}" data-s="${p[0]}" title="Record on this Mac">⏺ Record</button>`;
+           : `<button class="tg-act rec" data-rec="${c.id}" data-s="${p[0]}" title="Record on this Mac">⏺ REC</button>`;
 }
 async function recAdd(c, p) {
   const r = await fetch('/rec', { method: 'POST', body: JSON.stringify({ u: c.u, n: c.n, title: p[2], start: p[0], end: p[1], r: p[3] || null, f: p[4] || null }) });
@@ -1046,7 +1046,7 @@ function barProg(ch) { const now = Date.now() / 1000; return schedFor(ch).find(p
 function barRec(ch) {
   if (!IS_LOCAL || ch.kind) return '';
   const p = barProg(ch), r = p ? recOf(ch, p) : recList.find(x => x.u === ch.u && x.state === 'recording');
-  return r ? `<button id="b-rec" class="on" title="Stop and keep what's recorded">● REC ✕</button>` : `<button id="b-rec" title="Record this now on the Mac">⏺ Record</button>`;
+  return r ? `<button id="b-rec" class="on" title="Stop and keep what's recorded">● REC ✕</button>` : `<button id="b-rec" title="Record this now on the Mac">⏺ REC</button>`;
 }
 async function barRecClick(ch) {
   const p = barProg(ch), r = p ? recOf(ch, p) : recList.find(x => x.u === ch.u && x.state === 'recording');
@@ -1147,7 +1147,7 @@ function renderTV(scrollToNow) {
         return `<div class="tg-tc"><div class="tg-tt"><span class="mono" style="background:${grad(c)}">${esc(mono(c.n))}</span><div style="min-width:0">
           <div class="tg-tn">${rt(p)} ${esc(p[2])} <a class="tg-csfd" href="https://www.csfd.cz/hledat/?q=${encodeURIComponent(p[2])}" target="_blank" rel="noopener">ČSFD ↗</a></div>
           <div class="tg-meta">${hhmm(p[0])} – ${hhmm(p[1])} · ${dur((p[1] - p[0]) / 60)} · ${c.num} ${esc(c.n)}${on ? ` · <b>on now, ${dur((p[1] - now) / 60)} left</b>` : ''}</div></div>
-          <div class="tg-tb">${recBtn(c, p)}${on ? '' : `<button class="tg-act" data-ch="${c.id}" data-s="${p[0]}" data-bell>⏰ ${hhmm(p[0])}</button>`}<button class="tg-act go" data-watch="${c.id}">▶ ${on ? 'Watch' : 'Live'}</button></div></div>
+          <div class="tg-tb">${recBtn(c, p)}${on ? '' : `<button class="tg-act" data-ch="${c.id}" data-s="${p[0]}" data-bell>⏰ ${hhmm(p[0])}</button>`}<button class="tg-act go" data-watch="${c.id}">▶ Watch</button></div></div>
           ${filmInfo(p)}</div>`; }).join('')).join('')}</div>`;
     if (wasView === 'top') body.querySelector('.tg-top').scrollTop = sy;
     body.dataset.v = tvView; return renderTVCard();
@@ -1223,8 +1223,8 @@ function renderTVCard() {
     <div class="tg-meta" style="font-size:12px;font-weight:600">${ch.num}&nbsp; ${esc(ch.n)}${badge}</div><div class="tg-ct">${esc(p[2])}${p[3] ? ` <a class="rt-l" href="https://www.csfd.cz/hledat/?q=${encodeURIComponent(p[2])}" target="_blank" rel="noopener" title="TMDB rating — open on ČSFD">★ ${(+p[3]).toFixed(1)} · ČSFD ↗</a>` : ''}</div>${filmInfo(p)}
     <div class="tg-meta">${hhmm(p[0])} – ${hhmm(p[1])} · ${dur((p[1] - p[0]) / 60)}${nx ? ` · Then ${hhmm(nx[0])} ${esc(nx[2])}` : ''}</div>
     ${st === 'now' ? `<div class="prog" style="max-width:420px;margin-top:4px"><i style="width:${Math.round((now - p[0]) / (p[1] - p[0]) * 100)}%"></i></div>` : ''}</div>
-    ${recBtn(ch, p)}${st === 'fut' ? `<button class="tg-act" data-ch="${ch.id}" data-s="${p[0]}" data-bell>⏰ Switch me at ${hhmm(p[0])}</button>` : ''}
-    <button class="tg-act go" data-watch="${ch.id}">▶ ${st === 'now' ? 'Watch' : 'Watch live'}</button>`;
+    ${recBtn(ch, p)}${st === 'fut' ? `<button class="tg-act" data-ch="${ch.id}" data-s="${p[0]}" data-bell>⏰ Switch at ${hhmm(p[0])}</button>` : ''}
+    <button class="tg-act go" data-watch="${ch.id}">▶ Watch</button>`;
 }
 $('tvg').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;

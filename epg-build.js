@@ -8,6 +8,8 @@
 // This product uses the TMDB API but is not endorsed or certified by TMDB.
 const fs = require('fs'), zlib = require('zlib'), path = require('path');
 const NOT_FILM = /zpráv|sport|dokument|děti|dět|animovan|hudb|magazín|soutěž|reality|zábav|publicist|nábožensk|vzděl/i;
+// series may be animated (Simpsonovi) or documentary — only news, sport, weather, quizzes… are skipped
+const NOT_SHOW_CAT = /zpráv|sport|počasí|soutěž|reality|publicist|nábožensk|vzděl|magazín|hudb/i;
 const NOT_SHOW = /^(zprávy|události|počasí|sport|branky|studio |hlavní zprávy|interview|teleshopping|hydepark|týden|90'|168 hodin|otázky|nedělní|showtime|noční|ranní|dobré ráno|polední|odpolední|večerní|zpravodaj|regiony|zajímavosti)/i;
 const CACHE_URL = 'https://raw.githubusercontent.com/kotyzap/4XS-IPTV-Player/epg/ratings.json';
 const FEED = 'https://epgshare01.online/epgshare01/epg_ripper_CZ1.xml.gz';
@@ -50,7 +52,7 @@ const t = s => { const m = s.match(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)\s*([+
     const year = +((m[2].match(/<date>(\d{4})/) || [])[1] || 0), cat = (m[2].match(/<category[^>]*>([^<]*)/) || [])[1] || '';
     if (year > 1900 && !/<episode-num/.test(m[2]) && e - s >= 65 * 60 && !NOT_FILM.test(cat)) films.push([p, title, year]);
     // anything else of 15+ min that isn't news / sport / weather… may be a series: rated as the whole show
-    else if (e - s >= 15 * 60 && title.length > 2 && !NOT_FILM.test(cat) && !NOT_SHOW.test(title)) shows.push([p, title]);
+    else if (e - s >= 15 * 60 && title.length > 2 && !NOT_SHOW_CAT.test(cat) && !NOT_SHOW.test(title)) shows.push([p, title]);
     (progs[id] || (progs[id] = [])).push(p);
   }
   const byName = {}; // display-name key → programmes (first feed channel wins)

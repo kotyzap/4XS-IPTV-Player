@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v3.4</title>
+<title>4XS IPTV v3.5</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -450,7 +450,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '3.4';
+const VERSION = '3.5';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -890,11 +890,12 @@ function updateBar() {
     + (ch.hevc || ch.t === 'HEVC' ? '<span class="chip hevc">HEVC</span>' : '')
     + (ch.status === 'live' ? msChip(ch.ms) : '');
   const e = epgFor(ch), cur = e?.current, p = progPct(cur);
-  $('b-now').textContent = cur ? cur.title : '● Live';
+  const rOf = t => rt(schedFor(ch).find(q => q[2] === t));   // TMDB rating of a film, from the full schedule
+  $('b-now').innerHTML = cur ? rOf(cur.title) + esc(cur.title) : '● Live';
   $('b-times').textContent = cur ? `${cur.start} – ${cur.end}` : '';
   $('b-prog').style.width = (p ?? 0) + '%';
   $('b-prog').parentElement.style.visibility = p == null ? 'hidden' : '';
-  $('b-next').innerHTML = e?.next ? `Next ${esc(e.next.start)} · ${esc(e.next.title)} <button id="b-sched">⏰ Switch me then</button>` : '';
+  $('b-next').innerHTML = e?.next ? `Next ${esc(e.next.start)} · ${rOf(e.next.title)}${esc(e.next.title)} <button id="b-sched">⏰ Switch me then</button>` : '';
   if (e?.next) $('b-sched').onclick = () => scheduleSwitch(ch, e.next.title, e.next.start);
   $('b-fav').textContent = favs.has(ch.u) ? '★' : '☆'; $('b-fav').classList.toggle('on', favs.has(ch.u));
   $('b-home').style.opacity = homeUrl === ch.u ? 1 : .45;

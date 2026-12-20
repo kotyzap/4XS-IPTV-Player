@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v3.15</title>
+<title>4XS IPTV v3.16</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -482,7 +482,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '3.15';
+const VERSION = '3.16';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -715,7 +715,7 @@ function renderListSoon() { if (!rlTimer) rlTimer = setTimeout(() => { rlTimer =
 
 // ── GUIDE ───────────────────────────────────────────────────────────────────
 const CZ = '🇨🇿 Czechia'; // built-in channels are the Czech list
-const cats = c => { const r = String(c.g || '').split(/[;|]/).map(s => s.trim()).filter(Boolean); if (!r.length) r.push('Other'); if (c.bucket === 'builtin' && !r.includes(CZ)) r.push(CZ); return r; };
+const cats = c => { const r = String(c.g || '').split(/[;|]/).map(s => s.trim()).filter(Boolean); if (!r.length) r.push('Other'); if (c.bucket === 'builtin' && !r.some(isSrc)) r.push(CZ); return r; };
 const isSrc = g => /^[\u{1F1E6}-\u{1F1FF}]{2}/u.test(g); // country chips start with a flag
 function visible() {
   const selSrc = [...catSel].filter(isSrc), selGen = [...catSel].filter(k => k !== '★' && !isSrc(k));
@@ -926,13 +926,13 @@ function updateBar() {
     + (ch.status === 'live' ? msChip(ch.ms) : '');
   const e = epgFor(ch), cur = e?.current, p = progPct(cur);
   const rOf = t => rt(schedFor(ch).find(q => q[2] === t));   // TMDB rating of a film, from the full schedule
-  $('b-now').innerHTML = (cur ? rOf(cur.title) + esc(cur.title) : '● Live') + (fsMode(ch) || (ch.dvr && ch.id === activeId && behindLive() > 45) ? `<button id="b-fs" title="Watch this programme from the start">⏮ From start</button>` : '') + barRec(ch);
+  $('b-now').innerHTML = (cur ? rOf(cur.title) + esc(cur.title) : '● Live') + (fsMode(ch) || (ch.dvr && ch.id === activeId && behindLive() > 45) ? `<button id="b-fs" title="Watch this programme from the start">${fsLabel(ch)}</button>` : '') + barRec(ch);
   $('b-fs')?.addEventListener('click', e => { e.stopPropagation(); fromStart(ch); });
   scrubState();
   $('b-rec')?.addEventListener('click', e => { e.stopPropagation(); barRecClick(ch); });
   $('b-times').textContent = cur ? `${cur.start} – ${cur.end}` : '';
-  $('b-prog').style.width = (p ?? 0) + '%';
-  $('b-prog').parentElement.style.visibility = p == null ? 'hidden' : '';
+  $('b-prog').style.width = (p ?? (ch.dvr ? 100 : 0)) + '%';
+  $('b-prog').parentElement.style.visibility = p == null && !ch.dvr ? 'hidden' : '';
   $('b-next').innerHTML = e?.next ? `Next ${esc(e.next.start)} · ${rOf(e.next.title)}${esc(e.next.title)} <button id="b-sched">⏰ Switch then</button>` : '';
   if (e?.next) $('b-sched').onclick = () => scheduleSwitch(ch, e.next.title, e.next.start);
   $('b-fav').textContent = favs.has(ch.u) ? '★' : '☆'; $('b-fav').classList.toggle('on', favs.has(ch.u));
@@ -1056,8 +1056,11 @@ async function barRecClick(ch) {
   toast(`⏺ Recording ${p ? p[2] : ch.n} on the Mac — switch channels freely`); updateBar();
 }
 // ⏮ From start: the stream's own rewind window covers the programme (TV Noe keeps 2 h), or this Mac recorded it
+// span the bar covers: the programme from the guide, or — rewindable channel with no guide (News24) — the whole rewind window
+const fsLabel = ch => barProg(ch) ? '⏮ From start' : `⏮ Back ${Math.round(ch.dvr / 60)} min`;
+function spanOf(ch) { const p = barProg(ch); if (p) return p; if (!ch.dvr) return null; const now = Date.now() / 1000; return [now - ch.dvr + 30, now]; }
 function fsMode(ch) {
-  const p = barProg(ch); if (!p) return null;
+  const p = spanOf(ch); if (!p) return null;
   const ago = Date.now() / 1000 - p[0];
   if (ago < 120) return null;                                   // only just started — nothing to rewind
   if (ch.dvr && ago + 20 < ch.dvr) return { dvr: ago };
@@ -1068,14 +1071,14 @@ function fsMode(ch) {
 // that the broadcaster still keeps; the white dot is where you are, the blue fill is live. "⏭ Live" jumps back.
 function behindLive() { const s = video.seekable; return s.length ? Math.max(0, s.end(s.length - 1) - video.currentTime) : 0; }
 function scrubState() {
-  const ch = channels.find(c => c.id === activeId), p = ch && !gridOn && ch.dvr && barProg(ch);
+  const ch = channels.find(c => c.id === activeId), p = ch && !gridOn && ch.dvr && spanOf(ch);
   const bar = $('b-pbar'); bar.classList.toggle('seek', !!p); if (!p) return;
   const now = Date.now() / 1000, at = now - behindLive();
   $('b-ph').style.left = Math.max(0, Math.min(100, (at - p[0]) / (p[1] - p[0]) * 100)) + '%';
-  const fs = $('b-fs'); if (fs) fs.textContent = behindLive() > 45 ? '⏭ Live' : '⏮ From start';
+  const fs = $('b-fs'); if (fs) fs.textContent = behindLive() > 45 ? '⏭ Live' : fsLabel(ch);
 }
 function scrubTo(e) {
-  const ch = channels.find(c => c.id === activeId), p = ch && ch.dvr && barProg(ch), s = video.seekable; if (!p || !s.length) return;
+  const ch = channels.find(c => c.id === activeId), p = ch && ch.dvr && spanOf(ch), s = video.seekable; if (!p || !s.length) return;
   const r = $('b-pbar').getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
   const now = Date.now() / 1000, t = Math.min(now, p[0] + f * (p[1] - p[0]));
   video.currentTime = Math.max(s.start(0), s.end(s.length - 1) - (now - t)); scrubState();
@@ -1092,7 +1095,7 @@ function fromStart(ch) {
   if (ch && ch.id === activeId && ch.dvr && behindLive() > 45) { const s = video.seekable; video.currentTime = s.end(s.length - 1) - 10; scrubState(); return toast(`⏭ ${ch.n} live`); }
   const m = ch && fsMode(ch); if (!m) return;
   if (m.rec) return recPlay(m.rec);
-  const seek = () => { const s = video.seekable; if (!s.length) return false; video.currentTime = Math.max(s.start(0), s.end(s.length - 1) - (Date.now() / 1000 - barProg(ch)[0])); return true; };
+  const seek = () => { const s = video.seekable; if (!s.length) return false; video.currentTime = Math.max(s.start(0), s.end(s.length - 1) - (Date.now() / 1000 - spanOf(ch)[0])); return true; };
   if (gridOn) exitGrid();
   if (activeId === ch.id && seek()) return toast(`⏮ ${ch.n} from the start`);
   play(ch.id);

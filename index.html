@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v3.8</title>
+<title>4XS IPTV v3.9</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -198,6 +198,10 @@ body.tv-open #tvg{opacity:1;transform:none;pointer-events:auto}
 .tg-p.now::before{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--p);background:rgba(37,99,235,.15)}
 .tg-p.sel{box-shadow:inset 0 0 0 2px var(--accent)} .tg-p.tiny{padding:0}
 .rt{display:inline-block;margin-right:5px;font-weight:700;color:#d97706;font-variant-numeric:tabular-nums}
+.tg-bestrow{background:color-mix(in srgb,#f59e0b 9%,transparent)}
+.tg-best{padding:10px 12px;border-bottom:1px solid var(--line,rgba(127,127,127,.2))} .tg-bh{font-size:12px;font-weight:700;color:#d97706;margin-bottom:6px}
+.tg-bi{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;padding:6px 2px;background:none;border:0;color:inherit;cursor:pointer}
+.tg-bi b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%} .tg-bi span{font-size:12px;opacity:.7}
 .tg-film{display:flex;gap:10px;margin-top:6px;align-items:flex-start} .tg-film img{width:46px;border-radius:6px;flex:none}
 .tg-ov{font-size:12px;line-height:1.4;opacity:.85;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;max-width:640px}
 .tg-tmdb{font-size:11px;opacity:.7;text-decoration:none;color:inherit} .tg-tmdb:hover{text-decoration:underline}
@@ -450,7 +454,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '3.8';
+const VERSION = '3.9';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -971,6 +975,16 @@ function openTV(view) {
 }
 function closeTV() { document.body.classList.remove('tv-open'); }
 function tvWatch(ch) { if (!ch) return; closeTV(); gridOn ? loadIntoFocused(ch) : play(ch.id); }
+function bestOf(L, now, until) {
+  const all = L.flatMap(c => schedFor(c).filter(p => p[3] >= 6.5 && p[4] && !String(p[4]).startsWith('tv') && p[1] > now && p[0] < until).map(p => [c, p]))
+    .sort((a, b) => b[1][3] - a[1][3]);
+  // one line: for every hour, the best-rated film starting in it (one already running counts for this hour);
+  // a pick is drawn only until the next pick starts, so a long film can't hide the good ones after it
+  const hr = p => Math.floor(Math.max(p[0], now) / 3600), byHour = new Map(), seen = new Set();
+  for (const [c, p] of all) if (!byHour.has(hr(p)) && !seen.has(p[2])) { byHour.set(hr(p), [c, p]); seen.add(p[2]); }
+  const pick = [...byHour.values()].sort((a, b) => a[1][0] - b[1][0]);
+  return pick.map(([c, p], i) => [c, p, Math.min(p[1], pick[i + 1] ? pick[i + 1][1][0] : p[1])]);
+}
 function renderTV(scrollToNow) {
   if (!tvOpen()) return;
   const now = Date.now() / 1000, L0 = channels.filter(c => schedFor(c).length);
@@ -987,7 +1001,10 @@ function renderTV(scrollToNow) {
   if (tvDay !== null) { renderTVDay(channels.find(c => c.id === tvDay), now); renderTVCard(); return; }
   if (!L.length) { body.innerHTML = `<div class="tg-empty">${epgSched || Object.keys(epg).length ? 'No channel in this filter has a schedule.' : 'Loading the schedule…'}</div>`; renderTVCard(); return; }
   if (tvView === 'list') {
-    body.innerHTML = `<div class="tg-list">${L.map(c => {
+    const top = L.flatMap(c => schedFor(c).filter(p => p[3] >= 6.5 && p[4] && !String(p[4]).startsWith('tv') && p[1] > now && p[0] < now + 3 * 3600).map(p => [c, p]))
+      .sort((a, b) => b[1][3] - a[1][3]).slice(0, 5);
+    body.innerHTML = `<div class="tg-list">${top.length ? `<div class="tg-best"><div class="tg-bh">★ Best rated now &amp; next</div>${top.map(([c, p]) =>
+      `<button class="tg-bi" data-day="${c.id}"><b>${rt(p)}${esc(p[2])}</b><span>${p[0] <= now ? 'now' : hhmm(p[0])} · ${esc(c.n)}</span></button>`).join('')}</div>` : ''}${L.map(c => {
       const s = schedFor(c), i = s.findIndex(p => p[0] <= now && now < p[1]), cur = s[i], nx = i >= 0 ? s[i + 1] : s.find(p => p[0] > now);
       const pc = cur ? Math.round((now - cur[0]) / (cur[1] - cur[0]) * 100) : 0;
       return `<button class="tg-nn" data-day="${c.id}"><span class="mono" style="background:${grad(c)}">${esc(mono(c.n))}</span><span style="min-width:0">
@@ -1011,9 +1028,14 @@ function renderTV(scrollToNow) {
         <span class="tg-cm2" style="min-width:0"><div class="tg-cn">${esc(c.n)}</div><div class="tg-cs${favs.has(c.u) ? ' fav' : ''}">${favs.has(c.u) ? '★ Favorite' : esc(cats(c).find(g => !isSrc(g)) || '')}</div></span></button>
         <div class="tg-tl" style="width:${W}px">${blocks}</div></div>`;
     }).join('');
+    const best = bestOf(L, now, t1), bestRow = !best.length ? '' : `<div class="tg-row tg-bestrow"><div class="tg-ch"><span class="mono" style="background:linear-gradient(135deg,#f59e0b,#d97706)">★</span>
+      <span class="tg-cm2" style="min-width:0"><div class="tg-cn">Best rated</div><div class="tg-cs">Top film each hour</div></span></div><div class="tg-tl" style="width:${W}px">${best.map(([c, p, e]) => {
+      const l = +x(p[0]), w = Math.max(3, +x(e) - l - 3), st = p[0] <= now ? 'now' : 'fut', sel = tvSel && tvSel[0] === c.id && tvSel[1] === p[0], tiny = w < 46;
+      return `<button class="tg-p ${st}${sel ? ' sel' : ''}${tiny ? ' tiny' : ''}" data-ch="${c.id}" data-s="${p[0]}" title="${hhmm(p[0])}–${hhmm(p[1])} ${esc(p[2])} · ${esc(c.n)}" style="left:${l}px;width:${w}px${st === 'now' ? `;--p:${Math.round((now - p[0]) / (p[1] - p[0]) * 100)}%` : ''}">${tiny ? '' : `<b>${rt(p)}${esc(p[2])}</b><span>${esc(c.n)} · ${hhmm(p[0])}</span>`}</button>`;
+    }).join('')}</div></div>`;
     body.innerHTML = `<div class="tg-scroll"><div class="tg-inner" style="width:calc(var(--tg-ch) + ${W}px)">
       <div class="tg-ruler"><div class="tg-corner">${L.length} channels</div><div class="tg-ticks" style="width:${W}px">${ticks}<span class="tg-pill" style="left:${x(now)}px">${hhmm(now)}</span></div></div>
-      ${rows}<div class="tg-line" style="left:calc(var(--tg-ch) + ${x(now)}px)"></div></div></div>`;
+      ${bestRow}${rows}<div class="tg-line" style="left:calc(var(--tg-ch) + ${x(now)}px)"></div></div></div>`;
     const sc = body.querySelector('.tg-scroll');
     if (scrollToNow || wasView !== 'grid') sc.scrollLeft = Math.max(0, +x(now) - 0.15 * (sc.clientWidth - parseFloat(getComputedStyle($('tvg')).getPropertyValue('--tg-ch'))));
     else { sc.scrollLeft = sx; sc.scrollTop = sy; }

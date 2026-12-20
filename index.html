@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v4.6</title>
+<title>4XS IPTV v4.7</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -205,6 +205,11 @@ body.tv-open #tvg{opacity:1;transform:none;pointer-events:auto}
 .tg-tick{position:absolute;top:0;bottom:0;border-left:1px solid var(--muted);padding-left:6px;font-size:12px;font-weight:600;color:var(--text2);display:flex;align-items:center;font-variant-numeric:tabular-nums}
 .tg-pill{position:absolute;top:4px;transform:translateX(-50%);height:22px;padding:0 8px;border-radius:999px;background:var(--dead);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;z-index:1}
 .tg-line{position:absolute;top:30px;bottom:0;width:2px;margin-left:-1px;background:var(--dead);z-index:1;pointer-events:none}
+/* timeline scrolled away from now: an arrow on that side brings it back */
+.tg-tonow{position:absolute;top:50%;z-index:6;height:44px;padding:0 14px;border-radius:999px;background:var(--dead);color:#fff;font-weight:700;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.25);display:none}
+.tg-tonow[data-side=l]{display:block;left:calc(var(--tg-ch) + 26px)} .tg-tonow[data-side=l]::before{content:'‹ Now'}
+.tg-tonow[data-side=r]{display:block;right:26px} .tg-tonow[data-side=r]::before{content:'Now ›'}
+html[lang=cs] .tg-tonow[data-side=l]::before{content:'‹ Teď'} html[lang=cs] .tg-tonow[data-side=r]::before{content:'Teď ›'}
 .tg-row{display:flex;height:var(--tg-row)}
 .tg-ch{position:sticky;left:0;z-index:2;flex:none;width:var(--tg-ch);display:grid;grid-template-columns:24px 40px 1fr;gap:10px;align-items:center;padding:0 10px 0 6px;background:var(--tg-solid);text-align:left}
 .tg-ch:hover .tg-cn{color:var(--accent)}
@@ -458,6 +463,7 @@ body.settings-open #settings{transform:none}
 
   <div id="recp" hidden><video id="recv" controls playsinline></video><div class="recp-bar"><b id="recp-t"></b><button id="recp-x" title="Close (Esc)">✕</button></div></div>
   <section id="tvg" class="glass" aria-label="TV guide">
+    <button class="tg-tonow" id="tg-tonow" title="Back to now" data-side=""></button>
     <div class="tg-head">
       <button class="tg-b" id="tg-back" title="Back to the channel list">‹ Channels</button>
       <b class="tg-title">TV guide</b><span class="tg-day" id="tg-day"></span>
@@ -522,7 +528,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '4.6';
+const VERSION = '4.7';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -1402,6 +1408,7 @@ function bestOf(L, now, until) {
 }
 function renderTV(scrollToNow) {
   if (!tvOpen()) return;
+  $('tg-tonow').dataset.side = '';   // the timeline sets it again below
   const now = Date.now() / 1000, L0 = channels.filter(c => schedFor(c).length);
   // chips: All · ★ · genres that have a schedule
   const gm = new Map(); L0.forEach(c => cats(c).filter(g => !isSrc(g)).forEach(g => gm.set(g, (gm.get(g) || 0) + 1)));
@@ -1473,6 +1480,9 @@ function renderTV(scrollToNow) {
     const sc = body.querySelector('.tg-scroll');
     if (scrollToNow || wasView !== 'grid') sc.scrollLeft = Math.max(0, +x(now) - 0.15 * (sc.clientWidth - parseFloat(getComputedStyle($('tvg')).getPropertyValue('--tg-ch'))));
     else { sc.scrollLeft = sx; sc.scrollTop = sy; }
+    const nowPx = +x(now), chW = parseFloat(getComputedStyle($('tvg')).getPropertyValue('--tg-ch')) || 0;
+    const side = () => { $('tg-tonow').dataset.side = nowPx < sc.scrollLeft ? 'l' : nowPx > sc.scrollLeft + sc.clientWidth - chW ? 'r' : ''; };
+    sc.addEventListener('scroll', side, { passive: true }); side();
   }
   body.dataset.v = tvView;
   if (tvView === 'list' && wasView === 'list') body.querySelector('.tg-list').scrollTop = sy;
@@ -1575,6 +1585,7 @@ $('tg-close').onclick = closeTV;
 $('tg-back').onclick = () => { closeTV(); openGuide(); };
 $('tg-rec').onclick = () => { tvDay = null; tvView = 'rec'; recLoad().then(() => renderTV()); };
 $('tg-now').onclick = () => { tvDay = null; tvView = 'grid'; renderTV(true); };
+$('tg-tonow').onclick = () => $('tg-now').click();
 $('g-tv').onclick = () => openTV();
 $('tg-cats').addEventListener('wheel', e => { const el = e.currentTarget; if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) { el.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
 addEventListener('resize', () => { if (tvOpen()) renderTV(); });

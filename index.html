@@ -199,7 +199,9 @@ body.tv-open #tvg{opacity:1;transform:none;pointer-events:auto}
 .tg-p.sel{box-shadow:inset 0 0 0 2px var(--accent)} .tg-p.tiny{padding:0}
 .rt{display:inline-block;margin-right:5px;font-weight:700;color:#d97706;font-variant-numeric:tabular-nums}
 .tg-bestrow{position:sticky;top:30px;z-index:3;background:var(--tg-solid);border-bottom:1px solid var(--muted)}
-.tg-btl{cursor:crosshair} .tg-bs{position:absolute;border-radius:3px;background:#f59e0b;pointer-events:none}
+.tg-bestrow{height:calc(var(--tg-row) * 1.6)} .tg-btl{cursor:crosshair}
+.tg-bs{position:absolute;border-radius:5px;pointer-events:none;font:600 11px/1 system-ui;font-style:normal;color:#fff;padding:0 6px;display:flex;align-items:center;gap:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tg-bs em{font-style:normal;font-weight:800}
 #tg-bpop{position:fixed;z-index:50;width:280px;max-height:320px;overflow:auto;padding:6px;border-radius:12px;background:var(--tg-solid);box-shadow:0 8px 28px rgba(0,0,0,.25);border:1px solid var(--muted)}
 #tg-bpop[hidden]{display:none} .tg-bph{font-size:11px;font-weight:700;color:#d97706;padding:4px 8px}
 #tg-bpop button{display:flex;flex-direction:column;align-items:flex-start;width:100%;padding:6px 8px;border-radius:8px;text-align:left;background:none;border:0;color:inherit;cursor:pointer}
@@ -984,9 +986,13 @@ function tvWatch(ch) { if (!ch) return; closeTV(); gridOn ? loadIntoFocused(ch) 
 function bestOf(L, now, until) {
   const seen = new Set(), all = L.flatMap(c => schedFor(c).filter(p => p[3] >= 6.5 && p[4] && !String(p[4]).startsWith('tv') && p[1] > now && p[0] < until).map(p => [c, p]))
     .filter(([, p]) => !seen.has(p[2] + p[0]) && seen.add(p[2] + p[0])).sort((a, b) => a[1][0] - b[1][0] || b[1][3] - a[1][3]);
-  const ends = [];   // stripes: each film goes to the first lane that is free when it starts
-  for (const f of all) { let i = ends.findIndex(e => e <= f[1][0]); if (i < 0) i = ends.push(0) - 1; ends[i] = f[1][1]; f[2] = i; }
-  return { all, lanes: ends.length };
+  // max 4 stripes; the higher rating gets the stripe first, the rest still show in the hover list
+  const lanes = [[], [], [], []];
+  for (const f of [...all].sort((a, b) => b[1][3] - a[1][3])) {
+    const i = lanes.findIndex(l => !l.some(q => f[1][0] < q[1] && q[0] < f[1][1]));
+    f[2] = i; if (i >= 0) lanes[i].push(f[1]);
+  }
+  return { all, lanes: lanes.filter(l => l.length).length };
 }
 function renderTV(scrollToNow) {
   if (!tvOpen()) return;
@@ -1035,7 +1041,7 @@ function renderTV(scrollToNow) {
     const bestRow = !B.all.length ? '' : `<div class="tg-row tg-bestrow"><div class="tg-ch"><span class="r-num"></span><span class="mono" style="background:linear-gradient(135deg,#f59e0b,#d97706)">★</span>
       <span class="tg-cm2" style="min-width:0"><div class="tg-cn">Best rated</div><div class="tg-cs">Hover · ${B.all.length} films</div></span></div><div class="tg-tl tg-btl" data-t0="${t0}" data-pps="${pps}" style="width:${W}px">${B.all.map(([c, p, ln]) => {
       const l = +x(p[0]), w = Math.max(3, +x(p[1]) - l - 2), o = Math.min(1, Math.max(.3, (p[3] - 6) / 2.2));
-      return `<i class="tg-bs" style="left:${l}px;width:${w}px;top:calc(5px + ${ln} * (100% - 10px) / ${n});height:calc((100% - 10px) / ${n} - 2px);opacity:${o.toFixed(2)}"></i>`;
+        return ln < 0 ? '' : `<i class="tg-bs" style="left:${l}px;width:${w}px;top:calc(4px + ${ln} * (100% - 8px) / ${n});height:calc((100% - 8px) / ${n} - 3px);background:${p[3] >= 8 ? '#c2410c' : p[3] >= 7.2 ? '#d97706' : '#e5a01a'}">${w > 60 ? `<em>★${p[3].toFixed(1)}</em> ${esc(p[2])}` : ''}</i>`;
     }).join('')}</div></div>`;
     tvBest = B.all;
     body.innerHTML = `<div class="tg-scroll"><div class="tg-inner" style="width:calc(var(--tg-ch) + ${W}px)">

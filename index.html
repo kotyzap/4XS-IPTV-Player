@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v4.8</title>
+<title>4XS IPTV v4.9</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -529,7 +529,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '4.8';
+const VERSION = '4.9';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -781,7 +781,11 @@ const WORLD_EPG = { cnninternational: 'cnninternational', cnninternationaleurope
   dw: 'deutschewelle', dwenglish: 'deutschewelle', deutschewelle: 'deutschewelle', nhkworld: 'nhkworldtv', nhkworldjapan: 'nhkworldtv', nhkworldtv: 'nhkworldtv',
   bloomberg: 'bloomberg', bloombergtv: 'bloomberg', cnbceurope: 'cnbceurope', trtworld: 'trtworld', cgtn: 'cgtnenglish', cgtnenglish: 'cgtnenglish',
   arirang: 'arirang', arirangtv: 'arirang', kbsworld: 'kbsworld', newsmax: 'newsmaxtv', newsmaxtv: 'newsmaxtv' };
-const epgKeyFor = ch => ch.bucket === 'iptvorg' && !String(ch.src).startsWith('cz') ? WORLD_EPG[epgKey(ch.n)] : epgKey(ch.n);
+// Foreign = an iptv-org list from another country, or any channel flagged with a country other than 🇨🇿/🇸🇰
+// (e.g. Australia's News24 in channels.js would otherwise get the Polish News24 programme).
+const foreignCh = ch => (ch.bucket === 'iptvorg' && !String(ch.src).startsWith('cz'))
+  || String(ch.g || '').split(/[;|]/).some(g => isSrc(g.trim()) && !/^(🇨🇿|🇸🇰)/u.test(g.trim()));
+const epgKeyFor = ch => foreignCh(ch) ? WORLD_EPG[epgKey(ch.n)] : epgKey(ch.n);
 const epgFor = ch => { const k = epgKeyFor(ch); return k ? epg[k] : undefined; };
 function hm(s) { const [h, m] = String(s).split(':').map(Number); const d = new Date(); d.setHours(h, m, 0, 0); return d; }
 function progPct(cur) {

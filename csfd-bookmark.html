@@ -36,13 +36,14 @@ function csfdTips() {
   const parse = (html, d) => {
     const doc = new DOMParser().parseFromString(html, 'text/html'), base = new Date(); base.setHours(0, 0, 0, 0); base.setDate(base.getDate() + d);
     for (const a of doc.querySelectorAll('article')) {
-      const t = a.querySelector('.film-title-name'), m = a.textContent.match(/(\d\d):(\d\d)\s*-\s*(\d\d):(\d\d)\s*na\s+([^\n]+)/);
+      const t = a.querySelector('.film-title-name'), m = a.textContent.match(/(\d{1,2}):(\d\d)\s*([AP]M)?\s*-\s*(\d{1,2}):(\d\d)\s*([AP]M)?\s*(?:na|on)\s+([^\n]+)/i);   // Czech 20:00 - 22:15 na ČT2 · English 08:00 PM - 10:15 PM on ČT2
       if (!t || !m) continue;
-      const s = new Date(base); s.setHours(+m[1], +m[2]); const e = new Date(base); e.setHours(+m[3], +m[4]); if (e <= s) e.setDate(e.getDate() + 1);
+      const h24 = (h, ap) => (ap ? (+h % 12) + (/p/i.test(ap) ? 12 : 0) : +h);
+      const s = new Date(base); s.setHours(h24(m[1], m[3]), +m[2]); const e = new Date(base); e.setHours(h24(m[4], m[6]), +m[5]); if (e <= s) e.setDate(e.getDate() + 1);
       const ic = a.querySelector('h3 i.icon'), r = ic ? (['red', 'blue', 'grey', 'gray'].find(c => ic.classList.contains(c)) || '') : '';
       const txt = el => (el ? el.textContent : '').replace(/\s+/g, ' ').trim();
-      tips.push({ s: s / 1000, e: e / 1000, t: txt(t), y: txt(a.querySelector('.film-title-info .info')), c: m[5].trim(), r, u: t.getAttribute('href') || '',
-        g: txt(a.querySelector('.film-origins-genres')), d: txt(a.querySelector('.p-tvtips-2row')).replace(/\s*(více|zobrazit více)\s*$/i, '') });
+      tips.push({ s: s / 1000, e: e / 1000, t: txt(t), y: txt(a.querySelector('.film-title-info .info')), c: m[7].trim(), r, u: t.getAttribute('href') || '',
+        g: txt(a.querySelector('.film-origins-genres')), d: txt(a.querySelector('.p-tvtips-2row')).replace(/\s*(více|zobrazit více|more)\s*$/i, '') });
     }
   };
   // ČSFD % lives only on each film's page: look up the films the TV doesn't know yet (or not for 2 weeks), one by one, max 40

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v4.26</title>
+<title>4XS IPTV v4.27</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -532,7 +532,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '4.26';
+const VERSION = '4.27';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -1272,7 +1272,8 @@ let bestN = LS.get('iptv-best', 5);   // Best rated row: top 1/3/5/10 stripes (d
 function schedFor(ch) {
   if (epgSched) {
     const k = epgKeyFor(ch), l = (k && epgSched.ch[k]) || [];
-    return l.map((p, i) => l[i + 1] && l[i + 1][0] < p[1] ? [p[0], l[i + 1][0], p[2], p[3], p[4]] : p).filter(p => p[1] > p[0]);   // overlaps: cut at the next start
+    return l.map((p, i) => l[i + 1] && l[i + 1][0] < p[1] ? [p[0], l[i + 1][0], p[2], p[3], p[4]] : p).filter(p => p[1] > p[0])   // overlaps: cut at the next start
+      .map(p => (p.cn = ch.n, p));   // the channel's name rides along (ČSFD tips match by channel + time too)
   }
   const e = epgFor(ch), out = [];                      // local fallback: /epg only knows now + next
   const ts = s => hm(s).getTime() / 1000;
@@ -1303,7 +1304,10 @@ const rt = p => csfdBadge(p) || (p && p[3] ? `<span class="csfd-tip tmdb${csfdCl
 // ČSFD TV tips (local app only): saved by the "ČSFD tips → 4XS IPTV" bookmark clicked on csfd.cz (see csfd-bookmark.html).
 // A programme matches a tip when the title is the same and it starts within 20 min of it.
 const csfdNorm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-const csfdTip = p => p && csfdTips.length ? csfdTips.find(t => Math.abs(t.s - p[0]) < 1200 && csfdNorm(t.t) === csfdNorm(p[2])) : null;
+// same title within 20 min — or (ČSFD in English shows English titles) same channel within 5 min
+const chKey = n => csfdNorm(n).replace(/ /g, '');
+const csfdTip = p => p && csfdTips.length ? csfdTips.find(t => Math.abs(t.s - p[0]) < 1200 && csfdNorm(t.t) === csfdNorm(p[2]))
+  || (p.cn && csfdTips.find(t => t.c && Math.abs(t.s - p[0]) <= 300 && chKey(t.c) === chKey(p.cn))) : null;   // p.cn: set by schedFor
 const csfdPct = t => t && csfdFilms[t.u] ? csfdFilms[t.u].p : null;
 const csfdCls = (t, pc) => pc != null ? (pc >= 70 ? ' red' : pc >= 30 ? ' blue' : '') : t.r === 'red' ? ' red' : '';   // ČSFD colours: red ≥ 70 %, blue 30–69 %
 // only with a number — a tip whose rating isn't known yet falls back to TMDB instead of a bare "ČSFD" label

@@ -1068,7 +1068,7 @@ let nowWatching = null, deckEpg = null, deckEpgAt = 0;
 // One programme for the deck: times, title, rating, REC state, and film details (year, genres, Czech overview) when known
 function deckProg(ch, p) {
   const r = recs.find(x => x.u === ch.u && x.start === p[0]), f = p[4] && deckEpg && deckEpg.films ? deckEpg.films[p[4]] : null;
-  const c = csfdFor(p);   // ČSFD (from the bookmark) wins over TMDB, like in the player
+  const c = csfdFor(p, ch);   // ČSFD (from the bookmark) wins over TMDB, like in the player
   return { s: p[0], e: p[1], t: p[2], r: p[3] || null, rec: r ? r.state : null, id: r ? r.id : null,
     ...(f ? { y: f.y || null, g: f.g || [], o: f.o || '' } : {}),
     ...(c ? { c: c.pct, ...(c.tip.d ? { o: c.tip.d } : {}), ...(c.tip.y ? { y: +c.tip.y || null } : {}) } : {}) };
@@ -1076,9 +1076,11 @@ function deckProg(ch, p) {
 // ČSFD tip for a programme: same title, starting within 20 min (csfd.json, re-read at most every minute)
 let csfdCache = null, csfdAt = 0;
 const csfdNorm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-function csfdFor(p) {
+function csfdFor(p, ch) {
   if (Date.now() - csfdAt > 60e3) { csfdAt = Date.now(); try { csfdCache = JSON.parse(fs.readFileSync(path.join(__dirname, 'csfd.json'), 'utf8')); } catch { csfdCache = null; } }
-  const tip = csfdCache?.tips?.find(t => Math.abs(t.s - p[0]) < 1200 && csfdNorm(t.t) === csfdNorm(p[2]));
+  const ck = n => csfdNorm(n).replace(/ /g, '');   // same title within 20 min — or same channel within 5 min (ČSFD in English has English titles)
+  const tip = csfdCache?.tips?.find(t => Math.abs(t.s - p[0]) < 1200 && csfdNorm(t.t) === csfdNorm(p[2]))
+    || (ch && csfdCache?.tips?.find(t => t.c && Math.abs(t.s - p[0]) <= 300 && ck(t.c) === ck(ch.n)));
   const pct = tip && csfdCache.films?.[tip.u]?.p;
   return tip ? { tip, pct: pct ?? null } : null;
 }

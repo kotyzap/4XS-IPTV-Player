@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v3.26</title>
+<title>4XS IPTV v3.27</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -107,7 +107,7 @@ body.idle #top{transform:translateY(-12px)}
 .up-r b{width:46px;font-variant-numeric:tabular-nums} .up-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .up-t small{font-size:12px;opacity:.6;margin-left:8px}
 .up-r i{font-style:normal;font-size:12px;opacity:.6;white-space:nowrap}
-.up-r button{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px} .up-r button[data-uprec]{color:#dc2626} .up-r button[data-uprec].on{background:#dc2626;color:#fff}
+.up-r button{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px} .up-r button[data-uprec]{color:#dc2626;border:1.5px solid #dc2626} .up-r button[data-uprec].on{background:#dc2626;color:#fff}
 .up-all{align-self:flex-end;font-size:12px;font-weight:700;color:var(--accent);padding:4px 8px}
 #b-day.on{background:var(--accent);color:#fff;border-radius:50%}
 #b-num{min-width:64px;height:64px;border-radius:18px;display:flex;align-items:center;justify-content:center;
@@ -130,8 +130,8 @@ body.idle #top{transform:translateY(-12px)}
 #b-next button{color:var(--accent);font-weight:600;font-size:12px;margin-left:6px}
 #b-fs{color:var(--accent);font-weight:700;font-size:12px;margin-left:8px;vertical-align:middle}
 .r-fs{color:var(--accent);font-size:11px;margin-right:4px;padding:0 2px}
-#b-next #b-nrec{color:#dc2626} #b-next #b-nrec.on{background:#dc2626;color:#fff;border-radius:999px;padding:1px 7px}
-#b-rec{color:#dc2626;font-weight:700;font-size:12px;margin-left:8px;vertical-align:middle} #b-rec.on{background:#dc2626;color:#fff;border-radius:999px;padding:2px 8px}
+#b-next #b-nrec{color:#dc2626;border:1.5px solid #dc2626;border-radius:999px;padding:1px 8px} #b-next #b-nrec.on{background:#dc2626;color:#fff}
+#b-rec{color:#dc2626;font-weight:700;font-size:12px;margin-left:8px;vertical-align:middle;border:1.5px solid #dc2626;border-radius:999px;padding:2px 9px} #b-rec.on{background:#dc2626;color:#fff}
 .b-actions{display:flex;gap:4px}
 .b-actions .ib{width:40px;height:40px;font-size:18px}
 #b-fav.on{color:#f59e0b}
@@ -502,7 +502,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '3.26';
+const VERSION = '3.27';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -992,7 +992,7 @@ function renderUp() {
   const now = Date.now() / 1000, L = schedFor(ch).filter(p => p[1] > now).slice(0, 6);
   box.innerHTML = (L.length ? L.map(p => { const on = p[0] <= now, r = IS_LOCAL && !ch.kind && recOf(ch, p);
     return `<div class="up-r${on ? ' now' : ''}"><b>${on ? 'Now' : hhmm(p[0])}</b><span class="up-t">${rt(p)}${esc(p[2])}${upInfo(p)}</span><i>${dur((p[1] - p[0]) / 60)}</i>
-      ${on ? '' : `<button data-upsw="${p[0]}" title="Switch to ${esc(ch.n)} when it starts">⏰</button>`}${IS_LOCAL && !ch.kind ? `<button data-uprec="${p[0]}" class="${r ? 'on' : ''}" title="${r ? 'Cancel recording' : 'Record on the Mac'}">${r ? '● REC' : on ? '⏺ REC now' : '⏺ REC'}</button>` : ''}</div>`; }).join('')
+      ${on ? '' : `<button data-upsw="${p[0]}" title="Switch to ${esc(ch.n)} when it starts">⏰</button>`}${IS_LOCAL && !ch.kind ? `<button data-uprec="${p[0]}" class="${r ? 'on' : ''}" title="${r ? 'Cancel recording' : 'Record on the Mac'}">${r ? '● REC' : on ? '⏺ REC NOW' : '⏺ REC'}</button>` : ''}</div>`; }).join('')
     : '<div class="up-r"><span class="up-t">No schedule for this channel.</span></div>')
     + `<button class="up-all" data-upall>Whole day in the TV guide ›</button>`;
 }
@@ -1097,7 +1097,7 @@ function recBtn(c, p) {
   if (!IS_LOCAL || p[1] <= Date.now() / 1000) return '';
   const r = recOf(c, p);
   return r ? `<button class="tg-act rec on" data-unrec="${esc(r.id)}" title="Cancel this recording">⏺ ${r.state === 'recording' ? 'Recording' : 'Scheduled'} ✕</button>`
-           : `<button class="tg-act rec" data-rec="${c.id}" data-s="${p[0]}" title="Record on this Mac">${p[0] <= Date.now() / 1000 ? '⏺ REC now' : '⏺ REC'}</button>`;
+           : `<button class="tg-act rec" data-rec="${c.id}" data-s="${p[0]}" title="Record on this Mac">${p[0] <= Date.now() / 1000 ? '⏺ REC NOW' : '⏺ REC'}</button>`;
 }
 async function recAdd(c, p) {
   const r = await fetch('/rec', { method: 'POST', body: JSON.stringify({ u: c.u, n: c.n, title: p[2], start: p[0], end: p[1], r: p[3] || null, f: p[4] || null }) });
@@ -1122,7 +1122,7 @@ function barProg(ch) { const now = Date.now() / 1000; return schedFor(ch).find(p
 function barRec(ch) {
   if (!IS_LOCAL || ch.kind) return '';
   const p = barProg(ch), r = p ? recOf(ch, p) : recList.find(x => x.u === ch.u && x.state === 'recording');
-  return r ? `<button id="b-rec" class="on" title="Stop and keep what's recorded">● REC ✕</button>` : `<button id="b-rec" title="Start recording now on the Mac — then switch channels freely">⏺ REC now</button>`;
+  return r ? `<button id="b-rec" class="on" title="Stop and keep what's recorded">● REC ✕</button>` : `<button id="b-rec" title="Start recording now on the Mac — then switch channels freely">⏺ REC NOW</button>`;
 }
 async function barRecClick(ch) {
   const p = barProg(ch), r = p ? recOf(ch, p) : recList.find(x => x.u === ch.u && x.state === 'recording');

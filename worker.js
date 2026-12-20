@@ -119,16 +119,19 @@ async function accessEmail(req, env) {
 // Watch minutes from the private player's once-a-minute heartbeat (who + channels on screen).
 const hbAgg = new Map();
 async function heartbeat(req, env, ctx, who) {
+  const geo = { cc: req.cf?.country, city: req.cf?.city };
   let ch = []; try { ch = (await req.json()).ch; } catch {}
   ch = (Array.isArray(ch) ? ch : []).slice(0, 18).map(s => String(s).slice(0, 60));
   const day = new Date().toISOString().slice(0, 10);
-  let a = hbAgg.get(day); if (!a) { a = { who: {}, ch: {}, at: Date.now() }; hbAgg.set(day, a); }
+  let a = hbAgg.get(day); if (!a) { a = { who: {}, ch: {}, geo: {}, at: Date.now() }; hbAgg.set(day, a); }
+  if (geo.cc) a.geo[who] = geo;
   if (ch.length) { a.who[who] = (a.who[who] || 0) + 1; for (const c of ch) a.ch[c] = (a.ch[c] || 0) + 1; }
   if (Date.now() - a.at > 600e3) {
-    const add = { who: a.who, ch: a.ch }; a.who = {}; a.ch = {}; a.at = Date.now();
+    const add = { who: a.who, ch: a.ch, geo: a.geo }; a.who = {}; a.ch = {}; a.geo = {}; a.at = Date.now();
     ctx.waitUntil((async () => {
       const k = 'watch:' + day, cur = await env.PRIVATE.get(k, { type: 'json' }) || { who: {}, ch: {} };
       for (const f of ['who', 'ch']) for (const [n, v] of Object.entries(add[f])) cur[f][n] = (cur[f][n] || 0) + v;
+      cur.geo = { ...cur.geo, ...add.geo };
       await env.PRIVATE.put(k, JSON.stringify(cur), { expirationTtl: 9 * 86400 });
     })());
   }

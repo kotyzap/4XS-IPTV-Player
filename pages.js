@@ -91,19 +91,23 @@ const freeBox = f => `<h2>Free today <small style="font-weight:400;color:var(--m
   ? '<p>Your Mac (watch.4xs.dev) is not answering.</p>'
   : [...Object.entries(f.local || {}).map(([n, v]) => [n, typeof v === 'object' ? v : { requests: +v || 0 }]).sort((a, b) => b[1].requests - a[1].requests),
       ['⌚ Apple Watch (via your Mac)', { requests: f.watch || 0 }]].map(([n, v]) =>
-      `<div class="row"><div><b>${esc(n)}</b>${v.minutes ? `<small>${hm(v.minutes)} watched</small>` : ''}</div><b style="font-variant-numeric:tabular-nums">${(+v.requests || 0).toLocaleString('en')}</b></div>`).join('')
+      `<div class="row"><div><b>${esc(n)}</b>${(v.minutes || v.cc) ? `<small>${[where(v), v.minutes ? hm(v.minutes) + ' watched' : ''].filter(Boolean).join(' · ')}</small>` : ''}</div><b style="font-variant-numeric:tabular-nums">${(+v.requests || 0).toLocaleString('en')}</b></div>`).join('')
     + `<small style="color:var(--muted)">Local apps report every 10 min — add <code>"reportAs": "Name"</code> to their config.json.</small>`);
+// Country (flag + name) and city, from Cloudflare's view of where the request came from (approximate, by IP).
+const flag = cc => /^[A-Z]{2}$/.test(cc || '') ? String.fromCodePoint(...[...cc].map(c => 127397 + c.charCodeAt(0))) : '';
+const cname = cc => { try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(cc); } catch { return cc; } };
+const where = g => g?.cc && flag(g.cc) ? `${flag(g.cc)} ${esc(g.city ? g.city + ', ' : '')}${esc(cname(g.cc))}` : '';
 const hm = m => m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
 // Watching today: private player (Cloudflare) + local apps (free), minutes per person and per channel (tile-minutes).
 const watchBox = (w, free) => {
-  const who = Object.entries(w.who || {}).map(([n, m]) => [n, m, '']), ch = { ...(w.ch || {}) };
+  const who = Object.entries(w.who || {}).map(([n, m]) => [n, m, '', w.geo?.[n]]), ch = { ...(w.ch || {}) };
   for (const [n, v] of Object.entries(free?.local || {})) if (typeof v === 'object' && v.minutes) {
-    who.push([n, v.minutes, 'local']); for (const [c, m] of Object.entries(v.ch || {})) ch[c] = (ch[c] || 0) + m;
+    who.push([n, v.minutes, 'local', v]); for (const [c, m] of Object.entries(v.ch || {})) ch[c] = (ch[c] || 0) + m;
   }
   who.sort((a, b) => b[1] - a[1]);
   const top = Object.entries(ch).sort((a, b) => b[1] - a[1]), max = top[0]?.[1] || 1, total = who.reduce((s, x) => s + x[1], 0);
   return `<h2>Watching today <small style="font-weight:400;color:var(--muted)">· ${hm(total)} in all, updated every ~10 min</small></h2>` + (!total ? '<p>Nothing watched yet today.</p>' :
-    who.map(([n, m, k]) => `<div class="row"><div><b>${esc(n)}</b>${k ? `<small>local app · free</small>` : '<small>via Cloudflare</small>'}</div><b style="font-variant-numeric:tabular-nums">${hm(m)}</b></div>`).join('')
+    who.map(([n, m, k, g]) => `<div class="row"><div><b>${esc(n)}</b><small>${[k ? 'local app · free' : 'via Cloudflare', where(g)].filter(Boolean).join(' · ')}</small></div><b style="font-variant-numeric:tabular-nums">${hm(m)}</b></div>`).join('')
     + `<div class="tc">${top.map(([c, m], i) => `<div class="tr" data-i="${i}"><span class="tn">${i + 1}. ${esc(c)}</span><span class="tb"><i style="width:${(m / max * 100).toFixed(1)}%"></i></span><span class="tm">${hm(m)}</span></div>`).join('')}
 <div class="pg"${top.length > 10 ? '' : ' hidden'}><button type="button" data-d="-1">‹</button><span></span><button type="button" data-d="1">›</button></div></div>
 <script>(()=>{const r=document.currentScript.previousElementSibling,rows=[...r.querySelectorAll('.tr')],n=Math.ceil(rows.length/10);let p=0;
@@ -117,9 +121,9 @@ const stats = ({ usage, budget, watching }) => `<div class="dash">
 <div>${usage?.history?.length ? `<h2>Last 7 days <small style="font-weight:400;color:var(--muted)">· Worker requests per day (UTC)</small></h2>` + history(usage.history) : ''}</div>
 <div>${watchBox(watching || {}, usage?.free)}</div>
 <div>${usage && !usage.error ? freeBox(usage.free) : ''}</div></div>`;
-const manage = ({ invites, people, cap }) => `
+const manage = ({ invites, people, cap, watching }) => `
 <h2>People</h2>${people.length ? people.map(p => `
-<div class="row"><div><b>${esc(p.label)}</b><small>${p.devices} device${p.devices > 1 ? 's' : ''} · since ${esc(p.created)} · today ${p.usedToday.toLocaleString('en')} / ${cap.toLocaleString('en')}</small></div>
+<div class="row"><div><b>${esc(p.label)}</b><small>${where(watching?.geo?.[p.label]) ? where(watching.geo[p.label]) + ' · ' : ''}${p.devices} device${p.devices > 1 ? 's' : ''} · since ${esc(p.created)} · today ${p.usedToday.toLocaleString('en')} / ${cap.toLocaleString('en')}</small></div>
 <form method="post" onsubmit="return confirm('Remove this person? Their devices stop working within ~5 minutes.')"><input type="hidden" name="act" value="remove"><input type="hidden" name="user" value="${esc(p.userId)}"><button class="sm">Remove</button></form></div>`).join('') : '<p>Nobody has set up a device yet.</p>'}
 <h2>Pending invites</h2>${invites.length ? invites.map(v => `
 <div class="row"><div><b>${esc(v.label || '—')}</b><small>expires ${esc(v.expires)}</small></div>

@@ -83,7 +83,11 @@ http.createServer(async (req, res) => {
             // keep the highest count seen today, so a restarted local app doesn't wipe its earlier numbers
             const old = typeof u.local[name] === 'object' ? u.local[name] : { requests: +u.local[name] || 0, minutes: 0, ch: {} };
             for (const [k, v] of Object.entries(old.ch || {})) ch[k] = Math.max(ch[k] || 0, v);
-            u.local[name] = { requests: Math.max(old.requests, n), minutes: Math.max(old.minutes || 0, clamp(r.minutes)), ch };
+            // where the report came from: Cloudflare (tunnel) adds the visitor's country, and the city if location headers are on
+            const cc = String(req.headers['cf-ipcountry'] || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2);
+            const city = decodeURIComponent(String(req.headers['cf-ipcity'] || '')).replace(/[<>&"]/g, '').slice(0, 40);
+            u.local[name] = { requests: Math.max(old.requests, n), minutes: Math.max(old.minutes || 0, clamp(r.minutes)), ch,
+              cc: (cc && cc !== 'XX' && cc !== 'T1') ? cc : old.cc, city: city || old.city };
           }
           saveUsage();
         }

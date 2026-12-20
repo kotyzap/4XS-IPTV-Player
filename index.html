@@ -563,7 +563,8 @@ function epgNow() { // schedule → { key: { current, next } } — same shape as
 }
 async function fetchEPG() {
   try {
-    if (Date.now() - epgSchedTs > 30 * 60e3) { const r = await fetch(EPG_URL, { cache: 'no-cache' }); if (r.ok) { epgSched = await r.json(); epgSchedTs = Date.now(); } }
+    // every 15 min; the ?t= changes every 5 min so GitHub's CDN can't hand out an older copy (it caches ~5 min)
+    if (Date.now() - epgSchedTs > 15 * 60e3) { const r = await fetch(EPG_URL + '?t=' + Math.floor(Date.now() / 300e3), { cache: 'no-cache' }); if (r.ok) { epgSched = await r.json(); epgSchedTs = Date.now(); } }
   } catch {}
   try {
     if (epgSched) epg = epgNow();

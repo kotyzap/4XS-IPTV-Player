@@ -1,5 +1,5 @@
 // "Get ČSFD" (popup button) — runs in the csfd.cz tab you have open, only when you click it: reads ČSFD's TV tips for
-// today, +1 and +2 days, the red (70 %+) titles of the TV programme page for tonight and tomorrow, and each new
+// today, +1 and +2 days, every film on the TV programme page for tonight and tomorrow, and each new
 // film's rating (one page at a time, 0.7 s apart, max 80; known films are kept
 // for 2 weeks), saves them for the extension player and hands them to the Mac app if it runs. Same as the bookmark.
 (async () => {
@@ -28,7 +28,7 @@
       }
     };
     await Promise.all([0, 1, 2].map((d) => fetch('/televize/' + (d ? '?day=' + d : ''), { credentials: 'include' }).then((r) => r.text()).then((h) => parse(h, d))));
-    // plus the red (top rated, 70 %+) titles of the TV programme page — tonight and tomorrow evening, the channels ČSFD shows there
+    // plus every film of the TV programme page — tonight and tomorrow evening, the channels ČSFD shows there
     const red = (html, d) => {
       const doc = new DOMParser().parseFromString(html, 'text/html'), names = {};
       for (const el of doc.querySelectorAll('[data-id]:not(.channel)')) names[el.dataset.id] ??= txt(el);   // channel id → name (header)
@@ -42,8 +42,9 @@
         }
         items.forEach(({ pr, s }, i) => {
           const t = pr.querySelector('.film-title-name'), ic = pr.querySelector('i.icon-rounded-square');
-          if (!t || !ic?.classList.contains('red')) return;
-          tips.push({ s, e: items[i + 1]?.s || s + 5400, t: txt(t), y: txt(pr.querySelector('.film-title-info .info')), c: names[chEl.dataset.id] || '', r: 'red', u: t.getAttribute('href') || '',
+          if (!t) return;   // every film of the evening, not just the red ones — each gets its own rating below
+          const r = ic ? (['red', 'blue', 'grey', 'gray'].find((c) => ic.classList.contains(c)) || '') : '';
+          tips.push({ s, e: items[i + 1]?.s || s + 5400, t: txt(t), y: txt(pr.querySelector('.film-title-info .info')), c: names[chEl.dataset.id] || '', r, u: t.getAttribute('href') || '',
             g: txt(pr.querySelector('.film-origins-genres')), d: '' });
         });
       }
@@ -52,7 +53,7 @@
     { const seen = new Set(); for (let i = tips.length - 1; i >= 0; i--) { const k = tips[i].u + '|' + tips[i].s; if (seen.has(k)) tips.splice(i, 1); else seen.add(k); } }   // tips + programme overlap
     if (!tips.length) throw new Error('no tips on the page');
     const old = (await chrome.storage.local.get('csfd')).csfd || {}, films = old.films || {};
-    const todo = [...new Set(tips.map((t) => t.u))].filter((u) => u && !(films[u] && Date.now() - films[u].at < 14 * 864e5)).slice(0, 80);
+    const todo = [...new Set(tips.map((t) => t.u))].filter((u) => u && !(films[u] && Date.now() - films[u].at < 14 * 864e5)).slice(0, 120);
     let n = 0, fresh = {};
     for (const u of todo) {
       toast(`ČSFD ratings ${++n}/${todo.length}…`, true);
@@ -67,7 +68,7 @@
     // the Mac app (if it runs on this computer) gets them too — for the deck, the local page and recordings
     let mac = '';
     try { const r = await fetch('http://localhost:8765/csfd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tips, films: Object.fromEntries(Object.entries(films).map(([u, f]) => [u, f.p])) }) }); if (r.ok) mac = ' + Mac app'; } catch {}
-    toast(`${tips.length} ČSFD titles saved (tips for 3 days + top rated from the TV programme), ${Object.keys(fresh).length} new ratings${mac}.`);
+    toast(`${tips.length} ČSFD titles saved (tips for 3 days + all films from the TV programme), ${Object.keys(fresh).length} new ratings${mac}.`);
   } catch (e) { toast('could not read the ČSFD tips (' + e.message + ').'); }
   window.__4xsCsfd = false; setTimeout(done, 1500);
 })();

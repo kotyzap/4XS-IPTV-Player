@@ -1,7 +1,7 @@
 // Czech users: the first time you open the toolbar menu each day, the extension refreshes ČSFD's ratings. It opens csfd.cz/televize in a small window of your own browser (like you visiting it), runs the
 // same reader as the "ČSFD ratings" button there and closes the window when it's done. Other languages: TMDB only,
 // ČSFD is never opened.
-const MAX = 2 * 60e3, RETRY = 3600e3;   // give up (and close the window) after 2 min; after a failed day, try again in an hour
+const MAX = 3 * 60e3, RETRY = 3600e3;   // give up (and close the window) after 3 min; after a failed day, try again in an hour
 let job = null;   // { winId, tabId, timer }
 
 chrome.runtime.onMessage.addListener((msg, sender) => {

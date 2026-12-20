@@ -1102,9 +1102,9 @@ $('tvg').addEventListener('click', e => {
 function bestPop(e) {
   const tl = e.target.closest('.tg-btl'), pop = $('tg-bpop'); if (!tl) return;
   const r = tl.getBoundingClientRect(), t = +tl.dataset.t0 + (e.clientX - r.left) / +tl.dataset.pps, w0 = Math.floor(t / 900) * 900;
-  let L = tvBest.filter(([, p]) => p[0] >= w0 && p[0] < w0 + 900), lbl = `Starting ${hhmm(w0)} – ${hhmm(w0 + 900)}`;
-  if (!L.length) { L = tvBest.filter(([, p]) => p[0] <= t && t < p[1]); lbl = `Running at ${hhmm(t)}`; }
-  L = [...L].sort((a, b) => b[1][3] - a[1][3]);
+  // the stripes under the cursor + every rated film starting in this 15 minutes, best first
+  const L = tvBest.filter(([, p, ln]) => (ln >= 0 && p[0] <= t && t < p[1]) || (p[0] >= w0 && p[0] < w0 + 900)).sort((a, b) => b[1][3] - a[1][3]),
+    lbl = `${hhmm(t)} · on the row + starting ${hhmm(w0)} – ${hhmm(w0 + 900)}`;
   if (pop.dataset.w === lbl + L.length) return place();
   pop.dataset.w = lbl + L.length;
   pop.innerHTML = `<div class="tg-bph">${lbl}</div>` + (L.length ? L.map(([c, p]) => `<button data-jump="${c.id}" data-s="${p[0]}"><b>${rt(p)}${esc(p[2])}</b><span>${hhmm(p[0])} – ${hhmm(p[1])} · ${esc(c.n)}</span></button>`).join('') : '<div class="tg-bpe">No rated film here</div>');

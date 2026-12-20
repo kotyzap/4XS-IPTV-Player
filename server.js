@@ -1068,14 +1068,34 @@ let nowWatching = null, deckEpg = null, deckEpgAt = 0;
 // One programme for the deck: times, title, rating, REC state, and film details (year, genres, Czech overview) when known
 function deckProg(ch, p) {
   const r = recs.find(x => x.u === ch.u && x.start === p[0]), f = p[4] && deckEpg && deckEpg.films ? deckEpg.films[p[4]] : null;
+  const c = csfdFor(p);   // ČSFD (from the bookmark) wins over TMDB, like in the player
   return { s: p[0], e: p[1], t: p[2], r: p[3] || null, rec: r ? r.state : null, id: r ? r.id : null,
-    ...(f ? { y: f.y || null, g: f.g || [], o: f.o || '' } : {}) };
+    ...(f ? { y: f.y || null, g: f.g || [], o: f.o || '' } : {}),
+    ...(c ? { c: c.pct, ...(c.tip.d ? { o: c.tip.d } : {}), ...(c.tip.y ? { y: +c.tip.y || null } : {}) } : {}) };
 }
+// ČSFD tip for a programme: same title, starting within 20 min (csfd.json, re-read at most every minute)
+let csfdCache = null, csfdAt = 0;
+const csfdNorm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+function csfdFor(p) {
+  if (Date.now() - csfdAt > 60e3) { csfdAt = Date.now(); try { csfdCache = JSON.parse(fs.readFileSync(path.join(__dirname, 'csfd.json'), 'utf8')); } catch { csfdCache = null; } }
+  const tip = csfdCache?.tips?.find(t => Math.abs(t.s - p[0]) < 1200 && csfdNorm(t.t) === csfdNorm(p[2]));
+  const pct = tip && csfdCache.films?.[tip.u]?.p;
+  return tip ? { tip, pct: pct ?? null } : null;
+}
+// same map as index.html (international news channels the Czech feed carries)
+const WORLD_EPG = { cnninternational: 'cnninternational', cnninternationaleurope: 'cnninternational', skynews: 'skynews', skynewsinternational: 'skynews',
+  aljazeera: 'aljazeera', aljazeeraenglish: 'aljazeera', euronews: 'euronews', euronewsenglish: 'euronews', france24english: 'france24en', france24en: 'france24en',
+  dw: 'deutschewelle', dwenglish: 'deutschewelle', deutschewelle: 'deutschewelle', nhkworld: 'nhkworldtv', nhkworldjapan: 'nhkworldtv', nhkworldtv: 'nhkworldtv',
+  bloomberg: 'bloomberg', bloombergtv: 'bloomberg', cnbceurope: 'cnbceurope', bbcnews: 'bbcworldnews', bbcnewseurope: 'bbcworldnews', bbcworldnews: 'bbcworldnews', trtworld: 'trtworld', cgtn: 'cgtnenglish', cgtnenglish: 'cgtnenglish',
+  arirang: 'arirang', arirangtv: 'arirang', kbsworld: 'kbsworld', newsmax: 'newsmaxtv', newsmaxtv: 'newsmaxtv' };
 async function deckSchedule(ch) {
   if (!deckEpg || Date.now() - deckEpgAt > 15 * 60e3) {
     try { const r = await httpGet('https://raw.githubusercontent.com/kotyzap/4XS-IPTV-Player/epg/epg.json?t=' + Math.floor(Date.now() / 300e3));
       deckEpg = JSON.parse(r.buf.toString("utf8")); deckEpgAt = Date.now(); } catch (e) { console.log('[deck] epg: ' + e.message); }
   }
-  const l = (deckEpg && deckEpg.ch && deckEpg.ch[epgNorm(ch.n)]) || [];
+  // channels flagged with a foreign country use only their own guide ("~key", see epg-build.js EXTRA) or the
+  // international news map — never a Czech/Polish channel that happens to share the name (News24)
+  const k = epgNorm(ch.n), foreign = String(ch.g || '').split(/[;|]/).some(g => /^[\u{1F1E6}-\u{1F1FF}]{2}/u.test(g.trim()) && !/^(🇨🇿|🇸🇰)/u.test(g.trim()));
+  const l = (deckEpg && deckEpg.ch && (foreign ? deckEpg.ch['~' + k] || deckEpg.ch[WORLD_EPG[k]] : deckEpg.ch[k])) || [];
   return l.map((p, i) => l[i + 1] && l[i + 1][0] < p[1] ? [p[0], l[i + 1][0], p[2], p[3], p[4]] : p).filter(p => p[1] > p[0]);
 }

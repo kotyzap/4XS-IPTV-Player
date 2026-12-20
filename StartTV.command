@@ -1,5 +1,5 @@
 #!/bin/bash
-# StartTV.command – double-click to launch IPTV CZ on your Mac
+# StartTV.command – double-click to launch 4XS IPTV on your Mac
 # ──────────────────────────────────────────────────────────────
 
 # Move to the folder this script lives in (works wherever the folder is placed)
@@ -10,7 +10,7 @@ export PATH="$(pwd)/runtime/bin:$PATH"
 PORT=8765
 
 echo ""
-echo "  📺  IPTV CZ"
+echo "  📺  4XS IPTV"
 echo "  ─────────────────────────────────────"
 
 # ── Check for Node.js ────────────────────────────────────────

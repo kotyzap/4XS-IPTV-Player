@@ -21,8 +21,8 @@ document.getElementById('theme').onclick=()=>{const d=document.documentElement.c
 ${script}
 </script></body></html>`;
 
-export const loginPage = shell('IPTV CZ', `
-<h1>📺 IPTV CZ</h1><p id="lead">Private — unlock with the passkey on this device.</p>
+export const loginPage = shell('4XS IPTV', `
+<h1>📺 4XS IPTV</h1><p id="lead">Private — unlock with the passkey on this device.</p>
 <button id="go">Unlock with Face ID</button><div id="msg"></div>`, `
 const b2u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a};
 const u2b=buf=>{const a=new Uint8Array(buf);let s='';for(let i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'')};
@@ -125,7 +125,7 @@ const manage = ({ invites, people, cap }) => `
 <div class="row"><div><b>${esc(v.label || '—')}</b><small>expires ${esc(v.expires)}</small></div>
 <form method="post"><input type="hidden" name="act" value="revoke"><input type="hidden" name="code" value="${esc(v.code)}"><button class="sm">Revoke</button></form></div>`).join('') : '<p>No open invites.</p>'}`;
 
-export const invitePage = (link, label, data) => shell('Invite · IPTV CZ', `<style>
+export const invitePage = (link, label, data) => shell('Invite · 4XS IPTV', `<style>
 .card{width:min(1100px,96vw);margin:16px 0} h2{font-size:1rem;margin:26px 0 8px}
 .dash{display:grid;grid-template-columns:1fr 1fr;gap:0 40px} .dash>div>h2:first-child{margin-top:18px}
 @media (max-width:820px){.dash{grid-template-columns:1fr}}

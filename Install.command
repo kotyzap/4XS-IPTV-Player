@@ -1,13 +1,13 @@
 #!/bin/zsh
-# Install.command — one-time setup for IPTV CZ on a Mac. Double-click it once.
+# Install.command — one-time setup for 4XS IPTV on a Mac. Double-click it once.
 # Downloads Node.js and ffmpeg into this folder (nothing system-wide, no password needed), can start the TV
-# automatically at login, puts an "IPTV" shortcut on the Desktop and installs the Stream Deck plugin if you have one.
+# automatically at login, puts a "4XS IPTV" shortcut on the Desktop and installs the Stream Deck plugin if you have one.
 # Everything plays on this Mac, straight from the TV stations — no Cloudflare, no accounts.
 cd "$(dirname "$0")"
 DIR="$(pwd)"
 set -e
 echo ""
-echo "  📺  IPTV CZ — installing"
+echo "  📺  4XS IPTV — installing"
 echo "  ─────────────────────────────────────"
 if [[ "$(uname -m)" == arm64 ]]; then NA=arm64; FA=arm64; else NA=x64; FA=amd64; fi
 mkdir -p runtime/bin
@@ -27,12 +27,12 @@ echo "  ✓  Node.js $(runtime/bin/node --version) and $(runtime/bin/ffmpeg -ver
 chmod +x StartTV.command
 
 # Desktop shortcut that opens the TV in the browser
-cat > "$HOME/Desktop/IPTV.webloc" <<WL
+cat > "$HOME/Desktop/4XS IPTV.webloc" <<WL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict><key>URL</key><string>http://localhost:8765</string></dict></plist>
 WL
-echo "  ✓  \"IPTV\" shortcut on your Desktop"
+echo "  ✓  \"4XS IPTV\" shortcut on your Desktop"
 
 echo ""
 read -r "ans?  Start the TV automatically when this Mac starts? [Y/n] "
@@ -53,16 +53,16 @@ if [[ ! "$ans" =~ ^[Nn] ]]; then
 PLIST
   launchctl bootout "gui/$(id -u)/com.4xs.iptv-tv" 2>/dev/null || true
   launchctl bootstrap "gui/$(id -u)" "$PL"
-  echo "  ✓  The TV now starts by itself — just open the IPTV shortcut. (Keep this folder where it is.)"
+  echo "  ✓  The TV now starts by itself — just open the 4XS IPTV shortcut. (Keep this folder where it is.)"
   AUTO=1
 else
   launchctl bootout "gui/$(id -u)/com.4xs.iptv-tv" 2>/dev/null || true; rm -f "$PL"
   echo "  ✓  OK — double-click StartTV.command whenever you want to watch."
 fi
 
-if [[ -d "/Applications/Elgato Stream Deck.app" && -f "Deck IPTV.streamDeckPlugin" ]]; then
-  echo "  ✓  Stream Deck found — installing the Deck IPTV plugin (confirm in the Stream Deck app)"
-  open "Deck IPTV.streamDeckPlugin"
+if [[ -d "/Applications/Elgato Stream Deck.app" && -f "4XS IPTV Deck.streamDeckPlugin" ]]; then
+  echo "  ✓  Stream Deck found — installing the 4XS IPTV Deck plugin (confirm in the Stream Deck app)"
+  open "4XS IPTV Deck.streamDeckPlugin"
 fi
 
 echo ""

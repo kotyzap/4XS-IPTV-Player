@@ -71,7 +71,7 @@ async function registerOptions(request, env) {
   const name = label || invite.label || 'IPTV';
   return json({
     challenge,
-    rp: { id: rpIdFor(request.url), name: 'IPTV CZ' },
+    rp: { id: rpIdFor(request.url), name: '4XS IPTV' },
     user: { id: userId, name, displayName: name },
     pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
     authenticatorSelection: { residentKey: 'required', userVerification: 'required' },

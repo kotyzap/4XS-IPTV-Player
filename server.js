@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * IPTV CZ – proxy + live HEVC→H.264 transcoding server + EPG
+ * 4XS IPTV – proxy + live HEVC→H.264 transcoding server + EPG
  * Run:  node server.js
  * Open: http://localhost:8765
  *
@@ -685,7 +685,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Stream Deck (Deck IPTV plugin): /deck/channels → [{num, n}] from channels.js; /deck/mjpeg?num=N → that
+  // Stream Deck (4XS IPTV Deck plugin): /deck/channels → [{num, n}] from channels.js; /deck/mjpeg?num=N → that
   // channel as MJPEG (ffmpeg, small and few fps — the deck shows 15 tiny keys), &audio=1 adds the sound on the Mac's
   // speakers. ffmpeg stops when the deck hangs up.
   if (parsed.pathname === '/deck/channels') {
@@ -879,7 +879,7 @@ function reportUse() {
 setInterval(reportUse, 600000); setTimeout(reportUse, 60000);
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log('\n📺  IPTV CZ ready');
+  console.log('\n📺  4XS IPTV ready');
   console.log(`\n   → \x1b[1;36mhttp://localhost:${PORT}\x1b[0m`);
   console.log(`   EPG feed: ${XMLTV_URLS.join(', ')}`);
   console.log(`   Debug:    http://localhost:${PORT}/epg/channels\n`);

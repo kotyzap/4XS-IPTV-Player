@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>IPTV CZ v3.3</title>
+<title>4XS IPTV v3.3</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -330,7 +330,7 @@ body.settings-open #settings{transform:none}
   <div id="msg"><div id="msg-icon">📺</div><div id="msg-text">Press <b>G</b> for the channel guide</div></div>
 
   <header id="top" class="osd">
-    <div class="pill glass brand" id="brand" title="Channel guide (G)">📺 <b>IPTV CZ</b> <span class="ver" id="ver"></span></div>
+    <div class="pill glass brand" id="brand" title="Channel guide (G)">📺 <b>4XS IPTV</b> <span class="ver" id="ver"></span></div>
     <div class="spacer"></div>
     <div class="pill glass" id="sched"></div>
     <button class="pill glass" id="health-btn" title="Stream health — click to re-check">
@@ -455,7 +455,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
              set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 $('ver').textContent = 'v' + VERSION;
-document.title = 'IPTV CZ v' + VERSION;
+document.title = '4XS IPTV v' + VERSION;
 
 // ── channels ────────────────────────────────────────────────────────────────
 const LIVE_GROUP = '📡 Live';
@@ -819,7 +819,7 @@ function play(id) {
   const ch = channels.find(c => c.id === id); if (!ch) return;
   stopped = false; $('b-stop').textContent = '⏹';
   if (activeId !== null && activeId !== id) lastId = activeId;
-  activeId = id; document.title = `${ch.n} · IPTV CZ v${VERSION}`;
+  activeId = id; document.title = `${ch.n} · 4XS IPTV v${VERSION}`;
   updateBar(); showBar(); renderList();
   stopPlayback();
   if (ch.kind) { hideMsg(); embed.src = embedUrl(ch, false); player.classList.add('embed'); return; }

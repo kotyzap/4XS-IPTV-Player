@@ -64,12 +64,51 @@ const t = s => { const m = s.match(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)\s*([+
     const merged = feed.flatMap(n => byName[key(n)] || []);
     if (merged.length) ch[key(app)] = merged;
   }
+  await addExtra(ch, lo, hi);
   for (const k in ch) ch[k] = [...new Map(ch[k].map(p => [p[0], p])).values()].sort((a, b) => a[0] - b[0]);
   const out = process.argv[2] || 'epg.json';
   const info = process.env.TMDB_TOKEN ? await rate(films, shows, path.join(path.dirname(out), 'ratings.json')) : {};
   fs.writeFileSync(out, JSON.stringify({ generated: Math.round(now), ch, films: info }));
   console.log(`${out}: ${Object.keys(ch).length} keys, ${fs.statSync(out).size} bytes`);
 })().catch(e => { console.error(e.message); process.exit(1); });
+
+// Foreign channels: the guides of the free streaming services their streams come from (i.mjh.nz — Roku, Plex,
+// Samsung TV Plus UK, Australian TV). Exact app channel → feed channel pairs only, stored as "~" + key: the player
+// uses them only for channels flagged with a foreign country (so a Czech channel of the same name never gets them).
+const EXTRA_FEEDS = {
+  roku: 'https://i.mjh.nz/Roku/all.xml.gz', plex: 'https://i.mjh.nz/Plex/us.xml.gz',
+  samsunggb: 'https://i.mjh.nz/SamsungTVPlus/gb.xml.gz', au: 'https://i.mjh.nz/au/all/epg.xml.gz',
+};
+const EXTRA = [   // [app channel name(s), feed, feed display-name]
+  [['ABC News Live'], 'roku', 'ABC News Live'], [['CBS News 24/7'], 'roku', 'CBS News 24/7'], [['CBS News Texas'], 'roku', 'CBS News Texas'],
+  [['LiveNOW from FOX'], 'roku', 'LiveNOW from FOX'], [['Scripps News'], 'roku', 'Scripps News'], [['Fox Weather'], 'roku', 'FOX Weather'],
+  [['WeatherNation'], 'roku', 'Weathernation'],
+  [['NBC News NOW'], 'plex', 'NBC News NOW'], [['TODAY All Day'], 'plex', 'TODAY All Day'], [['USA TODAY'], 'plex', 'USA TODAY'],
+  [['Cheddar News'], 'plex', 'Cheddar'], [['AccuWeather NOW'], 'plex', 'AccuWeather NOW'],
+  [['CNBC UK'], 'samsunggb', 'CNBC'], [['Reuters TV'], 'samsunggb', 'Reuters'],
+  [['ABC News (Australia)', 'ABC News Australia'], 'au', 'ABC NEWS'],
+];
+async function addExtra(ch, lo, hi) {
+  for (const [feed, url] of Object.entries(EXTRA_FEEDS)) {
+    const pairs = EXTRA.filter(e => e[1] === feed);
+    try {
+      const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status);
+      const xml = zlib.gunzipSync(Buffer.from(await r.arrayBuffer())).toString('utf8');
+      const ids = {};   // feed display-name → id
+      for (const m of xml.matchAll(/<channel\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/channel>/g))
+        for (const d of m[2].matchAll(/<display-name[^>]*>([^<]*)/g)) ids[ent(d[1]).trim()] ??= m[1];
+      const want = new Map(pairs.filter(p => ids[p[2]]).map(p => [ids[p[2]], p[0]])), got = {};
+      for (const m of xml.matchAll(/<programme\b([^>]*)>([\s\S]*?)<\/programme>/g)) {
+        const a = m[1], id = (a.match(/\bchannel="([^"]+)"/) || [])[1]; if (!want.has(id)) continue;
+        const s = t((a.match(/\bstart="([^"]+)"/) || [])[1] || ''), e = t((a.match(/\bstop="([^"]+)"/) || [])[1] || '');
+        if (!(e > lo) || !(s < hi)) continue;
+        (got[id] ||= []).push([s, e, ent(((m[2].match(/<title\b[^>]*>([\s\S]*?)<\/title>/) || [])[1] || '').replace(/<[^>]*>/g, '').trim())]);
+      }
+      for (const [id, apps] of want) if (got[id]) for (const n of apps) ch['~' + key(n)] = got[id];
+      console.log(`extra ${feed}: ${Object.keys(got).length}/${pairs.length} channels`);
+    } catch (e) { console.log(`extra ${feed}: skipped (${e.message})`); }   // one feed down never breaks the guide
+  }
+}
 
 // TMDB rating for every film in the window: search the Czech title (+ year, then ±1), take the first hit with
 // enough votes. Cache: "title|year" → { r: rating | null, at: day } — misses are retried after a week.

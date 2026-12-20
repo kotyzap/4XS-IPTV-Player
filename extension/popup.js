@@ -18,8 +18,8 @@ $('open').onclick = () => openPlayer('');
 $('guide').onclick = () => openPlayer('guide=1');
 
 const favs = get('iptv-favs', []), names = get('iptv-favnames', {});
-const list = favs.filter(u => names[u]);
-$('favs').innerHTML = list.length ? list.map(u => `<button class="ch" data-u="${esc(u)}"><b>${esc(names[u])}</b><span data-k="${epgKey(names[u])}">&nbsp;</span></button>`).join('')
+const list = favs.filter(u => names[u]), nm = u => [].concat(names[u])[0], ek = u => Array.isArray(names[u]) ? names[u][1] : epgKey(names[u]);   // [name, guide key]
+$('favs').innerHTML = list.length ? list.map(u => `<button class="ch" data-u="${esc(u)}"><b>${esc(nm(u))}</b><span data-k="${esc(ek(u))}">&nbsp;</span></button>`).join('')
   : '<div class="empty">No favorites yet — in the player, press ☆ on a channel.</div>';
 $('favs').onclick = e => { const b = e.target.closest('[data-u]'); if (b) openPlayer('ch=' + encodeURIComponent(b.dataset.u)); };
 

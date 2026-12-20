@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v3.18</title>
+<title>4XS IPTV v3.19</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -488,7 +488,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '3.18';
+const VERSION = '3.19';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -1209,7 +1209,7 @@ function renderTV(scrollToNow) {
     }).join('');
     const B = bestOf(L, now, t1), n = Math.max(1, B.lanes);
     const bestRow = !B.all.length ? '' : `<div class="tg-row tg-bestrow" style="--bh:${n <= 1 ? 1 : n <= 3 ? 1.3 : 2}"><button class="tg-ch" data-v="top" title="All rated films, hour by hour"><span class="r-num"></span><span class="mono" style="background:linear-gradient(135deg,#f59e0b,#d97706)">★</span>
-      <span class="tg-cm2" style="min-width:0"><div class="tg-cn">Best rated</div><div class="tg-cs">All ${B.all.length} films ›</div></span></button><div class="tg-tl tg-btl" data-t0="${t0}" data-pps="${pps}" style="width:${W}px">${B.all.map(([c, p, ln]) => {
+      <span class="tg-cm2" style="min-width:0"><div class="tg-cn">Best rated</div><div class="tg-cs">All ${B.all.length} films ›</div></span></button><div class="tg-tl tg-btl" data-t0="${t0}" data-pps="${pps}" data-n="${n}" style="width:${W}px">${B.all.map(([c, p, ln]) => {
       const l = +x(p[0]), w = Math.max(3, +x(p[1]) - l - 2), o = Math.min(1, Math.max(.3, (p[3] - 6) / 2.2));
         return ln < 0 ? '' : `<i class="tg-bs" style="left:${l}px;width:${w}px;top:calc(4px + ${ln} * (100% - 8px) / ${n});height:calc((100% - 8px) / ${n} - 3px);background:${p[3] >= 8 ? '#c2410c' : p[3] >= 7.2 ? '#d97706' : '#e5a01a'}">${w > 60 ? `<em>★${p[3].toFixed(1)}</em> ${esc(p[2])}` : ''}</i>`;
     }).join('')}</div></div>`;
@@ -1282,10 +1282,20 @@ function bestPop(e) {
   place();
   function place() { pop.hidden = false; const pw = pop.offsetWidth, vw = innerWidth; pop.style.left = Math.min(vw - pw - 8, Math.max(8, e.clientX - pw / 2)) + 'px'; pop.style.top = (r.bottom + 4) + 'px'; }
 }
+// click on a stripe in the Best rated row: open that film's card below, like clicking it in its channel row
+function bestPick(e) {
+  const tl = e.target.closest('.tg-btl'), r = tl.getBoundingClientRect(), n = +tl.dataset.n || 1;
+  const t = +tl.dataset.t0 + (e.clientX - r.left) / +tl.dataset.pps, ln = Math.floor((e.clientY - r.top - 4) / ((r.height - 8) / n));
+  const hit = tvBest.find(([, p, l]) => l === ln && p[0] <= t && t < p[1]); if (!hit) return;
+  tvSel = [hit[0].id, hit[1][0]];
+  document.querySelectorAll('#tvg .tg-p.sel').forEach(b => b.classList.remove('sel'));
+  document.querySelector(`#tvg .tg-p[data-ch="${hit[0].id}"][data-s="${hit[1][0]}"]`)?.classList.add('sel');
+  renderTVCard();
+}
 let bpHide;
 $('tvg').addEventListener('mousemove', e => { if (e.target.closest('.tg-btl')) { clearTimeout(bpHide); bestPop(e); } else if (!e.target.closest('#tg-bpop')) { clearTimeout(bpHide); bpHide = setTimeout(() => $('tg-bpop').hidden = true, 250); } else clearTimeout(bpHide); });
 $('tvg').addEventListener('click', e => {
-  if (e.target.closest('.tg-btl')) return bestPop(e);
+  if (e.target.closest('.tg-btl')) { bestPick(e); return bestPop(e); }
   const j = e.target.closest('[data-jump]'); if (!j) return;
   $('tg-bpop').hidden = true; tvSel = [+j.dataset.jump, +j.dataset.s]; renderTV();
   const sc = document.querySelector('#tg-body .tg-scroll'), row = sc && sc.querySelector(`.tg-ch[data-day="${j.dataset.jump}"]`)?.closest('.tg-row'), b = sc && sc.querySelector('.tg-p.sel');

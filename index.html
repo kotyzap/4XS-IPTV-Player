@@ -200,10 +200,11 @@ body.tv-open #tvg{opacity:1;transform:none;pointer-events:auto}
 .rt{display:inline-block;margin-right:5px;font-weight:700;color:#d97706;font-variant-numeric:tabular-nums}
 .tg-bestrow{position:sticky;top:30px;z-index:3;background:var(--tg-solid);border-bottom:1px solid var(--muted)}
 .tg-bestrow{height:calc(var(--tg-row) * var(--bh,1.3))} .tg-btl{cursor:crosshair}
-.tg-top{height:100%;overflow:auto;padding:4px 14px 90px} .tg-th{position:sticky;top:0;z-index:1;background:var(--tg-solid);font-weight:700;font-size:13px;color:#d97706;padding:10px 4px 6px}
+.tg-top{position:relative;height:100%;overflow:auto;padding:0 14px 90px} .tg-th{font-weight:700;font-size:13px;color:#d97706;padding:10px 4px 6px}
 .tg-tc{padding:10px 12px;margin:0 0 8px;border-radius:12px;background:var(--muted)} .tg-tt{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center}
 .tg-tn{font-weight:700;font-size:15px} .tg-tn .rt{font-size:14px} .tg-csfd{font-size:11px;font-weight:500;opacity:.7;margin-left:4px}
-.tg-tb{display:flex;gap:6px} .tg-tophd{display:flex;align-items:center;gap:12px;padding:8px 0 2px} .tg-tc .tg-film{margin-top:8px} .tg-tc .tg-meta b{color:#d97706}
+.tg-tb{display:flex;gap:6px} .tg-tophd{position:sticky;top:0;z-index:2;background:var(--tg-solid);display:flex;align-items:center;gap:12px;padding:8px 0 6px;flex-wrap:wrap}
+.tg-tks{display:flex;gap:6px;flex-wrap:wrap} .tg-tks i{font-style:normal;opacity:.55;font-size:11px;margin-left:2px} .tg-tc .tg-film{margin-top:8px} .tg-tc .tg-meta b{color:#d97706}
 .tg-bs{position:absolute;border-radius:5px;pointer-events:none;font:600 11px/1 system-ui;font-style:normal;color:#fff;padding:0 6px;display:flex;align-items:center;gap:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tg-bs em{font-style:normal;font-weight:800}
 #tg-bpop{position:fixed;z-index:50;width:280px;max-height:320px;overflow:auto;padding:6px;border-radius:12px;background:var(--tg-solid);box-shadow:0 8px 28px rgba(0,0,0,.25);border:1px solid var(--muted)}
@@ -1020,7 +1021,7 @@ function renderTV(scrollToNow) {
     // every rated film from now to +12 h, grouped by the hour it starts (running ones under "On now"), best first in each hour
     const F = bestOf(L, now, now + 12 * 3600).all, G = new Map();
     for (const f of F) { const k = f[1][0] <= now ? 'now' : Math.floor(f[1][0] / 3600) * 3600; (G.get(k) || G.set(k, []).get(k)).push(f); }
-    body.innerHTML = `<div class="tg-top"><div class="tg-tophd"><button class="tg-act" data-v="grid">‹ Timeline</button><b>★ Top films · next 12 hours · ${F.length} rated</b></div>${!F.length ? '<div class="tg-empty">No rated films in the next 12 hours.</div>' : [...G].map(([k, fs]) => `<div class="tg-th">${k === 'now' ? 'On now' : hhmm(k) + ' – ' + hhmm(k + 3600)}</div>` +
+    body.innerHTML = `<div class="tg-top"><div class="tg-tophd"><button class="tg-act" data-v="grid">‹ Timeline</button><b>★ Top films · next 12 h</b><span class="tg-tks">${[...G.keys()].map(k => `<button class="cat" data-tk="${k}">${k === 'now' ? 'Now' : hhmm(k)} <i>${G.get(k).length}</i></button>`).join('')}</span></div>${!F.length ? '<div class="tg-empty">No rated films in the next 12 hours.</div>' : [...G].map(([k, fs]) => `<div class="tg-th" data-th="${k}">${k === 'now' ? 'On now' : hhmm(k) + ' – ' + hhmm(k + 3600)}</div>` +
       fs.sort((a, b) => b[1][3] - a[1][3]).map(([c, p]) => { const on = p[0] <= now;
         return `<div class="tg-tc"><div class="tg-tt"><span class="mono" style="background:${grad(c)}">${esc(mono(c.n))}</span><div style="min-width:0">
           <div class="tg-tn">${rt(p)} ${esc(p[2])} <a class="tg-csfd" href="https://www.csfd.cz/hledat/?q=${encodeURIComponent(p[2])}" target="_blank" rel="noopener">ČSFD ↗</a></div>
@@ -1108,6 +1109,7 @@ $('tvg').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   const ch = id => channels.find(c => c.id === +id);
   if (t.dataset.watch) return tvWatch(ch(t.dataset.watch));
+  if (t.dataset.tk) { const box = t.closest('.tg-top'), h = box.querySelector(`.tg-th[data-th="${t.dataset.tk}"]`); return box.scrollTo({ top: h.offsetTop - box.querySelector('.tg-tophd').offsetHeight, behavior: 'smooth' }); }
   if (t.classList.contains('tg-bell') || t.hasAttribute('data-bell')) {
     const c = ch(t.dataset.ch), s = schedFor(c).find(p => p[0] === +t.dataset.s); if (s) scheduleSwitch(c, s[2], hhmm(s[0])); return renderTV();
   }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v4.14</title>
+<title>4XS IPTV v4.15</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -532,7 +532,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '4.14';
+const VERSION = '4.15';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -1152,7 +1152,7 @@ function updateBar() {
   const rOf = t => rt(schedFor(ch).find(q => q[2] === t));   // TMDB rating of a film, from the full schedule
   $('b-now').innerHTML = (cur ? rOf(cur.title) + esc(cur.title) : '● Live') + (cur && schedFor(ch).some(q => q[2] === cur.title) ? `<button id="b-info" class="${infoOpen ? 'on' : ''}" title="More about this programme">Details</button>` : '') + (fsMode(ch) || (ch.dvr && ch.id === activeId && behindLive() > 45) ? `<button id="b-fs" title="Watch this programme from the start">${fsLabel(ch)}</button>` : '') + barRec(ch);
   $('b-fs')?.addEventListener('click', e => { e.stopPropagation(); fromStart(ch); });
-  $('b-info')?.addEventListener('click', e => { e.stopPropagation(); infoOpen = !infoOpen; upOpen = false; updateBar(); });
+  $('b-info')?.addEventListener('click', e => { e.stopPropagation(); infoOpen = !infoOpen; upOpen = false; updateBar(); wake(); });
   scrubState(); renderUp();
   $('b-rec')?.addEventListener('click', e => { e.stopPropagation(); barRecClick(ch); });
   $('b-times').textContent = cur ? `${cur.start} – ${cur.end}` : '';
@@ -1639,7 +1639,7 @@ function wake() {
       closeGuide();
     }
     document.body.classList.add('idle');
-  }, 3500);
+  }, 3500 + (infoOpen ? 2000 : 0));   // the Details panel stays 2 s longer — there's more to read
 }
 function showBar() { wake(); }
 // On iptv.4xs.dev on a computer that also runs the local app: offer to switch — local is free, the web version

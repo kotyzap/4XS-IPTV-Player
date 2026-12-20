@@ -1,11 +1,9 @@
 4XS IPTV for Mac
 ================
 
-1. Double-click  Install.command  (once).
-   The first time, macOS says Apple "could not verify" it. That is normal (the app is not signed by Apple):
-   click Done (NOT Move to Trash), then double-click "Open Privacy & Security" in this folder
-   (or open System Settings → Privacy & Security yourself), scroll down,
-   click "Open Anyway" next to Install.command and confirm. Same for StartTV.command if asked.
+1. Open  "1 Start here.html"  and follow its 4 pictures (once):
+   double-click Install.command → macOS warns → click Done (NOT Move to Trash) →
+   the page's button opens Privacy & Security → scroll down → Open Anyway → confirm.
    It downloads what the TV needs into this folder (no password), puts a "4XS IPTV" shortcut on your Desktop
    and asks whether the TV should start by itself when the Mac starts — answer Y and you're done for good.
 

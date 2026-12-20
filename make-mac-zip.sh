@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 rm -rf dist/4XS-IPTV && mkdir -p dist/4XS-IPTV
 cp index.html server.js channels.example.js config.example.json Install.command StartTV.command README.md LICENSE dist/4XS-IPTV/
 [[ "${1:-}" != "--public" && -f channels.js ]] && cp channels.js dist/4XS-IPTV/
-cp "READ ME FIRST.txt" "Open Privacy & Security.html" dist/4XS-IPTV/
+cp "READ ME FIRST.txt" "1 Start here.html" dist/4XS-IPTV/
 cp "streamdeck/4XS IPTV Deck.streamDeckPlugin" dist/4XS-IPTV/
 chmod +x dist/4XS-IPTV/StartTV.command dist/4XS-IPTV/Install.command
 ( cd dist && rm -f 4XS-IPTV-Mac.zip && zip -qrX 4XS-IPTV-Mac.zip 4XS-IPTV -x '*.DS_Store' )

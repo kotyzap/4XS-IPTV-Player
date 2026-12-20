@@ -4,6 +4,8 @@
 
 # Move to the folder this script lives in (works wherever the folder is placed)
 cd "$(dirname "$0")"
+# Started from the downloaded folder after installing → run the installed copy
+[[ ! -x runtime/bin/node && -x "$HOME/Applications/4XS IPTV/runtime/bin/node" ]] && cd "$HOME/Applications/4XS IPTV"
 # Node.js / ffmpeg downloaded by Install.command live in runtime/bin
 export PATH="$(pwd)/runtime/bin:$PATH"
 

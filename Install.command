@@ -1,11 +1,18 @@
 #!/bin/zsh
 # Install.command — one-time setup for 4XS IPTV on a Mac. Double-click it once.
-# Downloads Node.js and ffmpeg into this folder (nothing system-wide, no password needed), can start the TV
-# automatically at login, puts a "4XS IPTV" shortcut on the Desktop and installs the Stream Deck plugin if you have one.
+# Copies the TV to ~/Applications/4XS IPTV (a background service can't run from Downloads or an external drive),
+# downloads Node.js and ffmpeg there once (reused by later versions; no password needed), can start the TV
+# automatically at login, puts a "4XS IPTV" shortcut on the Desktop and offers the Stream Deck plugin if you have one.
 # Everything plays on this Mac, straight from the TV stations — no Cloudflare, no accounts.
 cd "$(dirname "$0")"
-DIR="$(pwd)"
+SRC="$(pwd)"
+DIR="$HOME/Applications/4XS IPTV"
 set -e
+mkdir -p "$DIR"
+for f in index.html server.js channels.js channels.example.js config.example.json StartTV.command README.md LICENSE "4XS IPTV Deck.streamDeckPlugin"; do
+  [[ -e "$SRC/$f" && "$SRC" != "$DIR" ]] && cp -Rf "$SRC/$f" "$DIR/"
+done
+cd "$DIR"
 echo ""
 echo "  📺  4XS IPTV — installing"
 echo "  ─────────────────────────────────────"
@@ -23,6 +30,7 @@ if [[ ! -x runtime/bin/ffmpeg ]]; then
   curl -fL --progress-bar -o runtime/ffmpeg.zip "https://ffmpeg.martin-riedl.de$U"
   unzip -o -q runtime/ffmpeg.zip -d runtime/bin && rm -f runtime/ffmpeg.zip && chmod +x runtime/bin/ffmpeg
 fi
+echo "  ✓  Installed in Applications › 4XS IPTV (you can delete the downloaded folder)"
 echo "  ✓  Node.js $(runtime/bin/node --version) and $(runtime/bin/ffmpeg -version | head -1 | cut -d' ' -f1-3)"
 chmod +x StartTV.command
 
@@ -53,16 +61,16 @@ if [[ ! "$ans" =~ ^[Nn] ]]; then
 PLIST
   launchctl bootout "gui/$(id -u)/com.4xs.iptv-tv" 2>/dev/null || true
   launchctl bootstrap "gui/$(id -u)" "$PL"
-  echo "  ✓  The TV now starts by itself — just open the 4XS IPTV shortcut. (Keep this folder where it is.)"
+  echo "  ✓  The TV now starts by itself — just open the 4XS IPTV shortcut."
   AUTO=1
 else
   launchctl bootout "gui/$(id -u)/com.4xs.iptv-tv" 2>/dev/null || true; rm -f "$PL"
-  echo "  ✓  OK — double-click StartTV.command whenever you want to watch."
+  echo "  ✓  OK — open Applications › 4XS IPTV › StartTV.command whenever you want to watch."
 fi
 
 if [[ -d "/Applications/Elgato Stream Deck.app" && -f "4XS IPTV Deck.streamDeckPlugin" ]]; then
-  echo "  ✓  Stream Deck found — installing the 4XS IPTV Deck plugin (confirm in the Stream Deck app)"
-  open "4XS IPTV Deck.streamDeckPlugin"
+  read -r "sd?  Elgato Stream Deck found. Install the 4XS IPTV Deck plugin too? [y/N] "
+  if [[ "$sd" =~ ^[Yy] ]]; then open "4XS IPTV Deck.streamDeckPlugin"; echo "  ✓  Confirm the plugin in the Stream Deck app"; fi
 fi
 
 echo ""

@@ -4,13 +4,14 @@
 1. Open  "1 Start here.html"  and follow its 4 pictures (once):
    double-click Install.command → macOS warns → click Done (NOT Move to Trash) →
    the page's button opens Privacy & Security → scroll down → Open Anyway → confirm.
-   It downloads what the TV needs into this folder (no password), puts a "4XS IPTV" shortcut on your Desktop
+   It installs the TV into your Applications folder (Home › Applications › 4XS IPTV, no password),
+   puts a "4XS IPTV" shortcut on your Desktop
    and asks whether the TV should start by itself when the Mac starts — answer Y and you're done for good.
 
 2. Watch: open the "4XS IPTV" shortcut on the Desktop (or http://localhost:8765 in the browser).
-   If you answered N: double-click  StartTV.command  first, every time you want to watch.
+   If you answered N: double-click  StartTV.command  (in Applications › 4XS IPTV) first, every time you want to watch.
 
-Stream Deck (15 keys): Install.command installs the "4XS IPTV Deck" plugin too if the Stream Deck app is there —
+Stream Deck (15 keys, optional): if the Stream Deck app is there, Install.command asks whether to add the "4XS IPTV Deck" plugin —
 pick the "4XS IPTV Deck" profile. Middle-left / middle-right keys switch channels, top-left key = channel list.
 
-Everything plays on this Mac, straight from the TV stations. Keep this folder where it is after installing.
+Everything plays on this Mac, straight from the TV stations. After installing you can delete this downloaded folder.

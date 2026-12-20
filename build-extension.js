@@ -45,7 +45,7 @@ const OUT = path.join(__dirname, 'dist', '4XS-IPTV-Chrome');
   fs.writeFileSync(path.join(OUT, 'index.html'), html);
   for (const f of ['channels.example.js', 'LICENSE']) fs.copyFileSync(path.join(__dirname, f), path.join(OUT, f));
   // toolbar popup: Watch · TV guide · ★ favorites with what's on now (extension/)
-  for (const f of ['popup.html', 'popup.js', 'csfd-grab.js']) fs.copyFileSync(path.join(__dirname, 'extension', f), path.join(OUT, f));
+  for (const f of ['popup.html', 'popup.js', 'csfd-grab.js', 'background.js']) fs.copyFileSync(path.join(__dirname, 'extension', f), path.join(OUT, f));
 
   // icons: 📺 on the 4XS red tile
   execSync(`python3 - <<'PY'
@@ -71,6 +71,7 @@ PY`);
     homepage_url: 'https://iptv.4xs.dev',
     icons,
     action: { default_title: '4XS IPTV', default_icon: icons, default_popup: 'popup.html' },
+    background: { service_worker: 'background.js' },
     // streams and playlists come from many broadcasters' servers; access lets the player load them without CORS errors
     host_permissions: ['<all_urls>'],
     // ČSFD ratings button: run the reader in the ČSFD tab you have open, keep the tips for the player

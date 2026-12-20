@@ -3,7 +3,10 @@
 // film's rating (one page at a time, 0.7 s apart, max 80; known films are kept
 // for 2 weeks), saves them for the extension player and hands them to the Mac app if it runs. Same as the bookmark.
 (async () => {
-  if (window.__4xsCsfd) return; window.__4xsCsfd = true;
+  if (window.__4xsCsfd) return;
+  if (!document.querySelector('.film-title-name, .channel')) return;   // not the real ČSFD page yet (e.g. its robot check) — the next load tries again
+  window.__4xsCsfd = true;
+  const done = () => { try { chrome.runtime.sendMessage({ csfdDone: true }); } catch {} };   // closes the small sync window, if that's where we run
   const toast = (t, keep) => {
     let el = document.getElementById('x4xs-toast');
     if (!el) { el = document.createElement('div'); el.id = 'x4xs-toast'; el.style.cssText = 'position:fixed;z-index:2147483647;right:16px;top:16px;max-width:340px;padding:12px 16px;border-radius:12px;background:#111;color:#fff;font:600 14px/1.35 -apple-system,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35)'; document.body.appendChild(el); }
@@ -66,5 +69,5 @@
     try { const r = await fetch('http://localhost:8765/csfd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tips, films: Object.fromEntries(Object.entries(films).map(([u, f]) => [u, f.p])) }) }); if (r.ok) mac = ' + Mac app'; } catch {}
     toast(`${tips.length} ČSFD titles saved (tips for 3 days + top rated from the TV programme), ${Object.keys(fresh).length} new ratings${mac}.`);
   } catch (e) { toast('could not read the ČSFD tips (' + e.message + ').'); }
-  window.__4xsCsfd = false;
+  window.__4xsCsfd = false; setTimeout(done, 1500);
 })();

@@ -14,8 +14,12 @@ async function openPlayer(q) {
   else await chrome.tabs.create({ url });
   window.close();
 }
-$('open').onclick = () => openPlayer('');
-$('guide').onclick = () => openPlayer('guide=1');
+// Czech: Watch / TV guide also refresh ČSFD ratings in the background (at most every 6 h, background.js); other languages use TMDB
+const LANG = get('iptv-lang', null) || ((navigator.language || '').toLowerCase().startsWith('cs') ? 'cs' : 'en');
+const csfdSync = () => { if (LANG === 'cs') chrome.runtime.sendMessage({ csfdSync: true }).catch?.(() => {}); };
+$('open').onclick = () => { csfdSync(); openPlayer(''); };
+$('guide').onclick = () => { csfdSync(); openPlayer('guide=1'); };
+if (LANG !== 'cs') $('csfd').parentElement.hidden = true;   // ČSFD is for Czech users
 // ČSFD ratings: on the ČSFD page you have open, run the same reader as the bookmark (only when you click); elsewhere open ČSFD first
 $('csfd').onclick = async () => {
   const st = $('csfd-st'); st.hidden = false;

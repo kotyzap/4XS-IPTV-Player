@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>IPTV CZ v3.0</title>
+<title>IPTV CZ v3.1</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -117,6 +117,11 @@ body.idle #top{transform:translateY(-12px)}
 .b-actions{display:flex;gap:4px}
 .b-actions .ib{width:40px;height:40px;font-size:18px}
 #b-fav.on{color:#f59e0b}
+/* big prev / next arrows — touch screens only */
+.zapbtn{display:none;position:absolute;top:50%;width:56px;height:56px;margin-top:-28px;border-radius:50%;z-index:5;
+  align-items:center;justify-content:center;font-size:36px;font-weight:600;line-height:1;color:var(--text)}
+#b-prev{left:12px} #b-next-ch{right:12px}
+@media (hover:none) and (pointer:coarse){.zapbtn{display:flex}}
 /* ── guide ── */
 #guide{position:absolute;top:74px;left:16px;bottom:16px;width:min(400px,calc(100% - 32px));border-radius:24px;z-index:30;
   display:flex;flex-direction:column;overflow:hidden;background:var(--glass-strong);
@@ -157,6 +162,73 @@ body.guide-open #guide{transform:none}
 .r-side .chip{font-size:10px;padding:2px 7px}
 .r-fav{font-size:14px;opacity:0;color:var(--text2)} .row:hover .r-fav{opacity:.6} .r-fav.on{opacity:1!important;color:#f59e0b}
 .empty-list{padding:30px 10px;text-align:center;color:var(--text2)}
+/* ── TV guide (EPG) ── */
+#tvg{position:absolute;top:74px;left:16px;right:16px;bottom:16px;border-radius:24px;z-index:32;display:flex;flex-direction:column;overflow:hidden;
+  background:var(--glass-strong);--tg-ch:208px;--tg-row:58px;--tg-solid:#eef1f6;
+  opacity:0;transform:translateY(12px) scale(.99);pointer-events:none;transition:opacity .22s,transform .28s cubic-bezier(.2,.8,.2,1)}
+[data-theme="dark"] #tvg{--tg-solid:#151a26}
+body.tv-open #tvg{opacity:1;transform:none;pointer-events:auto}
+.tg-head{display:flex;align-items:center;gap:10px;padding:12px 14px 10px}
+.tg-head>*{flex:none}
+.tg-b{height:38px;padding:0 14px 0 10px;border-radius:12px;background:var(--muted);font-weight:600;font-size:13px}
+.tg-title{font-size:20px;font-weight:700;letter-spacing:-.3px} .tg-day{font-size:13px;color:var(--text2);font-weight:600}
+.tg-head>.tg-cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-left:auto;flex:0 1 auto;min-width:0} .tg-cats::-webkit-scrollbar{display:none}
+#tvg .tg-tabs{display:none;width:220px} .tg-tabs button{padding:6px 0}
+.tg-nowbtn{height:36px;padding:0 14px;border-radius:999px;background:var(--accent);color:#fff;font-weight:700;font-size:13px}
+.tg-x{width:36px;height:36px;border-radius:50%;background:var(--muted)}
+.tg-body{flex:1;min-height:0;display:flex;flex-direction:column}
+.tg-scroll{flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--muted) transparent}
+.tg-inner{position:relative;padding-bottom:16px}
+#tvg.has-card .tg-inner,#tvg.has-card .tg-list{padding-bottom:120px}
+.tg-ruler{position:sticky;top:0;z-index:3;height:30px;display:flex;background:var(--tg-solid);border-bottom:1px solid var(--muted)}
+.tg-corner{position:sticky;left:0;z-index:4;flex:none;width:var(--tg-ch);display:flex;align-items:center;padding-left:18px;background:var(--tg-solid);
+  font-size:11px;font-weight:700;letter-spacing:.6px;color:var(--text2);text-transform:uppercase}
+.tg-ticks{position:relative;flex:none}
+.tg-tick{position:absolute;top:0;bottom:0;border-left:1px solid var(--muted);padding-left:6px;font-size:12px;font-weight:600;color:var(--text2);display:flex;align-items:center;font-variant-numeric:tabular-nums}
+.tg-pill{position:absolute;top:4px;transform:translateX(-50%);height:22px;padding:0 8px;border-radius:999px;background:var(--dead);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;z-index:1}
+.tg-line{position:absolute;top:30px;bottom:0;width:2px;margin-left:-1px;background:var(--dead);z-index:1;pointer-events:none}
+.tg-row{display:flex;height:var(--tg-row)}
+.tg-ch{position:sticky;left:0;z-index:2;flex:none;width:var(--tg-ch);display:grid;grid-template-columns:24px 40px 1fr;gap:10px;align-items:center;padding:0 10px 0 6px;background:var(--tg-solid);text-align:left}
+.tg-ch:hover .tg-cn{color:var(--accent)}
+.tg-cn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .tg-cs{font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .tg-cs.fav{color:#d97706}
+.tg-tl{position:relative;flex:none}
+.tg-p{position:absolute;top:5px;bottom:5px;border-radius:10px;overflow:hidden;padding:6px 9px;text-align:left;display:flex;flex-direction:column;justify-content:center;background:var(--muted);transition:filter .15s}
+.tg-p:hover{filter:brightness(.95)} [data-theme="dark"] .tg-p:hover{filter:brightness(1.25)}
+.tg-p.past{color:var(--text2)} .tg-p.now{background:rgba(37,99,235,.13)} [data-theme="dark"] .tg-p.now{background:rgba(96,165,250,.17)}
+.tg-p.now::before{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--p);background:rgba(37,99,235,.15)}
+.tg-p.sel{box-shadow:inset 0 0 0 2px var(--accent)} .tg-p.tiny{padding:0}
+.tg-p b,.tg-p span{position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .tg-p b{font-size:13px;font-weight:600} .tg-p.now b{font-weight:700}
+.tg-p span{font-size:11px;opacity:.8;font-variant-numeric:tabular-nums}
+.tg-card{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(940px,calc(100% - 32px));border-radius:22px;padding:14px 16px;display:flex;gap:14px;align-items:center;background:var(--glass-strong);z-index:5}
+.tg-card[hidden]{display:none}
+.tg-card .mono{width:56px;height:56px;border-radius:16px;font-size:14px;flex:none}
+.tg-cm{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.tg-ct{font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tg-meta{font-size:13px;color:var(--text2);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tg-badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--muted);color:var(--text2);margin-left:8px} .tg-badge.live{background:var(--dead);color:#fff}
+.tg-act{height:44px;padding:0 16px;border-radius:999px;background:var(--muted);font-weight:700;font-size:13px;white-space:nowrap;flex:none}
+.tg-act.go{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+.tg-list{flex:1;overflow-y:auto;padding:0 8px 12px}
+.tg-nn{display:grid;grid-template-columns:44px 1fr 16px;gap:11px;align-items:start;width:100%;padding:10px 8px;border-bottom:1px solid var(--muted);text-align:left;border-radius:12px}
+.tg-nn:hover{background:var(--hover)} .tg-nn .mono{width:44px;height:44px}
+.tg-nh{display:flex;gap:6px;font-size:12px;color:var(--text2);font-weight:600} .tg-nh i{font-style:normal;color:#d97706} .tg-nh em{font-style:normal;margin-left:auto;font-variant-numeric:tabular-nums}
+.tg-nt{display:block;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0}
+.tg-nl{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text2);font-variant-numeric:tabular-nums} .tg-nl .prog{flex:1;height:4px}
+.tg-nx{display:block;font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px} .tg-nx b{font-variant-numeric:tabular-nums}
+.tg-chev{color:var(--text2);padding-top:12px;font-size:18px}
+.tg-dh{display:flex;align-items:center;gap:10px;padding:0 14px 8px} .tg-dh .mono{width:44px;height:44px} .tg-dh b{font-size:19px}
+.tg-di{display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center;padding:8px 10px;min-height:52px;border-radius:14px;margin-bottom:2px}
+.tg-di.past{color:var(--text2)} .tg-di.now{background:rgba(37,99,235,.12);box-shadow:inset 0 0 0 1px var(--accent)}
+.tg-di time{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums} .tg-di .dt{font-size:14px;font-weight:600} .tg-di.now .dt{font-weight:700}
+.tg-di .dl{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text2);margin-top:4px} .tg-di .dl .prog{flex:1;height:4px}
+.tg-bell{width:44px;height:44px;border-radius:50%;background:var(--muted);font-size:17px} .tg-bell.on{background:var(--accent);color:#fff}
+.tg-live{font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--dead);color:#fff}
+.tg-watch{margin:8px 14px 14px;height:50px;border-radius:999px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-weight:700;font-size:15px;flex:none}
+.tg-empty{padding:40px 16px;text-align:center;color:var(--text2)}
+.g-tv{display:flex;align-items:center;gap:12px;height:54px;padding:0 14px;border-radius:14px;color:#fff;text-align:left;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 6px 18px rgba(37,99,235,.28)}
+.g-tv .gi{font-size:20px} .g-tv span{flex:1;display:flex;flex-direction:column;min-width:0} .g-tv b{font-size:15px}
+.g-tv small{font-size:12px;opacity:.88;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .g-tv kbd{background:rgba(255,255,255,.22);color:#fff;margin:0}
 /* ── number entry / toast / hint ── */
 #numpad{position:absolute;top:74px;right:16px;min-width:120px;height:84px;border-radius:22px;z-index:40;display:none;
   align-items:center;justify-content:center;font-size:48px;font-weight:800;font-variant-numeric:tabular-nums;padding:0 22px}
@@ -202,6 +274,35 @@ body.settings-open #settings{transform:none}
   #guide,#settings{top:52px;bottom:8px;left:8px;right:8px;width:auto}
   #numpad,#toast{top:52px}
   .cell .lbl{font-size:11px;padding:3px 8px;left:6px;bottom:6px}
+  #tvg{top:52px;bottom:8px;left:8px;right:8px;border-radius:20px}
+  #tvg .tg-tabs{display:flex} .tg-day{display:none}
+  .tg-head{gap:8px;padding:10px 10px 8px}
+  .tg-card{bottom:8px;width:calc(100% - 16px);padding:10px 12px;gap:10px;border-radius:18px}
+  .tg-card .mono{width:40px;height:40px;border-radius:12px;font-size:11px} .tg-ct{font-size:15px} .tg-meta{font-size:12px}
+  .tg-act{height:40px;padding:0 13px;font-size:12px}
+}
+/* phone portrait: tabs + chips on their own rows */
+@media (max-width:700px){
+  .tg-head{flex-wrap:wrap} .tg-head>.tg-title{flex:1} #tvg .tg-tabs{order:5;flex-basis:100%;width:auto} .tg-head>.tg-cats{order:6;flex-basis:100%;margin-left:0}
+  .tg-nowbtn{display:none}
+  .tg-card{flex-wrap:wrap} .tg-cm{flex-basis:calc(100% - 50px)} .tg-act{flex:1}
+}
+/* phones: slim channel column, logos only */
+@media (max-width:700px), (max-height:500px){
+  #tvg{--tg-ch:60px}
+  .tg-ch{grid-template-columns:1fr;justify-items:center;padding:0} .tg-ch .r-num,.tg-ch .tg-cm2{display:none} .tg-ch .mono{width:36px;height:36px;font-size:10px}
+  .tg-corner{font-size:0;padding:0}
+}
+/* phone landscape */
+@media (max-height:500px){
+  #tvg{top:6px;bottom:6px;left:6px;right:6px;--tg-row:44px}
+  .tg-card .prog,.tg-card .tg-meta:first-child{display:none}
+  .tg-head{padding:6px 8px;flex-wrap:nowrap} .tg-title{font-size:16px} .tg-b{width:40px;padding:0;font-size:0} .tg-b::before{content:"‹";font-size:22px}
+  .tg-ruler{height:24px} .tg-line{top:24px} .tg-pill{top:2px;height:20px}
+  .tg-p{top:3px;bottom:3px;padding:4px 7px} .tg-p b{font-size:12px} .tg-p span{font-size:10px}
+  .tg-card{position:static;transform:none;width:auto;border-radius:0;border:0;border-top:1px solid var(--muted);box-shadow:none;padding:6px 8px 6px 12px}
+  #tvg.has-card .tg-inner{padding-bottom:6px}
+  .tg-card .mono{width:32px;height:32px;font-size:9px;border-radius:9px} .tg-ct{font-size:14px} .tg-meta{font-size:11px}
 }
 #file-banner{display:none;position:absolute;top:0;left:0;right:0;z-index:50;background:#854d0e;color:#fef9c3;padding:8px;text-align:center;font-size:13px}
 #file-banner.show{display:block}
@@ -213,6 +314,8 @@ body.settings-open #settings{transform:none}
   <div id="player" class="ar-contain">
     <video id="video" autoplay playsinline muted></video>
     <iframe id="embed" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+    <button class="zapbtn osd glass" id="b-prev" title="Previous channel">‹</button>
+    <button class="zapbtn osd glass" id="b-next-ch" title="Next channel">›</button>
   </div>
   <div id="grid">
     <div class="cell focused" data-i="0"><video autoplay playsinline muted></video><iframe allow="autoplay; encrypted-media"></iframe><div class="ph">Pick a channel from the guide</div><div class="lbl"></div><span class="mute">🔇</span><button class="x">✕</button></div>
@@ -251,6 +354,7 @@ body.settings-open #settings{transform:none}
       <div id="b-next"></div>
     </div>
     <div class="b-actions">
+      <button class="ib" id="b-stop" title="Stop — no data used (Space)">⏹</button>
       <button class="ib" id="b-fav" title="Favorite (★)">☆</button>
       <button class="ib" id="b-home" title="Start with this channel">🏠</button>
       <button class="ib" id="b-mute" title="Mute (M)">🔇</button>
@@ -260,6 +364,7 @@ body.settings-open #settings{transform:none}
   <aside id="guide" class="glass">
     <div class="g-head">
       <div class="g-search">🔍<input id="search" placeholder="Search channels…  ( / )" autocomplete="off" spellcheck="false"><button id="guide-close" title="Close (Esc)">✕</button></div>
+      <button class="g-tv" id="g-tv" title="TV guide (P)"><i class="gi">▦</i><span><b>TV guide</b><small id="g-tv-sub">What's on now and next</small></span><kbd>P</kbd></button>
       <div id="cats"></div>
       <div id="genres"></div>
       <div class="g-tools">
@@ -275,6 +380,19 @@ body.settings-open #settings{transform:none}
     </div>
     <div id="list"></div>
   </aside>
+
+  <section id="tvg" class="glass" aria-label="TV guide">
+    <div class="tg-head">
+      <button class="tg-b" id="tg-back" title="Back to the channel list">‹ Channels</button>
+      <b class="tg-title">TV guide</b><span class="tg-day" id="tg-day"></span>
+      <div class="seg tg-tabs" id="tg-tabs"><button data-v="list">Now &amp; next</button><button data-v="grid">Timeline</button></div>
+      <div class="tg-cats" id="tg-cats"></div>
+      <button class="tg-nowbtn" id="tg-now" title="Jump to now">◷ Now</button>
+      <button class="tg-x" id="tg-close" title="Close (Esc)">✕</button>
+    </div>
+    <div class="tg-body" id="tg-body"></div>
+    <div class="tg-card glass" id="tg-card" hidden></div>
+  </section>
 
   <section id="settings" class="glass">
     <h3>Stream health</h3>
@@ -305,7 +423,7 @@ body.settings-open #settings{transform:none}
     <h3>Keyboard</h3>
     <div style="font-size:12px;line-height:2;color:var(--text2)">
       <kbd>↑</kbd><kbd>↓</kbd>zap · <kbd>0-9</kbd>channel number · <kbd>⌫</kbd>last channel<br>
-      <kbd>G</kbd>guide · <kbd>/</kbd>search · <kbd>Q</kbd>2×2 · <kbd>E</kbd>tile info · <kbd>[</kbd><kbd>]</kbd>page · <kbd>Alt</kbd>+<kbd>↑↓</kbd>move channel · <kbd>F</kbd>fullscreen<br>
+      <kbd>G</kbd>guide · <kbd>P</kbd>TV guide · <kbd>/</kbd>search · <kbd>Q</kbd>2×2 · <kbd>E</kbd>tile info · <kbd>[</kbd><kbd>]</kbd>page · <kbd>Alt</kbd>+<kbd>↑↓</kbd>move channel · <kbd>F</kbd>fullscreen<br>
       <kbd>M</kbd>mute · <kbd>T</kbd>theme · <kbd>S</kbd>settings · <kbd>I</kbd>info · <kbd>Esc</kbd>close
     </div>
   </section>
@@ -317,7 +435,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '3.0';
+const VERSION = '3.1';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -399,7 +517,14 @@ document.querySelectorAll('video').forEach(v => { v.disableRemotePlayback = true
 let epg = {};
 const epgKey = n => String(n).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '').replace(/(hd|fhd|uhd|sd|4k)$/, '');
 // The schedule is Czech: foreign iptv-org channels with the same name (e.g. News24) must not pick it up.
-const epgFor = ch => ch.bucket === 'iptvorg' && !String(ch.src).startsWith('cz') ? undefined : epg[epgKey(ch.n)];
+// …except a few international news channels the feed also carries (iptv-org name key → feed key).
+const WORLD_EPG = { cnninternational: 'cnninternational', cnninternationaleurope: 'cnninternational', skynews: 'skynews', skynewsinternational: 'skynews',
+  aljazeera: 'aljazeera', aljazeeraenglish: 'aljazeera', euronews: 'euronews', euronewsenglish: 'euronews', france24english: 'france24en', france24en: 'france24en',
+  dw: 'deutschewelle', dwenglish: 'deutschewelle', deutschewelle: 'deutschewelle', nhkworld: 'nhkworldtv', nhkworldjapan: 'nhkworldtv', nhkworldtv: 'nhkworldtv',
+  bloomberg: 'bloomberg', bloombergtv: 'bloomberg', cnbceurope: 'cnbceurope', trtworld: 'trtworld', cgtn: 'cgtnenglish', cgtnenglish: 'cgtnenglish',
+  arirang: 'arirang', arirangtv: 'arirang', kbsworld: 'kbsworld', newsmax: 'newsmaxtv', newsmaxtv: 'newsmaxtv' };
+const epgKeyFor = ch => ch.bucket === 'iptvorg' && !String(ch.src).startsWith('cz') ? WORLD_EPG[epgKey(ch.n)] : epgKey(ch.n);
+const epgFor = ch => { const k = epgKeyFor(ch); return k ? epg[k] : undefined; };
 function hm(s) { const [h, m] = String(s).split(':').map(Number); const d = new Date(); d.setHours(h, m, 0, 0); return d; }
 function progPct(cur) {
   if (!cur?.start || !cur?.end) return null;
@@ -427,7 +552,7 @@ async function fetchEPG() {
     if (epgSched) epg = epgNow();
     else if (IS_LOCAL) { const r = await fetch('/epg'); if (!r.ok) return; epg = await r.json(); }
     else return;
-    renderList(); updateBar(); if (gridOn) renderAllCellOSD();
+    renderList(); updateBar(); if (gridOn) renderAllCellOSD(); renderTV(); tvSub();
   } catch {}
 }
 
@@ -619,7 +744,7 @@ $('order-reset').onclick = () => { myOrder = []; LS.set('iptv-order', myOrder); 
 function pick(ch) { if (!ch) return; if (gridOn) loadIntoFocused(ch); else { play(ch.id); if (!pinnedGuide) closeGuide(); } }
 let pinnedGuide = false;
 function openGuide(focusSearch) {
-  document.body.classList.add('guide-open'); closeSettings(); renderList(); wake();
+  document.body.classList.add('guide-open'); closeSettings(); closeTV(); renderList(); wake();
   const a = $('list').querySelector('.row.active'); if (a) a.scrollIntoView({ block: 'center' });
   if (focusSearch) setTimeout(() => $('search').focus(), 50);
 }
@@ -637,6 +762,14 @@ function msg(icon, text, spin) {
   $('msg-icon').innerHTML = spin ? '<div class="spinner"></div>' : icon; $('msg-text').innerHTML = text; $('msg').classList.remove('hidden');
 }
 const hideMsg = () => $('msg').classList.add('hidden');
+// Stop: tear the stream down completely (no data used); resume = retune at the live edge.
+let stopped = false;
+function toggleStop() {
+  if (gridOn || activeId === null) return;
+  if (stopped) { play(activeId); return; }
+  stopped = true; stopPlayback(); $('b-stop').textContent = '▶';
+  msg('⏹', 'Stopped — no data used<br><small>Tap ▶ to watch live again</small>'); showBar();
+}
 function stopPlayback() {
   if (hls) { hls.destroy(); hls = null; }
   video.removeAttribute('src'); video.load();
@@ -653,6 +786,7 @@ function embedUrl(ch, muted) {
 function setStatus(ch, st) { if (ch && ch.status !== st) { ch.status = st; if (st === 'dead') { health[ch.u] = { ok: false, at: Date.now() }; LS.set('iptv-health', health); } renderListSoon(); updateHealth(); if (st === 'dead' && !checking) setTimeout(healGrid, 1500); } }
 function play(id) {
   const ch = channels.find(c => c.id === id); if (!ch) return;
+  stopped = false; $('b-stop').textContent = '⏹';
   if (activeId !== null && activeId !== id) lastId = activeId;
   activeId = id; document.title = `${ch.n} · IPTV CZ v${VERSION}`;
   updateBar(); showBar(); renderList();
@@ -698,6 +832,17 @@ function playV(v, wantSound) {
 }
 function toggleMute() { unlocked = true; userMuted = !video.muted ? true : false; LS.set('iptv-muted', userMuted); applyMute(); toast(userMuted ? '🔇 Muted' : '🔊 Sound on'); }
 $('b-mute').onclick = toggleMute;
+$('b-stop').onclick = toggleStop;
+$('b-prev').onclick = () => { zap(-1); showBar(); };
+$('b-next-ch').onclick = () => { zap(1); showBar(); };
+// Phone: swipe left / right on the video → next / previous channel (sideways only, so taps and scrolling still work)
+let swipe = null;
+player.addEventListener('touchstart', e => { swipe = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null; }, { passive: true });
+player.addEventListener('touchend', e => {
+  if (!swipe || guideOpen()) return;
+  const p = e.changedTouches[0], dx = p.clientX - swipe.x, dy = p.clientY - swipe.y, quick = Date.now() - swipe.t < 800; swipe = null;
+  if (quick && Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) { zap(dx < 0 ? 1 : -1); showBar(); }
+}, { passive: true });
 
 // ── INFO BANNER ─────────────────────────────────────────────────────────────
 function updateBar() {
@@ -745,11 +890,142 @@ function renderSched() {
   $('sched').querySelector('.x').onclick = () => { clearTimeout(sched.t); sched = null; renderSched(); };
 }
 
+// ── TV GUIDE (EPG page) ─────────────────────────────────────────────────────
+// Full schedule per channel from epg.json ([[startSec, endSec, title], …], ~1 h back to 12 h ahead).
+// Phone portrait opens on "Now & next"; everything else on the timeline. Tap a channel → its day.
+const tvOpen = () => document.body.classList.contains('tv-open');
+const isPortraitPhone = () => matchMedia('(max-width:700px)').matches;
+let tvView = null, tvDay = null, tvSel = null, tvCat = 'All';   // tvSel = [channel id, programme start]
+function schedFor(ch) {
+  if (epgSched) {
+    const k = epgKeyFor(ch), l = (k && epgSched.ch[k]) || [];
+    return l.map((p, i) => l[i + 1] && l[i + 1][0] < p[1] ? [p[0], l[i + 1][0], p[2]] : p).filter(p => p[1] > p[0]);   // overlaps: cut at the next start
+  }
+  const e = epgFor(ch), out = [];                      // local fallback: /epg only knows now + next
+  const ts = s => hm(s).getTime() / 1000;
+  if (e?.current) { let s = ts(e.current.start), en = ts(e.current.end); if (en <= s) s -= 86400; out.push([s, en, e.current.title]); }
+  if (e?.next) { const s = ts(e.next.start); out.push([s, out[0] ? Math.max(out[0][1], s) + 3600 : s + 3600, e.next.title]); }
+  return out;
+}
+const dur = m => (m = Math.round(m)) < 90 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '');
+function tvChannels() {
+  return channels.filter(c => !(onlyOk && c.status === 'dead') && schedFor(c).length)
+    .filter(c => tvCat === 'All' || (tvCat === '★' ? favs.has(c.u) : cats(c).includes(tvCat)))
+    .sort((a, b) => a.num - b.num);
+}
+function openTV(view) {
+  closeGuide(); closeSettings();
+  tvView = view || (isPortraitPhone() ? 'list' : 'grid'); tvDay = null;
+  if (!tvSel) { const a = channels.find(c => c.id === activeId), cur = a && schedFor(a).find(p => p[0] <= Date.now() / 1000 && Date.now() / 1000 < p[1]); if (cur) tvSel = [a.id, cur[0]]; }
+  document.body.classList.add('tv-open'); renderTV(true); wake();
+}
+function closeTV() { document.body.classList.remove('tv-open'); }
+function tvWatch(ch) { if (!ch) return; closeTV(); gridOn ? loadIntoFocused(ch) : play(ch.id); }
+function renderTV(scrollToNow) {
+  if (!tvOpen()) return;
+  const now = Date.now() / 1000, L0 = channels.filter(c => schedFor(c).length);
+  // chips: All · ★ · genres that have a schedule
+  const gm = new Map(); L0.forEach(c => cats(c).filter(g => !isSrc(g)).forEach(g => gm.set(g, (gm.get(g) || 0) + 1)));
+  const order = Object.keys(PALETTE), genres = [...gm.keys()].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b, 'cs'));
+  if (tvCat !== 'All' && tvCat !== '★' && !gm.has(tvCat)) tvCat = 'All';
+  const chip = (k, l) => `<button class="cat${tvCat === k ? ' on' : ''}" data-k="${esc(k)}">${esc(l)}</button>`;
+  $('tg-cats').innerHTML = chip('All', 'All') + (L0.some(c => favs.has(c.u)) ? chip('★', '★ Favorites') : '') + genres.map(g => chip(g, g)).join('');
+  $('tg-day').textContent = 'Today · ' + new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  document.querySelectorAll('#tg-tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === tvView && !tvDay));
+  const body = $('tg-body'), L = tvChannels();
+  const keep = body.querySelector('.tg-scroll, .tg-list'), sx = keep?.scrollLeft || 0, sy = keep?.scrollTop || 0, wasView = body.dataset.v;
+  if (tvDay !== null) { renderTVDay(channels.find(c => c.id === tvDay), now); renderTVCard(); return; }
+  if (!L.length) { body.innerHTML = `<div class="tg-empty">${epgSched || Object.keys(epg).length ? 'No channel in this filter has a schedule.' : 'Loading the schedule…'}</div>`; renderTVCard(); return; }
+  if (tvView === 'list') {
+    body.innerHTML = `<div class="tg-list">${L.map(c => {
+      const s = schedFor(c), i = s.findIndex(p => p[0] <= now && now < p[1]), cur = s[i], nx = i >= 0 ? s[i + 1] : s.find(p => p[0] > now);
+      const pc = cur ? Math.round((now - cur[0]) / (cur[1] - cur[0]) * 100) : 0;
+      return `<button class="tg-nn" data-day="${c.id}"><span class="mono" style="background:${grad(c)}">${esc(mono(c.n))}</span><span style="min-width:0">
+        <span class="tg-nh"><span>${c.num}</span><span>${esc(c.n)}</span>${favs.has(c.u) ? '<i>★</i>' : ''}<em>${cur ? dur((cur[1] - now) / 60) + ' left' : ''}</em></span>
+        <span class="tg-nt">${cur ? esc(cur[2]) : '—'}</span>
+        ${cur ? `<span class="tg-nl"><span>${hhmm(cur[0])} – ${hhmm(cur[1])}</span><span class="prog"><i style="width:${pc}%"></i></span></span>` : ''}
+        ${nx ? `<span class="tg-nx"><b>${hhmm(nx[0])}</b> ${esc(nx[2])}</span>` : ''}</span><span class="tg-chev">›</span></button>`;
+    }).join('')}</div>`;
+  } else {
+    const pph = innerHeight <= 500 ? 240 : 200, pps = pph / 3600;
+    const t0 = Math.floor((now - 3600) / 1800) * 1800, t1 = Math.min(now + 12 * 3600, Math.max(...L.flatMap(c => schedFor(c).map(p => p[1]))));
+    const W = Math.ceil((t1 - t0) * pps), x = t => ((Math.min(Math.max(t, t0), t1) - t0) * pps).toFixed(1);
+    let ticks = ''; for (let t = t0; t < t1; t += 1800) ticks += `<span class="tg-tick" style="left:${x(t)}px${Math.abs(t - now) * pps < 52 && t <= now ? ';color:transparent' : ''}">${hhmm(t)}</span>`;
+    const rows = L.map(c => {
+      const blocks = schedFor(c).filter(p => p[1] > t0 && p[0] < t1).map(p => {
+        const l = +x(p[0]), w = Math.max(3, +x(p[1]) - l - 3), st = p[1] <= now ? 'past' : p[0] <= now ? 'now' : 'fut';
+        const sel = tvSel && tvSel[0] === c.id && tvSel[1] === p[0], tiny = w < 46;
+        return `<button class="tg-p ${st}${sel ? ' sel' : ''}${tiny ? ' tiny' : ''}" data-ch="${c.id}" data-s="${p[0]}" title="${hhmm(p[0])}–${hhmm(p[1])} ${esc(p[2])}" style="left:${l}px;width:${w}px${st === 'now' ? `;--p:${Math.round((now - p[0]) / (p[1] - p[0]) * 100)}%` : ''}">${tiny ? '' : `<b>${esc(p[2])}</b><span>${hhmm(p[0])} – ${hhmm(p[1])}</span>`}</button>`;
+      }).join('');
+      return `<div class="tg-row"><button class="tg-ch" data-day="${c.id}" title="${esc(c.n)} — whole day"><span class="r-num">${c.num}</span><span class="mono" style="background:${grad(c)}">${esc(mono(c.n))}</span>
+        <span class="tg-cm2" style="min-width:0"><div class="tg-cn">${esc(c.n)}</div><div class="tg-cs${favs.has(c.u) ? ' fav' : ''}">${favs.has(c.u) ? '★ Favorite' : esc(cats(c).find(g => !isSrc(g)) || '')}</div></span></button>
+        <div class="tg-tl" style="width:${W}px">${blocks}</div></div>`;
+    }).join('');
+    body.innerHTML = `<div class="tg-scroll"><div class="tg-inner" style="width:calc(var(--tg-ch) + ${W}px)">
+      <div class="tg-ruler"><div class="tg-corner">${L.length} channels</div><div class="tg-ticks" style="width:${W}px">${ticks}<span class="tg-pill" style="left:${x(now)}px">${hhmm(now)}</span></div></div>
+      ${rows}<div class="tg-line" style="left:calc(var(--tg-ch) + ${x(now)}px)"></div></div></div>`;
+    const sc = body.querySelector('.tg-scroll');
+    if (scrollToNow || wasView !== 'grid') sc.scrollLeft = Math.max(0, +x(now) - 0.15 * (sc.clientWidth - parseFloat(getComputedStyle($('tvg')).getPropertyValue('--tg-ch'))));
+    else { sc.scrollLeft = sx; sc.scrollTop = sy; }
+  }
+  body.dataset.v = tvView;
+  if (tvView === 'list' && wasView === 'list') body.querySelector('.tg-list').scrollTop = sy;
+  renderTVCard();
+}
+function renderTVDay(ch, now) {
+  const body = $('tg-body'); if (!ch) { tvDay = null; return renderTV(); }
+  const s = schedFor(ch), i = s.findIndex(p => p[1] > now), items = s.slice(Math.max(0, i - 2));
+  body.dataset.v = 'day';
+  body.innerHTML = `<div class="tg-dh"><button class="tg-b" id="tg-dback">‹ ${tvView === 'list' ? 'Now &amp; next' : 'Timeline'}</button><span class="mono" style="background:${grad(ch)}">${esc(mono(ch.n))}</span>
+    <span style="flex:1;min-width:0"><b>${esc(ch.n)}</b><div class="tg-day">${ch.num} · ${new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</div></span>
+    <button class="tg-x" id="tg-dfav" title="Favorite" style="color:#d97706">${favs.has(ch.u) ? '★' : '☆'}</button></div>
+    <div class="tg-list">${items.map(p => {
+      const st = p[1] <= now ? 'past' : p[0] <= now ? 'now' : 'fut', armed = sched && sched.ch === ch && Math.abs(sched.at / 1000 - p[0]) < 60;
+      return `<div class="tg-di ${st}"><time>${hhmm(p[0])}</time><div style="min-width:0"><div class="dt">${esc(p[2])}</div>${st === 'now' ? `<div class="dl"><span class="tg-live">ON NOW</span><span class="prog"><i style="width:${Math.round((now - p[0]) / (p[1] - p[0]) * 100)}%"></i></span><span>until ${hhmm(p[1])}</span></div>` : ''}</div>
+        ${st === 'fut' ? `<button class="tg-bell${armed ? ' on' : ''}" data-ch="${ch.id}" data-s="${p[0]}" title="Switch me to ${esc(ch.n)} at ${hhmm(p[0])}">⏰</button>` : '<span></span>'}</div>`;
+    }).join('')}</div><button class="tg-watch" data-watch="${ch.id}">▶ Watch ${esc(ch.n)} live</button>`;
+  $('tg-dback').onclick = () => { tvDay = null; renderTV(true); };
+  $('tg-dfav').onclick = () => { toggleFav(ch); renderTV(); };
+}
+function renderTVCard() {
+  const card = $('tg-card'), ch = tvSel && channels.find(c => c.id === tvSel[0]), s = ch && schedFor(ch), k = s ? s.findIndex(p => p[0] === tvSel[1]) : -1;
+  const show = tvDay === null && tvView === 'grid' && k >= 0;
+  card.hidden = !show; $('tvg').classList.toggle('has-card', show); if (!show) return;
+  const p = s[k], nx = s[k + 1], now = Date.now() / 1000, st = p[1] <= now ? 'past' : p[0] <= now ? 'now' : 'fut';
+  const badge = st === 'now' ? `<span class="tg-badge live">ON NOW · ${dur((p[1] - now) / 60)} left</span>` : st === 'past' ? '<span class="tg-badge">ENDED</span>' : `<span class="tg-badge">in ${dur((p[0] - now) / 60)}</span>`;
+  card.innerHTML = `<span class="mono" style="background:${grad(ch)}">${esc(mono(ch.n))}</span><div class="tg-cm">
+    <div class="tg-meta" style="font-size:12px;font-weight:600">${ch.num}&nbsp; ${esc(ch.n)}${badge}</div><div class="tg-ct">${esc(p[2])}</div>
+    <div class="tg-meta">${hhmm(p[0])} – ${hhmm(p[1])} · ${dur((p[1] - p[0]) / 60)}${nx ? ` · Then ${hhmm(nx[0])} ${esc(nx[2])}` : ''}</div>
+    ${st === 'now' ? `<div class="prog" style="max-width:420px;margin-top:4px"><i style="width:${Math.round((now - p[0]) / (p[1] - p[0]) * 100)}%"></i></div>` : ''}</div>
+    ${st === 'fut' ? `<button class="tg-act" data-ch="${ch.id}" data-s="${p[0]}" data-bell>⏰ Switch me at ${hhmm(p[0])}</button>` : ''}
+    <button class="tg-act go" data-watch="${ch.id}">▶ ${st === 'now' ? 'Watch now' : 'Watch live'}</button>`;
+}
+$('tvg').addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  const ch = id => channels.find(c => c.id === +id);
+  if (t.dataset.watch) return tvWatch(ch(t.dataset.watch));
+  if (t.classList.contains('tg-bell') || t.hasAttribute('data-bell')) {
+    const c = ch(t.dataset.ch), s = schedFor(c).find(p => p[0] === +t.dataset.s); if (s) scheduleSwitch(c, s[2], hhmm(s[0])); return renderTV();
+  }
+  if (t.classList.contains('tg-p')) { tvSel = [+t.dataset.ch, +t.dataset.s]; document.querySelectorAll('#tvg .tg-p.sel').forEach(b => b.classList.remove('sel')); t.classList.add('sel'); return renderTVCard(); }
+  if (t.dataset.day) { tvDay = +t.dataset.day; return renderTV(); }
+  if (t.dataset.k) { tvCat = t.dataset.k; return renderTV(); }
+  if (t.dataset.v) { tvView = t.dataset.v; tvDay = null; return renderTV(true); }
+});
+$('tg-close').onclick = closeTV;
+$('tg-back').onclick = () => { closeTV(); openGuide(); };
+$('tg-now').onclick = () => { tvDay = null; tvView = 'grid'; renderTV(true); };
+$('g-tv').onclick = () => openTV();
+$('tg-cats').addEventListener('wheel', e => { const el = e.currentTarget; if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) { el.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+addEventListener('resize', () => { if (tvOpen()) renderTV(); });
+setInterval(() => { if (tvOpen()) renderTV(); }, 30000);
+function tvSub() { const n = channels.filter(c => schedFor(c).length).length; $('g-tv-sub').textContent = n ? `What's on now and next · ${n} channels` : `What's on now and next`; }
+
 // ── OSD idle / toast / clock ────────────────────────────────────────────────
 let idleT = null, toastT = null;
 function wake() {
   document.body.classList.remove('idle'); clearTimeout(idleT);
-  idleT = setTimeout(() => { if (!guideOpen() && !document.body.classList.contains('settings-open') && activeId !== null) document.body.classList.add('idle'); }, 3500);
+  idleT = setTimeout(() => { if (!guideOpen() && !tvOpen() && !document.body.classList.contains('settings-open') && activeId !== null) document.body.classList.add('idle'); }, 3500);
 }
 function showBar() { wake(); }
 function toast(t) { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2200); }
@@ -761,7 +1037,7 @@ setInterval(() => {
 }, 1000);
 setInterval(() => { updateBar(); if (guideOpen()) renderList(); }, 30000);
 // mouse at the left edge peeks the guide
-document.addEventListener('mousemove', e => { if (e.clientX < 6 && !guideOpen() && !document.body.classList.contains('settings-open')) openGuide(); });
+document.addEventListener('mousemove', e => { if (e.clientX < 6 && !guideOpen() && !tvOpen() && !document.body.classList.contains('settings-open')) openGuide(); });
 
 // ── NUMBER ENTRY ────────────────────────────────────────────────────────────
 let numBuf = '', numT = null;
@@ -779,6 +1055,7 @@ function commitNum() {
 document.addEventListener('keydown', e => {
   unlock(); wake();
   const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName);
+  if (tvOpen() && !typing) { if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') closeTV(); return; }   // TV guide: arrows scroll it, no zapping
   if (e.key === 'Escape') { if (numBuf) { numBuf = ''; $('numpad').classList.remove('on'); } else if (guideOpen()) closeGuide(); else closeSettings(); return; }
   if (guideOpen() && e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && sortBy === 'num') {   // Alt+↑↓ moves the highlighted channel
     e.preventDefault();
@@ -805,6 +1082,7 @@ document.addEventListener('keydown', e => {
     case '/': e.preventDefault(); openGuide(true); break;
     case 'f': case 'F': toggleFS(); break;
     case 'm': case 'M': toggleMute(); break;
+    case ' ': e.preventDefault(); toggleStop(); break;
     case 't': case 'T': toggleTheme(); break;
     case 's': case 'S': document.body.classList.contains('settings-open') ? closeSettings() : openSettings(); break;
     case 'q': case 'Q': gridOn ? exitGrid() : enterGrid(); break;
@@ -813,6 +1091,7 @@ document.addEventListener('keydown', e => {
     case ']': if (gridOn) { e.preventDefault(); fillGrid(gridPage + 1); } break;
     case '[': if (gridOn) { e.preventDefault(); fillGrid(gridPage - 1); } break;
     case 'i': case 'I': showBar(); break;
+    case 'p': case 'P': openTV(); break;
     case '*': toggleFav(channels.find(c => c.id === activeId)); break;
   }
 });
@@ -824,7 +1103,7 @@ function setTheme(t) { document.documentElement.dataset.theme = t; LS.set('iptv-
 function toggleTheme() { setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); }
 setTheme(LS.get('iptv-theme', 'light'));
 $('theme-btn').onclick = toggleTheme;
-function openSettings() { document.body.classList.add('settings-open'); closeGuide(); wake(); }
+function openSettings() { document.body.classList.add('settings-open'); closeGuide(); closeTV(); wake(); }
 function closeSettings() { document.body.classList.remove('settings-open'); }
 $('settings-btn').onclick = () => document.body.classList.contains('settings-open') ? closeSettings() : openSettings();
 $('guide-btn').onclick = () => guideOpen() ? closeGuide() : openGuide();
@@ -1097,7 +1376,7 @@ $('iptvorg-btn').onclick = () => { const v = $('iptvorg-sel').value + ($('iptvor
 renderCats(); renderList(); updateHealth(); renderOrgChips();
 iptvorgLoaded.forEach(v => loadOrg(v, false));
 setTimeout(fetchEPG, 600); setInterval(fetchEPG, 60e3);
-setTimeout(checkAll, 1500); setInterval(() => { if (!checking) checkAll(); }, 15 * 60e3);
+setTimeout(checkAll, 1500); setInterval(() => { if (!checking && !stopped) checkAll(); }, 15 * 60e3);   // no background checks while stopped
 $('clock').textContent = new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
 const start = channels.find(c => c.u === homeUrl) || channels.find(c => c.n === 'ČT24') || channels[0];
 const canGrid = channels.filter(c => !c.kind).length >= 2;

@@ -45,7 +45,7 @@ h2{font-size:34px;letter-spacing:-.8px;line-height:1.15;margin-bottom:10px}
 .tour .shot{border-radius:14px;box-shadow:0 18px 50px rgba(15,23,42,.18)}
 figcaption{color:var(--text2);font-size:15px;margin-top:12px;line-height:1.5}
 figcaption::first-letter{text-transform:uppercase}
-.phones{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;margin-top:28px;align-items:start}
+.phones{display:grid;grid-template-columns:repeat(4,1fr);gap:26px;margin-top:28px;align-items:start}
 @media(max-width:760px){.phones{grid-template-columns:1fr 1fr}}
 .phone{border-radius:38px;padding:9px;background:#0b0e16;box-shadow:0 24px 60px rgba(15,23,42,.28)}
 .phone img{display:block;width:100%;height:auto;border-radius:30px}
@@ -70,7 +70,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 </head>
 <body>
 <nav><div class="wrap">
-  <span class="logo">📺 4XS IPTV Player<span class="ver">v3.0</span></span>
+  <span class="logo">📺 4XS IPTV Player<span class="ver">v3.1</span></span>
   <span class="sp"></span>
   <a class="l" href="#features">Features</a>
   <a class="l" href="#bigscreen">Big screen</a>
@@ -103,12 +103,18 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
     <div class="f"><div class="i">⌨️</div><h3>Remote-control keys</h3><p>↑↓ to zap, type a number to jump to a channel, Backspace for the last one. Mouse optional.</p></div>
     <div class="f"><div class="i">⊞</div><h3>Multiview up to 6×3</h3><p>2×2 everywhere; on your computer also 3×3, 4×4 and 6×3 — 18 live channels. Click a tile for its sound, double-click to go full screen.</p></div>
     <div class="f"><div class="i">🎞</div><h3>HEVC that just plays</h3><p>H.265 is converted to H.264 with ffmpeg for single view; in multiview, Macs decode it directly — no ffmpeg per tile.</p></div>
-    <div class="f"><div class="i">📅</div><h3>Programme guide</h3><p>Now / next for ~80 Czech channels, refreshed every 3 hours — in the guide, the info banner and on every tile (<kbd>E</kbd>). Plus “switch me then”.</p></div>
+    <div class="f"><div class="i">📅</div><h3>TV guide</h3><p>A real programme grid for ~80 Czech channels and the big world news channels — a timeline from an hour ago to 12 hours ahead, Now &amp; next on phones, each channel's whole day. <kbd>P</kbd>, plus “switch me then”.</p></div>
     <div class="f"><div class="i">📶</div><h3>Bandwidth meter</h3><p>A pill next to the channel check shows how much video is coming in right now — handy with 18 tiles running.</p></div>
     <div class="f"><div class="i">📡</div><h3>Twitch & YouTube</h3><p>Paste a live channel or video URL and it becomes a numbered channel like any other.</p></div>
     <div class="f"><div class="i">🌍</div><h3>Country × category</h3><p>Add any iptv-org country — or cross it with a category (News, Business, Weather, Sports…) to get just those channels.</p></div>
     <div class="f"><div class="i">🪶</div><h3>Zero dependencies</h3><p>One HTML file and one Node script. No npm install, no build, no account, no cloud.</p></div>
   </div>
+</div></section>
+
+<section id="tvguide"><div class="wrap">
+  <h2>A TV guide, like on a real TV</h2>
+  <p class="lead">Open it with <kbd>P</kbd> or the button on top of the channel list. Scroll the timeline, click a programme for details, then watch it now or let the player switch you over when it starts. On a phone it opens on <b>Now &amp; next</b>; tap a channel to see its whole day.</p>
+  <div class="shot" style="margin-top:28px"><img src="screenshots/tvguide.jpg" alt="TV guide timeline with a programme selected" width="1600" height="900" loading="lazy"></div>
 </div></section>
 
 <section id="bigscreen"><div class="wrap">
@@ -140,6 +146,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
     <figure><div class="phone"><img src="screenshots/phone-grid.jpg" alt="2×2 multiview on a phone" width="780" height="1688" loading="lazy"></div><figcaption>2×2 multiview</figcaption></figure>
     <figure><div class="phone"><img src="screenshots/phone-player.jpg" alt="Single channel with info banner on a phone" width="780" height="1688" loading="lazy"></div><figcaption>Single channel</figcaption></figure>
     <figure><div class="phone"><img src="screenshots/phone-guide.jpg" alt="Channel guide on a phone" width="780" height="1688" loading="lazy"></div><figcaption>Channel guide</figcaption></figure>
+    <figure><div class="phone"><img src="screenshots/phone-tvguide.jpg" alt="TV guide, Now &amp; next, on a phone" width="780" height="1688" loading="lazy"></div><figcaption>TV guide</figcaption></figure>
   </div>
   <div class="phone-l"><img src="screenshots/phone-landscape.jpg" alt="2×2 multiview on a phone in landscape" width="1688" height="780" loading="lazy"></div>
   <p class="cap phone-cap">Turn the phone sideways for four channels in full width.</p>
@@ -152,6 +159,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
     <div class="k"><kbd>0–9</kbd>Jump to channel number</div>
     <div class="k"><kbd>⌫</kbd>Last channel</div>
     <div class="k"><kbd>G</kbd>Channel guide</div>
+    <div class="k"><kbd>P</kbd>TV guide</div>
     <div class="k"><kbd>/</kbd>Search</div>
     <div class="k"><kbd>Q</kbd>Multiview</div>
     <div class="k"><kbd>L</kbd>Multiview layout</div>

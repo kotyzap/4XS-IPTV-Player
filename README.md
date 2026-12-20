@@ -7,7 +7,7 @@ built-in health checker that hides channels that don't work.
 
 [![Watch now](https://img.shields.io/badge/▶%20Watch%20now-iptv.4xs.dev-7c3aed?style=flat-square)](https://iptv.4xs.dev)
 [![Project page](https://img.shields.io/badge/Project%20page-kotyzap.github.io-2563eb?style=flat-square)](https://kotyzap.github.io/4XS-IPTV-Player/)
-![Version](https://img.shields.io/badge/version-3.0-7c3aed?style=flat-square)
+![Version](https://img.shields.io/badge/version-3.1-7c3aed?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-16a34a?style=flat-square)
 
 ![Player with the info banner](docs/screenshots/player.jpg)
@@ -21,6 +21,10 @@ built-in health checker that hides channels that don't work.
 | Channel guide with programme | Multiview with tile info |
 |---|---|
 | ![Guide](docs/screenshots/guide.jpg) | ![3×3 multiview with tile info](docs/screenshots/multiview-tileinfo.jpg) |
+
+| TV guide (`P`) | Now & next on a phone |
+|---|---|
+| ![TV guide](docs/screenshots/tvguide.jpg) | <img src="docs/screenshots/phone-tvguide.jpg" alt="TV guide on a phone" width="260"> |
 
 | Settings & stream health | Dark theme |
 |---|---|
@@ -44,7 +48,7 @@ built-in health checker that hides channels that don't work.
 - **Stream health checker** — on start and every 15 minutes it loads each channel's playlist *and* a real
   video segment, measures response time and resolution, and (by default) hides channels that are offline.
 - **Keyboard first** — `↑` `↓` zap, type a number to jump to a channel, `⌫` last channel, `G` guide,
-  `/` search, `Q` multiview, `L` multiview layout, `E` tile info, `F` fullscreen, `M` mute, `T` theme, `S` settings.
+  `P` TV guide, `/` search, `Q` multiview, `L` multiview layout, `E` tile info, `F` fullscreen, `M` mute, `T` theme, `S` settings.
 - **Multiview** — 2×2 everywhere (optionally your start screen); on your computer also **3×3, 4×4 and 6×3**
   (`L`). Click a tile for its sound, double-click to go full screen. Tiles hidden by a smaller layout stop streaming.
 - **Tile info** — hover a tile, or press `E` to show every tile's channel, programme and progress at once.
@@ -56,6 +60,10 @@ built-in health checker that hides channels that don't work.
 - **Programme guide (EPG)** — now / next for ~80 Czech channels from a free XMLTV feed, rebuilt every 3 hours by a
   GitHub Action (`epg-build.js` → `epg.json` on the `epg` branch) and shown in the guide, the info banner and on
   every multiview tile. Works on the hosted site too. Locally you can add any XMLTV feed in `config.json`.
+- **TV guide** — `P` or the button on top of the channel list: a timeline from an hour ago to 12 hours ahead
+  with a now line, programme details, *watch now* or *⏰ switch me then*; on phones it opens on **Now & next**,
+  and a tap on a channel shows its whole day. World news channels (CNN International, NHK World, Al Jazeera, DW,
+  Euronews…) from iptv-org lists get their schedule too.
 - **Light & dark theme**, favorites, a start channel, picture fit (fit / zoom / stretch).
 
 ## Watch in the browser — iptv.4xs.dev

@@ -1,9 +1,16 @@
 # 4XS IPTV Player
 
-**A full-screen, glass-UI IPTV player for your Mac (or any computer with Node.js).**
+**A full-screen, glass-UI IPTV player — in the browser, as a Mac app, or as a Chrome extension.**
 Load any M3U / HLS playlist and watch it like a TV: channel numbers, ↑↓ zapping, an on-screen
-info banner, a slide-in channel guide with what's on now, multiview up to 6×3 (18 channels) — and a
-built-in health checker that hides channels that don't work.
+info banner, a slide-in channel guide with what's on now, a TV guide with film ratings, recording,
+multiview up to 6×3 (18 channels) — and a built-in health checker that hides channels that don't work.
+In English and Czech.
+
+| Where | What you get |
+|---|---|
+| **[iptv.4xs.dev](https://iptv.4xs.dev)** | Nothing to install. Streams that allow browser playback (https + CORS). |
+| **[Mac app](#install-on-a-mac-easiest)** (or `node server.js` anywhere) | Everything: any playlist, HEVC, recording, 6×3 multiview, Stream Deck, Apple Watch. |
+| **[Chrome extension](#chrome-extension)** | The player in Chrome / Edge / Brave, no server. Finds the Mac app on the same computer and uses it. |
 
 [![Watch now](https://img.shields.io/badge/▶%20Watch%20now-iptv.4xs.dev-7c3aed?style=flat-square)](https://iptv.4xs.dev)
 [![Project page](https://img.shields.io/badge/Project%20page-kotyzap.github.io-2563eb?style=flat-square)](https://kotyzap.github.io/4XS-IPTV-Player/)
@@ -48,7 +55,14 @@ built-in health checker that hides channels that don't work.
 - **Stream health checker** — on start and every 15 minutes it loads each channel's playlist *and* a real
   video segment, measures response time and resolution, and (by default) hides channels that are offline.
 - **Keyboard first** — `↑` `↓` zap, type a number to jump to a channel, `⌫` last channel, `G` guide,
-  `P` TV guide, `/` search, `Q` multiview, `L` multiview layout, `E` tile info, `F` fullscreen, `M` mute, `T` theme, `S` settings.
+  `P` TV guide, `/` search, `Q` multiview, `L` multiview layout, `[` `]` multiview page, `E` tile info, `I` info banner,
+  `Space` stop (no data used), `*` favorite, `F` fullscreen, `M` mute, `T` theme, `S` settings; in the guide `Alt`+`↑` `↓` moves a channel.
+- **Your channel order** — drag channels in the guide (or `Alt`+`↑` `↓`); the order sets the channel numbers,
+  zapping and multiview. Settings resets it.
+- **English / Czech** — switch in ⚙ Settings; Czech is picked automatically for a Czech browser.
+- **Picks up where you left off** — a reload within 2 hours returns to the same channel or tiles; later it starts
+  fresh (multiview or a single channel, your choice in Settings).
+- **Rides out network drops** — a short Wi-Fi drop or a Mac waking up is retried instead of marking channels offline.
 - **Multiview** — 2×2 or **3×3** everywhere (optionally your start screen); on your computer also **4×4 and 6×3**
   (`L`). Click a tile for its sound, double-click to go full screen. Tiles hidden by a smaller layout stop streaming.
   **Pages:** `‹ 2/20 ›` in the top bar (or `[` `]`, or swipe on a phone) flips through the channels of the
@@ -70,7 +84,8 @@ built-in health checker that hides channels that don't work.
   with a now line, programme details, *watch now* or *⏰ switch me then*; on phones it opens on **Now & next**,
   and a tap on a channel shows its whole day. World news channels (CNN International, NHK World, Al Jazeera, DW,
   Euronews…) from iptv-org lists get their schedule too.
-- **Film ratings** — TMDB rating, genres, plot and poster for films and series in the guide, with a ČSFD link.
+- **Film ratings** — a rating in % before the title, with genres, plot and poster in the guide. From TMDB by default;
+  in Czech the ČSFD rating is shown where known (see *Film ratings* below).
 - **Best rated & Top films** — a row on top of the TV guide with the best-rated films on air (Top 1/3/5/10, hover for
   everything starting then, click for the card); *Top films* lists every rated film of the next 12 hours, hour by hour.
 - **Recordings (local app)** — ⏺ REC on a film, the next programme or what's on now; your computer records it as HLS
@@ -90,17 +105,38 @@ The hosted copy is deployed to Cloudflare Workers static assets (`npx wrangler d
 `.assetsignore` allow-lists `index.html` and `channels.example.js` only.
 
 **Private area (optional).** `worker.js` adds `/me/`: your own channel list (stored in Workers KV, not in the
-repo) played through a small HLS relay, so plain-http streams work on the https site. It is unlocked by a
-secret key (`wrangler secret put ME_KEY`, then open `/me?key=…` once — a cookie remembers you). In this mode
+repo) played through a small HLS relay, so plain-http streams work on the https site. In this mode
 the video passes through Cloudflare's edge, not through your own computer. HEVC channels need a browser
 that decodes HEVC (Safari, Chrome on Mac/Windows).
+
+- **Owner** — a secret key (`wrangler secret put ME_KEY`, then open `/me?key=…` once — a cookie remembers you).
+- **Invited people** — `/me/invite` (behind Cloudflare Access, admin emails in the `ADMIN_EMAILS` secret) creates
+  invite links: one device each, valid 7 days. The friend sets up a passkey (Face ID / Touch ID) and is in; you can
+  revoke invites and remove people there.
+- **Limits** — every relayed request is a Worker request, so there is a daily budget for everyone together
+  (`IPTV_DAILY`, default 50,000) and one per invited person (`MEMBER_DAILY`, default 30,000). The private player
+  stops and asks "Are you still watching?" after 2 hours without a touch (1 hour on a phone) and runs no stream
+  checks in a hidden tab.
+- **Usage page** — `/me/invite` also shows today's Worker and KV use (needs the `CF_API_TOKEN` secret with
+  *Account Analytics: Read*), who watched what, and — with the `WATCH_KEY` secret — the local apps that report in.
 
 ## Install on a Mac (easiest)
 
 **[⬇︎ Download 4XS IPTV for Mac](https://github.com/kotyzap/4XS-IPTV-Player/releases/latest/download/4XS-IPTV-Mac.zip)** — unzip, double-click
-**Install.command** (fetches Node.js + ffmpeg into the folder, no password; first time: right-click → Open), then open the
-**4XS IPTV** shortcut on your Desktop. Includes 85 channels from the public [iptv-org](https://github.com/iptv-org/iptv) list
-and the Stream Deck plugin.
+**Install.command** (first time: right-click → Open). It copies the app to `~/Applications/4XS IPTV`, fetches Node.js + ffmpeg
+there (no password), offers to start the TV with your Mac and puts a **4XS IPTV** shortcut on your Desktop. Includes 125 channels
+from the public [iptv-org](https://github.com/iptv-org/iptv) list and the Stream Deck plugin.
+
+## Chrome extension
+
+**[⬇︎ Download the Chrome extension](https://github.com/kotyzap/4XS-IPTV-Player/releases/latest/download/4XS-IPTV-Chrome.zip)** — for Chrome,
+Edge or Brave. Unzip it, keep the folder, open `chrome://extensions`, switch on *Developer mode*, click *Load unpacked* and pick
+the folder. It is not in the Chrome Web Store; for a new version replace the folder and press ↻ on the extension.
+
+The toolbar button opens a small menu: Watch, TV guide, your favorites with what's on now, and an EN / CZ switch. On its own the
+extension plays the same free channels as iptv.4xs.dev (no recording, no HEVC conversion). With the Mac app running on the same
+computer it finds it and plays all its channels through it, recording included. Build it yourself: `node build-extension.js`
+→ `dist/4XS-IPTV-Chrome/`.
 
 ## Quick start
 
@@ -116,14 +152,20 @@ opens your browser. Optional but recommended: `brew install ffmpeg` (needed for 
 ![4XS IPTV Deck on a 15-key Stream Deck](docs/screenshots/deck-live.jpg)
 
 **Stream Deck (15 keys):** with the local app running, double-click **`streamdeck/4XS IPTV Deck.streamDeckPlugin`** —
-the Stream Deck app installs the plugin and a *4XS IPTV Deck* profile: live TV across all keys, the middle-left / middle-right
-keys switch channels, the top-left key opens a channel picker, any other key mutes; sound plays on the Mac. Needs ffmpeg (`brew install ffmpeg`). Build the Mac zip yourself: `./make-mac-zip.sh` → `dist/IPTV-Mac.zip`.
+the Stream Deck app installs the plugin and a *4XS IPTV Deck* profile. The deck follows the channel you watch in the browser and
+works as a TV guide with four pages: an info card for the programme (rating, story, previous / next programme, REC), channel rows
+with now / next, tonight's best-rated films, and the live picture across all keys with the sound on the Mac. Tap a programme to
+flip now ⇄ next, hold it to record. Needs ffmpeg (`brew install ffmpeg`). Build the Mac zip yourself: `./make-mac-zip.sh` → `dist/4XS-IPTV-Mac.zip`.
 
 No `npm install`, no build step, no account: `server.js` uses only Node's standard library.
 
-**Film and series ratings in the TV guide** come from [TMDB](https://www.themoviedb.org) (★ 7.8 before the title; the programme card links
-to the film on ČSFD). The EPG workflow looks them up when the repository has a `TMDB_TOKEN` secret (TMDB "API Read Access Token")
+**Film ratings.** Ratings in the TV guide come from [TMDB](https://www.themoviedb.org), shown as a percentage (TMDB 7.8 → 78 %).
+The EPG workflow looks them up when the repository has a `TMDB_TOKEN` secret (TMDB "API Read Access Token")
 and caches them in `ratings.json` on the `epg` branch. *This product uses the TMDB API but is not endorsed or certified by TMDB.*
+
+In Czech, the [ČSFD](https://www.csfd.cz) rating replaces the TMDB one wherever it is known. ČSFD has no public API and nothing here
+fetches it from a server: the Chrome extension reads ČSFD's TV programme in a small window of *your own* browser,
+or you click the bookmark from `csfd-bookmark.html` on csfd.cz. The ratings stay on your computer.
 
 ## Your channels
 
@@ -153,6 +195,8 @@ Copy `config.example.json` to `config.json`:
 | `epgXmltvUrl` | List of XMLTV feed URLs to merge into the programme guide. |
 | `epgXmltvFile` | A local XMLTV file next to `server.js`. |
 | `hevcHosts` | Hosts whose streams should always be treated as HEVC (unless the URL contains `_avc_`). |
+| `recordDir` | Where recordings go (default `~/Movies/4XS IPTV Recordings`), e.g. a mounted NAS share. |
+| `reportAs` | Off unless set. A name under which this app sends its daily request and watch-minute counts (with channel names) to the usage page of whoever runs the private area — `reportUrl` sets where. |
 
 ## How it works
 
@@ -162,6 +206,9 @@ can build the EPG from your own XMLTV feeds. The default programme data comes fr
 `.github/workflows/epg.yml` rebuilds every 3 hours from a free public XMLTV feed. `index.html` is a single file with
 no framework — [hls.js](https://github.com/video-dev/hls.js) does the playback. The health checker
 uses the plain pass-through proxy, so checking HEVC channels never starts a transcode.
+
+The server listens on `127.0.0.1` only and answers only its own page and the 4XS IPTV extension: other websites open in your
+browser cannot use its proxy or read files from the folder, and it serves just the player files — never `config.json` or keys.
 
 ---
 

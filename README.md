@@ -7,7 +7,7 @@ built-in health checker that hides channels that don't work.
 
 [![Watch now](https://img.shields.io/badge/▶%20Watch%20now-iptv.4xs.dev-7c3aed?style=flat-square)](https://iptv.4xs.dev)
 [![Project page](https://img.shields.io/badge/Project%20page-kotyzap.github.io-2563eb?style=flat-square)](https://kotyzap.github.io/4XS-IPTV-Player/)
-![Version](https://img.shields.io/badge/version-3.1-7c3aed?style=flat-square)
+![Version](https://img.shields.io/badge/version-3.2-7c3aed?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-16a34a?style=flat-square)
 
 ![Player with the info banner](docs/screenshots/player.jpg)
@@ -49,8 +49,14 @@ built-in health checker that hides channels that don't work.
   video segment, measures response time and resolution, and (by default) hides channels that are offline.
 - **Keyboard first** — `↑` `↓` zap, type a number to jump to a channel, `⌫` last channel, `G` guide,
   `P` TV guide, `/` search, `Q` multiview, `L` multiview layout, `E` tile info, `F` fullscreen, `M` mute, `T` theme, `S` settings.
-- **Multiview** — 2×2 everywhere (optionally your start screen); on your computer also **3×3, 4×4 and 6×3**
+- **Multiview** — 2×2 or **3×3** everywhere (optionally your start screen); on your computer also **4×4 and 6×3**
   (`L`). Click a tile for its sound, double-click to go full screen. Tiles hidden by a smaller layout stop streaming.
+  **Pages:** `‹ 2/20 ›` in the top bar (or `[` `]`, or swipe on a phone) flips through the channels of the
+  current guide filter one page of tiles at a time, so you can preview them before picking.
+- **Apple Watch** — Settings → *Download watch.m3u*. In the local app every channel then plays through
+  `watch.4xs.dev`: `watch-server.js` on the Mac makes an H.264 360p (~450 kbit/s) copy with ffmpeg on demand
+  (the watch can't show HEVC or keep up with 2–5 Mbit/s), published by a Cloudflare Tunnel. Both run as launch
+  agents (`com.4xs.iptv-watch`, `com.4xs.iptv-watch-tunnel`); the secret in `.watch-key` is part of every URL.
 - **Tile info** — hover a tile, or press `E` to show every tile's channel, programme and progress at once.
 - **Bandwidth meter** — a pill next to the channel check shows how much video is coming in (10 s average).
 - **HEVC that just plays** — H.265 streams are transcoded live to H.264 with ffmpeg for single view;

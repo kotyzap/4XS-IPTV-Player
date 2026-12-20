@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>IPTV CZ v3.1</title>
+<title>IPTV CZ v3.2</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -338,6 +338,9 @@ body.settings-open #settings{transform:none}
       <button class="ib" id="guide-btn" title="Channel guide (G)">☰</button>
       <button class="ib" id="grid-btn" title="Multiview (Q)">⊞</button>
       <button class="ib" id="layout-btn" title="Multiview layout (L)" hidden style="width:auto;padding:0 8px;font-size:12px;font-weight:700"></button>
+      <button class="ib" id="pg-prev" title="Previous page of channels ([)" hidden>‹</button>
+      <span class="ib" id="pg-lbl" title="Page of channels in the current guide filter" hidden style="width:auto;padding:0 4px;font-size:12px;font-weight:700;display:inline-flex;align-items:center"></span>
+      <button class="ib" id="pg-next" title="Next page of channels (])" hidden>›</button>
       <button class="ib" id="theme-btn" title="Light / dark (T)">◐</button>
       <button class="ib" id="settings-btn" title="Settings (S)">⚙</button>
       <button class="ib" id="fs-btn" title="Fullscreen (F)">⛶</button>
@@ -420,6 +423,8 @@ body.settings-open #settings{transform:none}
     <div class="field"><select id="iptvorg-sel"></select><select id="iptvorg-cat" title="Only this category (iptv-org category list × country)" style="max-width:130px"></select><button class="btn" id="iptvorg-btn">Add</button></div>
     <div class="chips" id="iptvorg-loaded"></div>
     <div class="status" id="iptvorg-status"></div>
+    <h3>Apple Watch playlist</h3>
+    <div class="seg"><button id="watch-m3u" title="Favorites first, then the rest in channel order; offline and Twitch/YouTube channels left out">Download watch.m3u</button></div>
     <h3>Keyboard</h3>
     <div style="font-size:12px;line-height:2;color:var(--text2)">
       <kbd>↑</kbd><kbd>↓</kbd>zap · <kbd>0-9</kbd>channel number · <kbd>⌫</kbd>last channel<br>
@@ -435,7 +440,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '3.1';
+const VERSION = '3.2';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -492,7 +497,8 @@ const viaProxy = u => PROXY && !u.includes('/proxy?url=') ? PROXY + encodeURICom
 const HEVC_OK = !!window.MediaSource?.isTypeSupported?.('video/mp4; codecs="hvc1.1.6.L120.90"');
 // Far-away / slow streams (e.g. Australia, 1–3 s per request): sit ~6 segments behind live with a long buffer
 // instead of low-latency mode, so one slow segment doesn't stall. Costs ~15–30 s more delay on those channels.
-const slowCfg = ch => (ch.ms > 1000 || (ch.bucket === 'iptvorg' && !String(ch.src).startsWith('cz')))
+// The ČT / Prima server (88.212.15.50) gets it too: at the live edge it stalled ~2 s every ~15 s.
+const slowCfg = ch => (ch.ms > 1000 || (ch.bucket === 'iptvorg' && !String(ch.src).startsWith('cz')) || String(ch.u).includes('88.212.15.50'))
   ? { lowLatencyMode: false, liveSyncDurationCount: 6, maxBufferLength: 60, maxMaxBufferLength: 120 } : {};
 function makeLoader(noTx) {
   if (!PROXY) return undefined;
@@ -708,6 +714,7 @@ function renderCats() {
 let selIdx = -1;
 function renderList() {
   if (dragId !== null) return;   // don't rebuild the list under a drag
+  if (gridOn) pagerLbl();
   const L = visible();
   $('g-count').textContent = `${L.length} shown`;
   if (!L.length) { $('list').innerHTML = `<div class="empty-list">No channels here${onlyOk ? ' — try turning off “Working only”' : ''}.</div>`; return; }
@@ -741,6 +748,24 @@ $('list').addEventListener('drop', e => { const r = e.target.closest('.row'); if
 $('list').addEventListener('dragend', () => { if (dragId !== null) { dragId = null; renderList(); } });
 $('order-reset').onclick = () => { myOrder = []; LS.set('iptv-order', myOrder); channels.sort((a, b) => a.id - b.id); channels.forEach((c, i) => c.num = i + 1);
   renderList(); updateBar(); if (gridOn) renderAllCellOSD(); toast('↕ Default channel order'); };
+// watch.m3u — the current list as a plain M3U for a watch IPTV app: favorites first, then channel order,
+// offline and Twitch/YouTube entries skipped. Locally every URL goes through watch.4xs.dev (watch-server.js on this
+// Mac → H.264 360p the watch can play); without the key (hosted site) the direct broadcaster URLs are used.
+$('watch-m3u').onclick = async () => {
+  const key = IS_LOCAL ? (await fetch('/.watch-key').then(r => r.ok ? r.text() : '').catch(() => '')).trim() : '';
+  const b64u = u => btoa(unescape(encodeURIComponent(u))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const wurl = u => /^[0-9a-f]+$/.test(key) ? `https://watch.4xs.dev/${key}/${b64u(u)}/index.m3u8` : u;
+  const byNum = [...channels].filter(c => c.status !== 'dead' && !c.kind).sort((a, b) => a.num - b.num);
+  const list = [...byNum.filter(c => favs.has(c.u)), ...byNum.filter(c => !favs.has(c.u))];
+  const clean = s => String(s).replace(/[,\r\n"]/g, ' ');
+  const body = '#EXTM3U\n' + list.map(c => `#EXTINF:-1 group-title="${clean(favs.has(c.u) ? '★ Favorites' : cats(c)[0])}",${clean(c.n)}\n${wurl(c.u)}`).join('\n') + '\n';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([body], { type: 'audio/x-mpegurl' })); a.download = 'watch.m3u'; a.click();
+  // also publish it at https://watch.4xs.dev/<key>/watch.m3u, so the watch app can load the playlist by URL
+  if (/^[0-9a-f]+$/.test(key)) fetch('/watch.m3u', { method: 'PUT', body }).catch(() => {});
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast(`⌚ watch.m3u — ${list.length} channels`);
+};
 function pick(ch) { if (!ch) return; if (gridOn) loadIntoFocused(ch); else { play(ch.id); if (!pinnedGuide) closeGuide(); } }
 let pinnedGuide = false;
 function openGuide(focusSearch) {
@@ -1025,11 +1050,18 @@ function tvSub() { const n = channels.filter(c => schedFor(c).length).length; $(
 let idleT = null, toastT = null;
 function wake() {
   document.body.classList.remove('idle'); clearTimeout(idleT);
-  idleT = setTimeout(() => { if (!guideOpen() && !tvOpen() && !document.body.classList.contains('settings-open') && activeId !== null) document.body.classList.add('idle'); }, 3500);
+  idleT = setTimeout(() => {
+    if (tvOpen() || document.body.classList.contains('settings-open') || activeId === null) return;
+    if (guideOpen()) {   // auto-close the channel list too, unless typing a search or dragging a row
+      if (pinnedGuide || document.activeElement === $('search') || dragId !== null) return wake();
+      closeGuide();
+    }
+    document.body.classList.add('idle');
+  }, 3500);
 }
 function showBar() { wake(); }
 function toast(t) { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2200); }
-['mousemove', 'mousedown', 'touchstart', 'wheel'].forEach(ev => document.addEventListener(ev, wake, { passive: true }));
+['mousemove', 'mousedown', 'touchstart', 'wheel', 'keydown'].forEach(ev => document.addEventListener(ev, wake, { passive: true }));
 document.addEventListener('pointerdown', unlock);
 setInterval(() => {
   $('clock').textContent = new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
@@ -1086,10 +1118,10 @@ document.addEventListener('keydown', e => {
     case 't': case 'T': toggleTheme(); break;
     case 's': case 'S': document.body.classList.contains('settings-open') ? closeSettings() : openSettings(); break;
     case 'q': case 'Q': gridOn ? exitGrid() : enterGrid(); break;
-    case 'l': case 'L': if (gridOn && IS_LOCAL) nextLayout(); break;
+    case 'l': case 'L': if (gridOn) nextLayout(); break;
     case 'e': case 'E': setTileInfo(!document.body.classList.contains('tinfo')); break;
-    case ']': if (gridOn) { e.preventDefault(); fillGrid(gridPage + 1); } break;
-    case '[': if (gridOn) { e.preventDefault(); fillGrid(gridPage - 1); } break;
+    case ']': if (gridOn) { e.preventDefault(); pageNext(); } break;
+    case '[': if (gridOn) { e.preventDefault(); pagePrev(); } break;
     case 'i': case 'I': showBar(); break;
     case 'p': case 'P': openTV(); break;
     case '*': toggleFav(channels.find(c => c.id === activeId)); break;
@@ -1154,21 +1186,30 @@ function healGrid() {
   }
   if (fixed) { LS.set('iptv-grid', gridCells); toast(`⊞ Replaced ${fixed} offline tile${fixed > 1 ? 's' : ''}`); }
 }
-let gridOn = false, gridFocus = 0, preGridId = null, gridPage = 0;
+let gridOn = false, gridFocus = 0, preGridId = null, gridPage = -1;
+const gridList = () => visible().filter(c => c.status !== 'dead' && !c.kind);
+function pagerLbl() {
+  const pages = Math.max(1, Math.ceil(gridList().length / nCells()));
+  if (gridPage >= pages) gridPage = pages - 1;
+  $('pg-lbl').textContent = `${gridPage < 0 ? '–' : gridPage + 1}/${pages}`;
+  ['pg-prev', 'pg-lbl', 'pg-next'].forEach(id => $(id).hidden = !gridOn);
+}
+const pageNext = () => fillGrid(gridPage + 1), pagePrev = () => fillGrid(gridPage < 0 ? -1 : gridPage - 1);
 // Fill the tiles with the guide's current filter (★ / flags / genres), one page of tiles at a time.
 function fillGrid(page) {
-  const L = visible().filter(c => c.status !== 'dead' && !c.kind), n = nCells(), pages = Math.max(1, Math.ceil(L.length / n));
+  const L = gridList(), n = nCells(), pages = Math.max(1, Math.ceil(L.length / n));
   if (!L.length) return toast('No working channels in this filter');
   gridPage = ((page % pages) + pages) % pages;
   const pick = L.slice(gridPage * n, gridPage * n + n);
   for (let i = 0; i < n; i++) { if (pick[i]) loadCell(i, pick[i], false); else { clearCell(i); gridCells[i] = null; } }
-  LS.set('iptv-grid', gridCells); focusCell(0);
+  LS.set('iptv-grid', gridCells); focusCell(0); pagerLbl();
   toast(`⊞ ${[...catSel].join(' + ') || 'All'} · ${gridPage + 1}/${pages}${pages > 1 ? '  ( [ ] next page )' : ''}`);
 }
 // Layouts: [columns, rows]. Up to 18 tiles exist; tiles beyond the current layout are hidden and stopped.
 const LAYOUTS = { '2×2': [2, 2], '3×3': [3, 3], '4×4': [4, 4], '6×3': [6, 3] }, MAXC = 18;
-// Bigger layouts only on the local app (home 49" screen); the hosted site (phone) stays 2×2.
-let layout = IS_LOCAL && LAYOUTS[LS.get('iptv-layout', '2×2')] ? LS.get('iptv-layout', '2×2') : '2×2';
+// All layouts on the local app (home 49" screen); the hosted site (phone) goes up to 3×3.
+const MY_LAYOUTS = IS_LOCAL ? Object.keys(LAYOUTS) : ['2×2', '3×3'];
+let layout = MY_LAYOUTS.includes(LS.get('iptv-layout', '2×2')) ? LS.get('iptv-layout', '2×2') : '2×2';
 const nCells = () => LAYOUTS[layout][0] * LAYOUTS[layout][1];
 const gridHls = Array(MAXC).fill(null), gridCells = LS.get('iptv-grid', []);
 gridCells.length = MAXC; for (let i = 0; i < MAXC; i++) gridCells[i] ??= null;
@@ -1183,7 +1224,7 @@ function applyLayout() {
 function setLayout(k) {
   layout = k; LS.set('iptv-layout', k); const n = nCells();
   for (let i = n; i < MAXC; i++) clearCell(i);
-  applyLayout();
+  applyLayout(); gridPage = -1; pagerLbl();
   const used = new Set(gridCells.slice(0, n).filter(Boolean)), extra = gridDefaults().filter(u => !used.has(u));
   for (let i = 0; i < n; i++) {
     if (!gridCells[i]) gridCells[i] = extra.shift() || null;
@@ -1194,7 +1235,7 @@ function setLayout(k) {
   if (gridFocus >= n) focusCell(0);
   toast('⊞ ' + k);
 }
-const nextLayout = () => { const k = Object.keys(LAYOUTS); setLayout(k[(k.indexOf(layout) + 1) % k.length]); };
+const nextLayout = () => { const k = MY_LAYOUTS; setLayout(k[(k.indexOf(layout) + 1) % k.length]); };
 // Per-tile OSD (shown on hover): number, name, tags, programme, sound + full-screen buttons.
 document.querySelectorAll('.cell').forEach(c => c.insertAdjacentHTML('beforeend', '<div class="tosd glass"></div>'));
 function renderCellOSD(i) {
@@ -1249,21 +1290,31 @@ let quietGrid = false;
 function enterGrid() {
   preGridId = activeId; gridOn = true; stopPlayback(); hideMsg();
   player.style.display = 'none'; $('grid').classList.add('on'); $('grid-btn').classList.add('on'); $('bar').classList.add('empty');
-  $('layout-btn').hidden = !IS_LOCAL; applyLayout();
+  $('layout-btn').hidden = false; applyLayout();
   const n = nCells(), saved = gridCells.some(u => u && channels.some(c => c.u === u && c.status !== 'dead'));
   const urls = saved ? [...gridCells] : gridDefaults();
   if (saved) { const extra = gridDefaults().filter(u => !urls.includes(u)); for (let i = 0; i < n; i++) if (!urls[i]) urls[i] = extra.shift() || null; }
   for (let i = 0; i < n; i++) { const u = urls[i], ch = u && channels.find(c => c.u === u); if (ch) loadCell(i, ch, false); else gridCells[i] = null; }
+  gridPage = -1; pagerLbl();
   focusCell(0); if (!quietGrid) toast('⊞ Multiview — pick channels from the guide, double-click a tile to go full');
 }
 function exitGrid(openUrl) {
-  gridOn = false; for (let i = 0; i < MAXC; i++) clearCell(i); $('layout-btn').hidden = true;
+  gridOn = false; for (let i = 0; i < MAXC; i++) clearCell(i); $('layout-btn').hidden = true; pagerLbl();
   player.style.display = ''; $('grid').classList.remove('on'); $('grid-btn').classList.remove('on');
   const ch = openUrl ? channels.find(c => c.u === openUrl) : channels.find(c => c.id === preGridId);
   if (ch) play(ch.id); else { activeId = null; updateBar(); msg('📺', 'Press <b>G</b> for the channel guide'); }
 }
 $('grid-btn').onclick = () => gridOn ? exitGrid() : enterGrid();
 $('layout-btn').onclick = nextLayout;
+$('pg-prev').onclick = pagePrev; $('pg-next').onclick = pageNext;
+// Phone: swipe the multiview left / right → next / previous page
+let gSwipe = null;
+$('grid').addEventListener('touchstart', e => { gSwipe = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null; }, { passive: true });
+$('grid').addEventListener('touchend', e => {
+  if (!gSwipe || guideOpen()) return;
+  const p = e.changedTouches[0], dx = p.clientX - gSwipe.x, dy = p.clientY - gSwipe.y, quick = Date.now() - gSwipe.t < 800; gSwipe = null;
+  if (quick && Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) dx < 0 ? pageNext() : pagePrev();
+}, { passive: true });
 document.querySelectorAll('.cell').forEach(c => {
   const i = +c.dataset.i;
   c.onclick = e => {

@@ -10,6 +10,14 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
   "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/", "/me", "/me/*"] },
+  // Cloudflare Access in front of /me/invite (app "IPTV invite admin"); the Worker re-checks the token.
+  // Admin emails are the ADMIN_EMAILS secret (comma-separated): npx wrangler secret put ADMIN_EMAILS
+  "vars": {
+    "ACCESS_TEAM": "deadhead.cloudflareaccess.com",
+    "ACCESS_AUD": "599b108f4337481b956ccd20688936e78ec0efd37283acb4385eaafc4e4554e5",
+    "IPTV_DAILY": "50000",
+    "CF_ACCOUNT_ID": "66fdaaf4171e65d46f748f8aadc4e31a"
+  },
   "kv_namespaces": [{ "binding": "PRIVATE", "id": "41dc18280a514769a40d8d3e4085e6ad" }],
   "routes": [{ "pattern": "iptv.4xs.dev", "custom_domain": true }]
 }

@@ -1,44 +1,86 @@
 // iptv.4xs.dev — static player + optional private area.
 //   /            public player (assets), streams go straight from broadcasters to the viewer
-//   /me/         private player: channel list from KV + HLS relay, unlocked by a secret key cookie
-// Secrets / bindings (not in the repo): ME_KEY (secret), PRIVATE (KV namespace with "channels.js").
+//   /me/         private player: channel list from KV + HLS relay. Two ways in:
+//                  · owner: the ME_KEY secret cookie (open /me?key=<ME_KEY> once)
+//                  · invited people: a passkey (Face ID / Touch ID) set up from a one-device invite link
+//   /me/invite   admins: create / revoke invite links (one device, 7 days) and remove invited people.
+//                Behind Cloudflare Access (email code); the Worker also verifies the Access token (ACCESS_* vars).
+// Secrets / bindings (not in the repo): ME_KEY (secret), PRIVATE (KV namespace with "channels.js"),
+// optional MEMBER_DAILY (var, relay requests per invited person per day, default 30000).
+// IPTV_DAILY (var, default 50000): relay budget for everyone together (owner included), so the account's 100k
+// Worker requests/day still cover the other Workers (their busiest day in Dec 2026: ~44k).
+// Usage box on /me/invite: CF_API_TOKEN (secret, "Account Analytics: Read") + CF_ACCOUNT_ID (var).
+import { handleAuth, readSession, createInvite, overCap, listAll, revokeInvite, removeUser, userExists } from './auth.js';
+import { loginPage, invitePage } from './pages.js';
+
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36';
 const COOKIE = 'iptv_me';
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
-    const authed = () => {
+    const isOwner = () => {
       const c = (req.headers.get('Cookie') || '').split(/;\s*/).find(c => c.startsWith(COOKIE + '='));
       return !!env.ME_KEY && !!c && c.slice(COOKIE.length + 1) === env.ME_KEY;
     };
     // Logged in on this browser → the root address opens your private channel list.
-    if (url.pathname === '/' && authed()) return new Response(null, { status: 302, headers: { Location: '/me/', 'Cache-Control': 'no-store' } });
+    if (url.pathname === '/' && (isOwner() || await readSession(env, req))) return new Response(null, { status: 302, headers: { Location: '/me/', 'Cache-Control': 'no-store' } });
     if (url.pathname !== '/me' && !url.pathname.startsWith('/me/')) return env.ASSETS.fetch(req);
 
-    // ── auth: ?key=… once → cookie for a year ──
+    // ── owner auth: ?key=… once → cookie for a year ──
     const key = url.searchParams.get('key');
     if (key) {
       if (!env.ME_KEY || key !== env.ME_KEY) return deny();
       return new Response(null, { status: 302, headers: {
         Location: '/me/', 'Set-Cookie': cookieFor(env) } });
     }
-    if (!authed()) return deny();
+    if (url.pathname.startsWith('/me/auth/')) return handleAuth(req, env, url.pathname);
+    if (url.pathname === '/me/invite') {
+      const admin = await accessEmail(req, env);
+      if (!admin && !isOwner()) return deny();
+      let link = null, label = '';
+      if (req.method === 'POST') {
+        const f = await req.formData(), act = f.get('act');
+        if (act === 'revoke') await revokeInvite(env, String(f.get('code')));
+        else if (act === 'remove') await removeUser(env, String(f.get('user')));
+        else { label = String(f.get('label') || ''); link = await createInvite(env, url.origin, label); }
+      }
+      return new Response(invitePage(link, label, { ...await listAll(env), cap: +env.MEMBER_DAILY || 30000, usage: await usageToday(env),
+        budget: { used: +(await env.PRIVATE.get('use:all:' + new Date().toISOString().slice(0, 10))) || 0, max: +env.IPTV_DAILY || 50000 } }), { headers: { ...priv('text/html; charset=utf-8'), 'X-Admin-Via': admin ? 'access' : 'owner' } });
+    }
+
+    const owner = isOwner();
+    let member = owner ? null : await readSession(env, req);
+    if (member && !(await userExists(env, member.sub))) member = null;   // removed on the invite page
+    if (!owner && !member) {
+      // the login / invite page instead of a bare 403
+      if (url.pathname === '/me' || url.pathname === '/me/') return new Response(loginPage, { headers: priv('text/html; charset=utf-8') });
+      return deny();
+    }
 
     if (url.pathname === '/me') return Response.redirect(url.origin + '/me/', 302);
     if (url.pathname === '/me/') {
       const page = await (await env.ASSETS.fetch(new Request(url.origin + '/'))).text();
       const html = page.replace('<script src="channels.example.js"></script>',
         '<script>window.PROXY_BASE = "/me/proxy?url=";</script>\n<script src="channels.example.js"></script>');
-      // re-issue the cookie for the whole site (older logins were scoped to /me only)
-      return new Response(html, { headers: { ...priv('text/html; charset=utf-8'), 'Set-Cookie': cookieFor(env) } });
+      const h = priv('text/html; charset=utf-8');
+      // re-issue the owner cookie for the whole site (older logins were scoped to /me only)
+      if (owner) h['Set-Cookie'] = cookieFor(env);
+      return new Response(html, { headers: h });
     }
     if (url.pathname === '/me/channels.js') {
       const js = await env.PRIVATE.get('channels.js');
       return new Response(js || '', { headers: priv('text/javascript; charset=utf-8') });
     }
     if (url.pathname === '/me/channels.example.js') return env.ASSETS.fetch(new Request(url.origin + '/channels.example.js'));
-    if (url.pathname === '/me/proxy') return relay(req, url, env);
+    if (url.pathname === '/me/proxy') {
+      // shared counter flushed to KV every 5 min (keeps KV writes low)
+      if (await overCap(env, ctx, 'all', +env.IPTV_DAILY || 50000, 300000))
+        return new Response('IPTV daily budget used up — back after 01:00 Prague time', { status: 429, headers: { 'Cache-Control': 'no-store' } });
+      if (member && await overCap(env, ctx, member.sub, +env.MEMBER_DAILY || 30000))
+        return new Response('Daily limit reached — back after 01:00 Prague time', { status: 429, headers: { 'Cache-Control': 'no-store' } });
+      return relay(req, url, env);
+    }
     return new Response('Not found', { status: 404 });
   },
 };
@@ -46,6 +88,57 @@ export default {
 const cookieFor = env => `${COOKIE}=${env.ME_KEY}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`;
 const deny = () => new Response('Private', { status: 403, headers: { 'X-Robots-Tag': 'noindex' } });
 const priv = ct => ({ 'Content-Type': ct, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
+
+// Cloudflare Access token (Cf-Access-Jwt-Assertion): RS256 signature from the team's keys, this app's AUD,
+// not expired, and the email on the ADMIN_EMAILS list. Returns the email or null.
+let certs = null;
+async function accessEmail(req, env) {
+  const jwt = req.headers.get('Cf-Access-Jwt-Assertion');
+  if (!jwt || !env.ACCESS_TEAM || !env.ACCESS_AUD) return null;
+  try {
+    const [h, p, sig] = jwt.split('.'), dec = s => JSON.parse(atob(s.replace(/-/g, '+').replace(/_/g, '/')));
+    const head = dec(h), pay = dec(p);
+    if (!certs || Date.now() - certs.at > 3600e3) certs = { at: Date.now(), keys: (await (await fetch(`https://${env.ACCESS_TEAM}/cdn-cgi/access/certs`)).json()).keys };
+    const jwk = certs.keys.find(k => k.kid === head.kid); if (!jwk) { certs = null; return null; }
+    const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    const raw = Uint8Array.from(atob(sig.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    if (!await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, raw, new TextEncoder().encode(h + '.' + p))) return null;
+    const aud = [].concat(pay.aud || []);
+    if (!aud.includes(env.ACCESS_AUD) || pay.iss !== `https://${env.ACCESS_TEAM}` || pay.exp * 1000 < Date.now()) return null;
+    const email = String(pay.email || '').toLowerCase();
+    return String(env.ADMIN_EMAILS || '').toLowerCase().split(',').map(s => s.trim()).includes(email) ? email : null;
+  } catch { return null; }
+}
+
+// Today's account-wide use against the Workers Free plan's daily limits (reset 00:00 UTC), from the GraphQL
+// Analytics API. Cached 5 min per isolate; analytics lag a few minutes. Returns null without the token.
+let usageCache = null;
+async function usageToday(env) {
+  if (!env.CF_API_TOKEN || !env.CF_ACCOUNT_ID) return null;
+  if (usageCache && Date.now() - usageCache.at < 300e3) return usageCache.data;
+  const now = new Date(), day = now.toISOString().slice(0, 10);
+  const query = `query($a:String!,$s:Time!,$e:Time!,$d:Date!){viewer{accounts(filter:{accountTag:$a}){
+    w:workersInvocationsAdaptive(limit:200,filter:{datetime_geq:$s,datetime_leq:$e}){sum{requests}dimensions{scriptName}}
+    kv:kvOperationsAdaptiveGroups(limit:50,filter:{date_geq:$d,date_leq:$d}){sum{requests}dimensions{actionType}}
+    h:workersInvocationsAdaptive(limit:2000,filter:{date_geq:$w,date_lt:$d}){sum{requests}dimensions{date scriptName}}}}}`;
+  try {
+    const r = await (await fetch('https://api.cloudflare.com/client/v4/graphql', { method: 'POST',
+      headers: { Authorization: 'Bearer ' + env.CF_API_TOKEN, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query, variables: { a: env.CF_ACCOUNT_ID, s: day + 'T00:00:00Z', e: now.toISOString(), d: day,
+        w: new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10) } }) })).json();
+    const acc = r.data?.viewer?.accounts?.[0];
+    if (!acc) return { error: r.errors?.[0]?.message || 'no data' };
+    const scripts = {}; for (const g of acc.w) scripts[g.dimensions.scriptName] = (scripts[g.dimensions.scriptName] || 0) + g.sum.requests;
+    const kv = {}; for (const g of acc.kv) kv[g.dimensions.actionType] = (kv[g.dimensions.actionType] || 0) + g.sum.requests;
+    const days = {};   // past 7 full days: IPTV vs everything else
+    for (const g of acc.h || []) { const d = days[g.dimensions.date] ??= { iptv: 0, other: 0 }; d[g.dimensions.scriptName === 'iptv-4xs' ? 'iptv' : 'other'] += g.sum.requests; }
+    const free = await fetch('https://watch.4xs.dev/usage', { signal: AbortSignal.timeout(3000) }).then(r => r.ok ? r.json() : null).catch(() => null);
+    const data = { free, history: Object.entries(days).sort(), requests: Object.values(scripts).reduce((a, b) => a + b, 0), iptv: scripts['iptv-4xs'] || 0,
+      top: Object.entries(scripts).sort((a, b) => b[1] - a[1]).slice(0, 4), kv, at: now.toISOString() };
+    usageCache = { at: Date.now(), data };
+    return data;
+  } catch (e) { return { error: String(e.message || e) }; }
+}
 
 async function relay(req, url, env) {
   let target;

@@ -12,3 +12,6 @@ playlist.m3u
 node_modules/
 .wrangler/
 .me-key
+.watch-key
+watch.m3u
+usage.json

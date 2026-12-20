@@ -644,6 +644,15 @@ const server = http.createServer(async (req, res) => {
 
   if (parsed.pathname.startsWith('/tx/')) { serveTx(parsed, res); return; }
 
+  // PUT /watch.m3u – the app's "Download watch.m3u" saves the playlist here; watch-server.js serves it
+  // as https://watch.4xs.dev/<key>/watch.m3u so the watch app can load it by URL.
+  if (parsed.pathname === '/watch.m3u' && req.method === 'PUT') {
+    let body = ''; req.setEncoding('utf8');
+    req.on('data', c => { body += c; if (body.length > 2e6) req.destroy(); });
+    req.on('end', () => { fs.writeFileSync(path.join(__dirname, 'watch.m3u'), body); res.writeHead(204, CORS); res.end(); });
+    return;
+  }
+
   // /rawproxy?url=... – plain proxy for FFmpeg
   if (parsed.pathname === '/rawproxy') {
     const rawUrl = parsed.query.url;
@@ -678,6 +687,7 @@ const server = http.createServer(async (req, res) => {
 
   // /proxy?url=... – proxy + optional HEVC detection/launch
   if (parsed.pathname === '/proxy') {
+    countUse();
     const rawUrl = parsed.query.url;
     if (!rawUrl) { res.writeHead(400, CORS); res.end('Missing ?url='); return; }
     let targetUrl;
@@ -807,6 +817,18 @@ const server = http.createServer(async (req, res) => {
     res.end(data);
   });
 });
+
+// ── Usage report: with "reportAs" in config.json, today's stream requests (all free — straight from the
+// broadcasters) go to Pavel's Mac every 10 min, shown on the iptv.4xs.dev invite page. Only name + count are sent.
+const use = { day: '', n: 0 };
+function countUse() { const d = new Date().toISOString().slice(0, 10); if (use.day !== d) { use.day = d; use.n = 0; } use.n++; }
+function reportUse() {
+  if (!CFG.reportAs || !use.n) return;
+  const body = JSON.stringify({ name: String(CFG.reportAs).slice(0, 40), day: use.day, requests: use.n });
+  const r = https.request(CFG.reportUrl || 'https://watch.4xs.dev/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, timeout: 10000 }, res => res.resume());
+  r.on('error', () => {}); r.on('timeout', () => r.destroy()); r.end(body);
+}
+setInterval(reportUse, 600000); setTimeout(reportUse, 60000);
 
 server.listen(PORT, '127.0.0.1', () => {
   console.log('\n📺  IPTV CZ ready');

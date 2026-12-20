@@ -2,5 +2,6 @@
   "_help": "Copy to config.json. All keys are optional.",
   "epgXmltvUrl": [],
   "epgXmltvFile": "",
-  "hevcHosts": []
+  "hevcHosts": [],
+  "reportAs": ""
 }

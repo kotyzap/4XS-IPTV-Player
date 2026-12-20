@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v4.19</title>
+<title>4XS IPTV v4.20</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -532,7 +532,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '4.19';
+const VERSION = '4.20';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -626,7 +626,7 @@ const CS = {
   'Nothing recorded yet. Pick a film in the guide and press ⏺ Record.': 'Zatím nic nenahráno. Vyberte film v programu a stiskněte ⏺ Nahrát.',
   '⏺ Record': '⏺ Nahrát', '▶ Play': '▶ Přehrát', '🗑 Delete': '🗑 Smazat', 'On now': 'Teď běží', '★ Top films · next 12 h': '★ Nejlepší filmy · příštích 12 h',
   'No rated films in the next 12 hours.': 'V příštích 12 hodinách žádné hodnocené filmy.', 'All rated films, hour by hour': 'Všechny hodnocené filmy, hodinu po hodině',
-  'Best rated': 'Nejlépe hodnocené', 'Favorite': 'Oblíbený', '★ Favorite': '★ Oblíbený', 'TMDB rating — open on ČSFD': 'Hodnocení TMDB — otevřít na ČSFD', 'Details': 'Podrobnosti', 'More about this programme': 'Více o tomto pořadu', 'No details for this programme.': 'K tomuto pořadu nejsou podrobnosti.', 'No description for this programme. ': 'Pořad nemá popis. ', 'Search ČSFD ↗': 'Hledat na ČSFD ↗',
+  'Best rated': 'Nejlépe hodnocené', 'Favorite': 'Oblíbený', '★ Favorite': '★ Oblíbený', 'TMDB rating — open on ČSFD': 'Hodnocení TMDB — otevřít na ČSFD', 'Details': 'Info', 'More about this programme': 'Více o tomto pořadu', 'No details for this programme.': 'K tomuto pořadu nejsou podrobnosti.', 'No description for this programme. ': 'Pořad nemá popis. ', 'Search ČSFD ↗': 'Hledat na ČSFD ↗',
   '▶ Watch': '▶ Sledovat', 'ENDED': 'SKONČILO', 'Delete this recording from the Mac?': 'Smazat tuto nahrávku z Macu?', 'No rated film here': 'Tady žádný hodnocený film',
   'Not now': 'Teď ne', 'Watching today': 'Dnes sledováno', 'No such channel': 'Takový kanál není', 'ℹ Tile info always on': 'ℹ Info na dlaždicích vždy',
   'ℹ Tile info on hover': 'ℹ Info na dlaždicích při najetí', '⊞ Starts in 2×2 multiview': '⊞ Spustí se v multiview 2×2', '▶ Starts with a single channel': '▶ Spustí se s jedním kanálem',

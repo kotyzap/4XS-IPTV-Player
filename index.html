@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v4.30</title>
+<title>4XS IPTV v4.31</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -532,7 +532,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '4.30';
+const VERSION = '4.31';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -1481,7 +1481,7 @@ function renderTV(scrollToNow) {
         return `<div class="tg-tc"><div class="tg-tt"><span class="mono" style="background:${grad(c)}">${esc(mono(c.n))}</span><div style="min-width:0">
           <div class="tg-tn">${rt(p)} ${esc(p[2])} <a class="tg-csfd" href="${esc(csfdHref(p))}" target="_blank" rel="noopener">ČSFD ↗</a></div>
           <div class="tg-meta">${hhmm(p[0])} – ${hhmm(p[1])} · ${dur((p[1] - p[0]) / 60)} · ${c.num} ${esc(c.n)}${on ? ` · <b>on now, ${dur((p[1] - now) / 60)} left</b>` : ''}</div></div>
-          <div class="tg-tb">${recBtn(c, p)}${on ? '' : `<button class="tg-act" data-ch="${c.id}" data-s="${p[0]}" data-bell>⏰ ${hhmm(p[0])}</button>`}<button class="tg-act go" data-watch="${c.id}">▶ Watch</button></div></div>
+          <div class="tg-tb">${recBtn(c, p)}${on ? '' : `<button class="tg-act" data-ch="${c.id}" data-s="${p[0]}" data-bell>⏰ ${hhmm(p[0])}</button>`}${watchSoon(p, now) ? `<button class="tg-act go" data-watch="${c.id}">▶ Watch</button>` : ''}</div></div>
           ${filmInfo(p)}</div>`; }).join('')).join('')}</div>`;
     if (wasView === 'top') body.querySelector('.tg-top').scrollTop = sy;
     body.dataset.v = tvView; return renderTVCard();
@@ -1550,6 +1550,8 @@ function renderTVDay(ch, now) {
   $('tg-dback').onclick = () => { tvDay = null; renderTV(true); };
   $('tg-dfav').onclick = () => { toggleFav(ch); renderTV(); };
 }
+// ▶ Watch only makes sense for what's on now or starts within 15 min — a later film gets ⏰ / REC only
+const watchSoon = (p, now) => p[0] - now <= 15 * 60;
 function renderTVCard() {
   const card = $('tg-card'), ch = tvSel && channels.find(c => c.id === tvSel[0]), s = ch && schedFor(ch), k = s ? s.findIndex(p => p[0] === tvSel[1]) : -1;
   const show = tvDay === null && tvView === 'grid' && k >= 0;
@@ -1561,7 +1563,7 @@ function renderTVCard() {
     <div class="tg-meta">${hhmm(p[0])} – ${hhmm(p[1])} · ${dur((p[1] - p[0]) / 60)}${nx ? ` · Then ${hhmm(nx[0])} ${esc(nx[2])}` : ''}</div>
     ${st === 'now' ? `<div class="prog" style="max-width:420px;margin-top:4px"><i style="width:${Math.round((now - p[0]) / (p[1] - p[0]) * 100)}%"></i></div>` : ''}</div>
     ${recBtn(ch, p)}${st === 'fut' ? `<button class="tg-act" data-ch="${ch.id}" data-s="${p[0]}" data-bell>⏰ Switch at ${hhmm(p[0])}</button>` : ''}
-    <button class="tg-act go" data-watch="${ch.id}">▶ Watch</button>`;
+    ${watchSoon(p, now) ? `<button class="tg-act go" data-watch="${ch.id}">▶ Watch</button>` : ''}`;
 }
 $('tvg').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;

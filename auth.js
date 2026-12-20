@@ -215,7 +215,28 @@ export async function overCap(env, ctx, userId, cap, every = 60000) {
     u.at = now;
     const total = (+(await env.PRIVATE.get(k)) || 0) + u.add;
     u.base = total; u.add = 0;
-    ctx.waitUntil(env.PRIVATE.put(k, String(total), { expirationTtl: 2 * 86400 }));
+    ctx.waitUntil(env.PRIVATE.put(k, String(total), { expirationTtl: 2 * 86400 }).then(() => noteId(env, k.slice(-10), userId)));
   }
   return u.base + u.add > cap;
+}
+
+/* ---------- daily relay budget for everyone together ----------
+   The sum of today's per-person counters above (the owner counts as "owner"). Who was counted today is kept in
+   use:ids:<day> (re-checked at every save, so an id lost to a simultaneous write comes back within a minute).
+   The sum is re-read from KV at most once a minute per isolate; what this isolate hasn't saved yet is added on top. */
+async function noteId(env, day, id) {
+  const k = 'use:ids:' + day, ids = await env.PRIVATE.get(k, { type: 'json' }) || [];
+  if (!ids.includes(id)) await env.PRIVATE.put(k, JSON.stringify([...ids, id]), { expirationTtl: 2 * 86400 });
+}
+let sum = null;
+export async function usedToday(env) {
+  const day = new Date().toISOString().slice(0, 10), now = Date.now();
+  if (!sum || sum.day !== day || now - sum.at > 60000) {
+    sum = { day, at: now, n: sum && sum.day === day ? sum.n : 0 };   // set first: requests arriving meanwhile use the last sum instead of re-reading too
+    const ids = await env.PRIVATE.get('use:ids:' + day, { type: 'json' }) || [];
+    const vals = await Promise.all(ids.map(id => env.PRIVATE.get(`use:${id}:${day}`)));
+    sum.n = vals.reduce((a, v) => a + (+v || 0), 0);
+  }
+  let unsaved = 0; for (const [k, u] of usage) if (k.endsWith(':' + day)) unsaved += u.add;
+  return sum.n + unsaved;
 }

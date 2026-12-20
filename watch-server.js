@@ -57,7 +57,7 @@ function ready(dir, ms) {
 
 const M3U_FILE = path.join(__dirname, 'watch.m3u');
 // Free usage (not Cloudflare Workers): local apps report { name, day, requests }; watch requests counted here.
-// GET /usage → today's totals (names + counts only), read by the iptv.4xs.dev invite page.
+// GET /<key>/usage → today's totals (names + counts only), read by the iptv.4xs.dev invite page (its WATCH_KEY secret).
 const USE_FILE = path.join(__dirname, 'usage.json');
 let usage = {}; try { usage = JSON.parse(fs.readFileSync(USE_FILE, 'utf8')); } catch {}
 const today = () => new Date().toISOString().slice(0, 10);
@@ -67,7 +67,7 @@ function saveUsage() { clearTimeout(saveT); saveT = setTimeout(() => {
   fs.writeFile(USE_FILE, JSON.stringify(usage), () => {}); }, 5000); }
 const dayUse = () => (usage[today()] ??= { local: {}, watch: 0 });
 http.createServer(async (req, res) => {
-  if (req.url === '/usage' && req.method === 'GET') {
+  if (req.url === `/${KEY}/usage` && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify({ day: today(), ...dayUse() }));
   }

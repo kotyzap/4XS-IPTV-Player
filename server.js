@@ -212,12 +212,15 @@ function urlHash(s) {
 function touchJob(id) {
   const j = txJobs.get(id); if (!j) return;
   clearTimeout(j.timer);
-  j.timer = setTimeout(() => stopJob(id), 50000);
+  j.timer = setTimeout(() => stopJob(id, j), 50000);
 }
 
-function stopJob(id) {
-  const j = txJobs.get(id); if (!j) return;
+// `job`: stop only if that very job is still the one running for this stream — a timer or exit of an earlier job
+// must not take down the one that replaced it.
+function stopJob(id, job) {
+  const j = txJobs.get(id); if (!j || (job && j !== job)) return;
   console.log(`[tx] stopping ${id}`);
+  clearTimeout(j.timer);
   try { j.proc.kill('SIGTERM'); } catch {}
   setTimeout(() => { try { fs.rmSync(j.dir, { recursive: true, force: true }); } catch {} }, 2000);
   txJobs.delete(id);
@@ -227,7 +230,7 @@ async function getOrStartJob(sourceUrl) {
   const id = urlHash(sourceUrl);
   if (txJobs.has(id)) { touchJob(id); return id; }
 
-  const dir = path.join(os.tmpdir(), `iptv-${id}`);
+  const dir = path.join(os.tmpdir(), `iptv-${id}-${Date.now()}`);   // a folder per job: cleaning up the old one can't delete the new one's video
   fs.mkdirSync(dir, { recursive: true });
 
   const ffInput = `http://localhost:${PORT}/rawproxy?url=` + encodeURIComponent(sourceUrl);
@@ -258,10 +261,11 @@ async function getOrStartJob(sourceUrl) {
   proc.stderr.on('data', d => {
     const m = d.toString().trim(); if (m) console.log(`[ff:${id}] ${m.slice(0,120)}`);
   });
-  proc.on('close', code => { console.log(`[tx] job ${id} exited ${code}`); txJobs.delete(id); });
+  const job = { proc, dir };
+  proc.on('close', code => { console.log(`[tx] job ${id} exited ${code}`); stopJob(id, job); });
 
-  const timer = setTimeout(() => stopJob(id), 50000);
-  txJobs.set(id, { proc, dir, timer });
+  job.timer = setTimeout(() => stopJob(id, job), 50000);
+  txJobs.set(id, job);
 
   await new Promise((resolve, reject) => {
     let n = 0;
@@ -595,8 +599,14 @@ async function ytResolveChannelId(pageUrl) {
 }
 
 // ── CORS + MIME ─────────────────────────────────────────────────────────────
+// Access-Control-Allow-Origin is not here on purpose: the request handler adds it only for this app's own pages.
+const OWN_HOSTS  = [`localhost:${PORT}`, `127.0.0.1:${PORT}`];
+// the local page, and the 4XS IPTV extension (fixed ID, see build-extension.js; Chrome / Edge / Brave / Comet name the scheme differently)
+const OWN_ORIGIN = new RegExp(`^(http://(localhost|127\\.0\\.0\\.1):${PORT}|[a-z]+-extension://lloieolofdloeibgdgkjmgomdhhcdkef)$`);
+const PAGES      = ['/', '/index.html', '/csfd-bookmark.html'];
+// the only files served from this folder — never config.json, .me-key or anything else that happens to lie here
+const STATIC     = ['/index.html', '/channels.example.js', '/channels.js', '/csfd-bookmark.html', '/.watch-key'];
 const CORS = {
-  'Access-Control-Allow-Origin':  '*',
   'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
   'Access-Control-Allow-Headers': '*',
 };
@@ -642,6 +652,18 @@ function serveTx(parsed, res) {
 // ── Main HTTP server ─────────────────────────────────────────────────────────
 const server = http.createServer(async (req, res) => {
   const parsed = url.parse(req.url, true);
+
+  // Only this computer's own pages may use the server — a website open in the browser must not read files here
+  // or reach the home network through /proxy.
+  //  · the Host must be ours (stops DNS rebinding)
+  //  · a foreign Origin or cross-site request is refused, except /ping and /csfd (they check their callers below)
+  //    and plain navigation to a page ("Switch to local" on iptv.4xs.dev, the ČSFD bookmark's fallback)
+  if (!OWN_HOSTS.includes(req.headers.host)) { res.writeHead(403); res.end(); return; }
+  const origin = req.headers.origin, own = OWN_ORIGIN.test(origin || '');
+  if (own) { res.setHeader('Access-Control-Allow-Origin', origin); res.setHeader('Vary', 'Origin'); }
+  const foreign = !own && (origin || req.headers['sec-fetch-site'] === 'cross-site');
+  const pageNav = req.headers['sec-fetch-mode'] === 'navigate' && PAGES.includes(parsed.pathname);
+  if (foreign && !pageNav && parsed.pathname !== '/ping' && parsed.pathname !== '/csfd') { res.writeHead(403); res.end(); return; }
 
   // /ping — lets iptv.4xs.dev (open on this same computer) see that the free local app is running and offer to switch.
   // Answers only that page; Access-Control-Allow-Private-Network is what browsers ask before a public site may call localhost.
@@ -913,10 +935,8 @@ const server = http.createServer(async (req, res) => {
 
   // Static files
   const safePath = parsed.pathname === '/' ? '/index.html' : parsed.pathname;
-  const filePath = path.normalize(path.join(__dirname, safePath));
-  if (!filePath.startsWith(__dirname + path.sep) && filePath !== __dirname) {
-    res.writeHead(403); res.end(); return;
-  }
+  if (!STATIC.includes(safePath)) { res.writeHead(404); res.end('Not found'); return; }
+  const filePath = path.join(__dirname, safePath);
   fs.readFile(filePath, (err, data) => {
     if (err) { res.writeHead(404); res.end('Not found'); return; }
     const ext = path.extname(filePath);
@@ -975,7 +995,13 @@ let recs = [];
 try { fs.mkdirSync(REC_DIR, { recursive: true }); recs = JSON.parse(fs.readFileSync(REC_DB, 'utf8')); } catch {}
 const recSave = () => { try { fs.writeFileSync(REC_DB, JSON.stringify(recs, null, 1)); } catch (e) { console.warn('[rec] save failed:', e.message); } };
 const recDir = r => path.join(REC_DIR, r.id);
-function recSize(r) { try { return fs.readdirSync(recDir(r)).reduce((a, f) => a + fs.statSync(path.join(recDir(r), f)).size, 0); } catch { return 0; } }
+// a finished recording's size no longer changes: measured once, kept (r.bytes), instead of a stat of every segment on each list
+function recSize(r) {
+  if (r.state === 'done' && r.bytes) return r.bytes;
+  let n = 0; try { n = fs.readdirSync(recDir(r)).reduce((a, f) => a + fs.statSync(path.join(recDir(r), f)).size, 0); } catch {}
+  if (r.state === 'done') r.bytes = n;
+  return n;
+}
 
 function recStart(r) {
   const now = Date.now() / 1000, secs = Math.round(r.end + POST - now);

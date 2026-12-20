@@ -7,10 +7,11 @@
 //                Behind Cloudflare Access (email code); the Worker also verifies the Access token (ACCESS_* vars).
 // Secrets / bindings (not in the repo): ME_KEY (secret), PRIVATE (KV namespace with "channels.js"),
 // optional MEMBER_DAILY (var, relay requests per invited person per day, default 30000).
-// IPTV_DAILY (var, default 50000): relay budget for everyone together (owner included), so the account's 100k
+// IPTV_DAILY (var, default 50000): relay budget for everyone together — the sum of the per-person counters, owner included — so the account's 100k
 // Worker requests/day still cover the other Workers (their busiest day in Dec 2026: ~44k).
 // Usage box on /me/invite: CF_API_TOKEN (secret, "Account Analytics: Read") + CF_ACCOUNT_ID (var).
-import { handleAuth, readSession, createInvite, overCap, listAll, revokeInvite, removeUser, userExists } from './auth.js';
+// Friends' local-app usage there: WATCH_KEY (secret = the Mac's .watch-key): npx wrangler secret put WATCH_KEY < .watch-key
+import { handleAuth, readSession, createInvite, overCap, usedToday, listAll, revokeInvite, removeUser, userExists } from './auth.js';
 import { loginPage, invitePage } from './pages.js';
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36';
@@ -49,7 +50,7 @@ export default {
       const pend = hbAgg.get(new Date().toISOString().slice(0, 10));   // this isolate's not-yet-saved minutes
       if (pend) for (const f of ['who', 'ch']) for (const [k, v] of Object.entries(pend[f])) watching[f][k] = (watching[f][k] || 0) + v;
       return new Response(invitePage(link, label, { ...await listAll(env), watching, cap: +env.MEMBER_DAILY || 30000, usage: await usageToday(env),
-        budget: { used: +(await env.PRIVATE.get('use:all:' + new Date().toISOString().slice(0, 10))) || 0, max: +env.IPTV_DAILY || 50000 } }), { headers: { ...priv('text/html; charset=utf-8'), 'X-Admin-Via': admin ? 'access' : 'owner' } });
+        budget: { used: await usedToday(env), max: +env.IPTV_DAILY || 50000 } }), { headers: { ...priv('text/html; charset=utf-8'), 'X-Admin-Via': admin ? 'access' : 'owner' } });
     }
 
     const owner = isOwner();
@@ -78,10 +79,11 @@ export default {
     if (url.pathname === '/me/channels.example.js') return env.ASSETS.fetch(new Request(url.origin + '/channels.example.js'));
     if (url.pathname === '/me/hb' && req.method === 'POST') return heartbeat(req, env, ctx, owner ? 'Pavel' : (member.label || 'Guest'));
     if (url.pathname === '/me/proxy') {
-      // shared counter flushed to KV every 5 min (keeps KV writes low)
-      if (await overCap(env, ctx, 'all', +env.IPTV_DAILY || 50000, 300000))
+      // everyone has a counter of their own (the owner too, without a cap); the budget is their sum
+      const overOwn = await overCap(env, ctx, owner ? 'owner' : member.sub, owner ? Infinity : +env.MEMBER_DAILY || 30000);
+      if (await usedToday(env) > (+env.IPTV_DAILY || 50000))
         return new Response('IPTV daily budget used up — back after 01:00 Prague time', { status: 429, headers: { 'Cache-Control': 'no-store' } });
-      if (member && await overCap(env, ctx, member.sub, +env.MEMBER_DAILY || 30000))
+      if (overOwn)
         return new Response('Daily limit reached — back after 01:00 Prague time', { status: 429, headers: { 'Cache-Control': 'no-store' } });
       return relay(req, url, env);
     }
@@ -158,7 +160,7 @@ async function usageToday(env) {
     const kv = {}; for (const g of acc.kv) kv[g.dimensions.actionType] = (kv[g.dimensions.actionType] || 0) + g.sum.requests;
     const days = {};   // past 7 full days: IPTV vs everything else
     for (const g of acc.h || []) { const d = days[g.dimensions.date] ??= { iptv: 0, other: 0 }; d[g.dimensions.scriptName === 'iptv-4xs' ? 'iptv' : 'other'] += g.sum.requests; }
-    const free = await fetch('https://watch.4xs.dev/usage', { signal: AbortSignal.timeout(3000) }).then(r => r.ok ? r.json() : null).catch(() => null);
+    const free = !env.WATCH_KEY ? null : await fetch(`https://watch.4xs.dev/${env.WATCH_KEY.trim()}/usage`, { signal: AbortSignal.timeout(3000) }).then(r => r.ok ? r.json() : null).catch(() => null);
     const data = { free, history: Object.entries(days).sort(), requests: Object.values(scripts).reduce((a, b) => a + b, 0), iptv: scripts['iptv-4xs'] || 0,
       top: Object.entries(scripts).sort((a, b) => b[1] - a[1]).slice(0, 4), kv, at: now.toISOString() };
     usageCache = { at: Date.now(), data };

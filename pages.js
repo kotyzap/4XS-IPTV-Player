@@ -117,7 +117,7 @@ r.querySelectorAll('.pg button').forEach(b=>b.onclick=()=>{p=(p+ +b.dataset.d+n)
 // Stats first (above the fold), then the invite form, people and pending invites.
 // Wide screens: two columns — today's limits | 7-day graph, then watching | free usage.
 const stats = ({ usage, budget, watching }) => `<div class="dash">
-<div>${usageBox(usage) + bar('IPTV daily limit (everyone)', budget.used, budget.max, 'Leaves room for your other Workers; updated every ~5 min')}</div>
+<div>${usageBox(usage) + bar('IPTV daily limit (everyone)', budget.used, budget.max, 'Leaves room for your other Workers; all counters added up, about a minute behind')}</div>
 <div>${usage?.history?.length ? `<h2>Last 7 days <small style="font-weight:400;color:var(--muted)">· Worker requests per day (UTC)</small></h2>` + history(usage.history) : ''}</div>
 <div>${watchBox(watching || {}, usage?.free)}</div>
 <div>${usage && !usage.error ? freeBox(usage.free) : ''}</div></div>`;

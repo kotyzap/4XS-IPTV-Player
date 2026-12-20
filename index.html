@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v4.33</title>
+<title>4XS IPTV v4.35</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -532,7 +532,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '4.33';
+const VERSION = '4.35';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -677,10 +677,12 @@ const CS_RX = [
   [/^Fetching (.+)…$/, 'Stahuji $1…'],
   [/^(\d+) shown$/, (_, n) => `${n} ${plCs(n, 'zobrazen', 'zobrazeny', 'zobrazeno')}`],
 ];
+const trMiss = new Set();   // strings with no translation (channel names, programme titles) — not tried against every pattern again
 function trS(v) {
-  const k = v.trim(); if (!k || !/[A-Za-z]/.test(k)) return v;
+  const k = v.trim(); if (!k || !/[A-Za-z]/.test(k) || trMiss.has(k)) return v;
   let r = CS[k];
   if (r === undefined) for (const [rx, to] of CS_RX) if (rx.test(k)) { r = k.replace(rx, to); break; }
+  if (r === undefined) { if (trMiss.size > 5000) trMiss.clear(); trMiss.add(k); }
   return r === undefined ? v : v.replace(k, () => r);
 }
 function trNode(root) {
@@ -988,6 +990,7 @@ let selIdx = -1;
 function renderList() {
   if (dragId !== null) return;   // don't rebuild the list under a drag
   if (gridOn) pagerLbl();
+  if (!guideOpen()) return;      // closed: nothing to see — openGuide() builds it
   const L = visible();
   $('g-count').textContent = `${L.length} shown`;
   if (!L.length) { $('list').innerHTML = `<div class="empty-list">No channels here${onlyOk ? ' — try turning off “Working only”' : ''}.</div>`; return; }
@@ -1084,6 +1087,13 @@ function embedUrl(ch, muted) {
     : `https://www.youtube.com/embed/${encodeURIComponent(ch.ref)}?autoplay=1&mute=${muted ? 1 : 0}`;
   return 'about:blank';
 }
+// A network hiccup (Wi-Fi drop, Mac waking up) is not "offline": try the stream again twice (after 1 s, then 2 s)
+// before the channel is marked dead. `mine()` says the player is still the one on screen when the retry is due.
+function netRetry(h, ch, d, tries, mine) {
+  if (d.type !== Hls.ErrorTypes.NETWORK_ERROR || tries > 2) return false;
+  setTimeout(() => { if (mine()) /^manifest/.test(d.details) ? h.loadSource(ch.u) : h.startLoad(); }, 1000 * tries);
+  return true;
+}
 function setStatus(ch, st) { if (ch && ch.status !== st) { ch.status = st; if (st === 'dead') { health[ch.u] = { ok: false, at: Date.now() }; LS.set('iptv-health', health); } renderListSoon(); updateHealth(); if (st === 'dead' && !checking) setTimeout(healGrid, 1500); } }
 function play(id) {
   const ch = channels.find(c => c.id === id); if (!ch) return;
@@ -1100,9 +1110,11 @@ function play(id) {
     const L = makeLoader(); if (L) cfg.loader = L;
     hls = countBw(new Hls(cfg)); hls.loadSource(ch.u); hls.attachMedia(video);
     hls.on(Hls.Events.MANIFEST_PARSED, ok);
+    const h = hls; let tries = 0; h.on(Hls.Events.FRAG_LOADED, () => { tries = 0; });
     hls.on(Hls.Events.ERROR, (e, d) => {
       if (!d.fatal) return;
       if (d.type === Hls.ErrorTypes.MEDIA_ERROR) { hls.recoverMediaError(); return; }
+      if (netRetry(h, ch, d, ++tries, () => hls === h)) return;
       msg('📡', `<b>${esc(ch.n)}</b> is offline right now<br><small>↑↓ to try another channel</small>`); setStatus(ch, 'dead');
     });
   } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
@@ -1272,11 +1284,15 @@ const tvOpen = () => document.body.classList.contains('tv-open');
 const isPortraitPhone = () => matchMedia('(max-width:700px)').matches;
 let tvView = null, tvDay = null, tvSel = null, tvCats = new Set(LS.get('iptv-tvcats', [])), tvBest = [];   // TV guide filter: several categories at once; empty = All   // tvSel = [channel id, programme start]
 let bestN = LS.get('iptv-best', 5);   // Best rated row: top 1/3/5/10 stripes (default 5)
+const schedMemo = new Map(); let schedMemoOf = null;   // per channel, until the next epg.json arrives — callers only read the list
 function schedFor(ch) {
   if (epgSched) {
+    if (schedMemoOf !== epgSched) { schedMemo.clear(); schedMemoOf = epgSched; }
+    let s = schedMemo.get(ch.id); if (s) return s;
     const k = epgKeyFor(ch), l = (k && epgSched.ch[k]) || [];
-    return l.map((p, i) => l[i + 1] && l[i + 1][0] < p[1] ? [p[0], l[i + 1][0], p[2], p[3], p[4]] : p).filter(p => p[1] > p[0])   // overlaps: cut at the next start
+    s = l.map((p, i) => l[i + 1] && l[i + 1][0] < p[1] ? [p[0], l[i + 1][0], p[2], p[3], p[4]] : p).filter(p => p[1] > p[0])   // overlaps: cut at the next start
       .map(p => (p.cn = ch.n, p));   // the channel's name rides along (ČSFD tips match by channel + time too)
+    schedMemo.set(ch.id, s); return s;
   }
   const e = epgFor(ch), out = [];                      // local fallback: /epg only knows now + next
   const ts = s => hm(s).getTime() / 1000;
@@ -1640,7 +1656,7 @@ $('tg-now').onclick = () => { tvDay = null; tvView = 'grid'; renderTV(true); };
 $('tg-tonow').onclick = () => $('tg-now').click();
 $('g-tv').onclick = () => openTV();
 $('tg-cats').addEventListener('wheel', e => { const el = e.currentTarget; if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) { el.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
-addEventListener('resize', () => { if (tvOpen()) renderTV(); });
+let tvRz = null; addEventListener('resize', () => { clearTimeout(tvRz); tvRz = setTimeout(() => { if (tvOpen()) renderTV(); }, 150); });
 setInterval(() => { if (tvOpen()) renderTV(); }, 30000);
 function tvSub() { const n = channels.filter(c => schedFor(c).length).length; $('g-tv-sub').textContent = n ? `What's on now and next · ${n} channels` : `What's on now and next`; }
 
@@ -1942,7 +1958,8 @@ function loadCell(i, ch, save = true) {
   const cfg = { enableWorker: true, lowLatencyMode: true, maxBufferLength: 20, capLevelToPlayerSize: true, ...slowCfg(ch) }; const L = makeLoader(HEVC_OK); if (L) cfg.loader = L;
   const h = countBw(new Hls(cfg)); h.loadSource(ch.u); h.attachMedia(v);
   h.on(Hls.Events.MANIFEST_PARSED, () => { applyMute(); playV(v, i === gridFocus); setStatus(ch, 'live'); });
-  h.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) { h.destroy(); gridHls[i] = null; c.querySelector('.ph').style.display = ''; c.querySelector('.ph').textContent = `${ch.n} is offline`; setStatus(ch, 'dead'); } });
+  let tries = 0; h.on(Hls.Events.FRAG_LOADED, () => { tries = 0; });
+  h.on(Hls.Events.ERROR, (e, d) => { if (d.fatal && !netRetry(h, ch, d, ++tries, () => gridHls[i] === h)) { h.destroy(); gridHls[i] = null; c.querySelector('.ph').style.display = ''; c.querySelector('.ph').textContent = `${ch.n} is offline`; setStatus(ch, 'dead'); } });
   gridHls[i] = h;
 }
 function loadIntoFocused(ch) {
@@ -2093,7 +2110,8 @@ $('iptvorg-btn').onclick = () => { const v = $('iptvorg-sel').value + ($('iptvor
 renderCats(); renderList(); updateHealth(); renderOrgChips();
 const orgReady = Promise.all(iptvorgLoaded.map(v => loadOrg(v, false)));
 setTimeout(fetchEPG, 600); setInterval(fetchEPG, 60e3);
-setTimeout(checkAll, 1500); setInterval(() => { if (!checking && !stopped) checkAll(); }, 15 * 60e3);   // no background checks while stopped
+setTimeout(checkAll, 1500); // no background checks while stopped — and on the private site (every probe is a Cloudflare request) none in a hidden tab or behind "Are you still watching?"
+setInterval(() => { if (!checking && !stopped && !(RELAY && (document.hidden || asleep))) checkAll(); }, 15 * 60e3);
 $('clock').textContent = new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
 // Resume: a reload within 2 h goes back to the same channel / tiles; later opens start fresh (Start in…).
 const RESUME_MS = 2 * 3600e3;

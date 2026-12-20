@@ -250,7 +250,19 @@ body.tv-open #tvg{opacity:1;transform:none;pointer-events:auto}
 .tg-badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--muted);color:var(--text2);margin-left:8px} .tg-badge.live{background:var(--dead);color:#fff}
 .tg-act{height:44px;padding:0 16px;border-radius:999px;background:var(--muted);font-weight:700;font-size:13px;white-space:nowrap;flex:none}
 .tg-act.go{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
-.hid-list{flex-wrap:wrap;gap:6px} .hid-list button{flex:none;padding:6px 12px}
+.hid-h{display:flex;align-items:center;gap:8px}
+.hid-h #hid-n{font-size:11px;font-weight:700;color:var(--text2);background:var(--muted);border-radius:8px;padding:1px 7px;letter-spacing:0} .hid-h #hid-n:empty{display:none}
+.hid-h #hid-all{margin-left:auto;font-size:12px;font-weight:600;color:var(--accent);text-transform:none;letter-spacing:0} .hid-h #hid-all[hidden]{display:none}
+.hid-list{display:flex;flex-direction:column;gap:2px;max-height:300px;overflow-y:auto;border-radius:14px;background:var(--muted);padding:4px}
+.hid-r{display:grid;grid-template-columns:32px 1fr auto;gap:10px;align-items:center;padding:6px 6px 6px 8px;border-radius:10px}
+.hid-r:hover{background:var(--hover)}
+.hid-r .mono{width:32px;height:32px;border-radius:9px;font-size:10px;filter:grayscale(1);opacity:.55}
+.hid-r b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hid-r small{display:block;font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hid-r button{height:28px;padding:0 12px;border-radius:8px;font-size:12px;font-weight:600;background:var(--glass-strong);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.hid-r button:hover{background:var(--accent);color:#fff}
+.hid-empty{font-size:12px;color:var(--text2);padding:8px 10px;line-height:1.5}
+.watch-note{font-size:12px;color:var(--text2);line-height:1.5;margin-top:6px}
 #golocal{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:300;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 18px;border-radius:999px;font-size:13px;font-weight:600;max-width:calc(100vw - 24px)}
 #golocal .tg-act{height:36px;display:inline-flex;align-items:center;text-decoration:none}
 .tg-recbtn{background:#fff;color:#dc2626;border:1.5px solid #dc2626}
@@ -457,6 +469,8 @@ body.settings-open #settings{transform:none}
   </section>
 
   <section id="settings" class="glass">
+    <h3>Language · Jazyk</h3>
+    <div class="seg" id="lang-seg"><button data-l="en">English</button><button data-l="cs">Čeština</button></div>
     <h3>Stream health</h3>
     <div class="stat-grid"><div class="stat"><b id="st-live">0</b><span>working</span></div><div class="stat"><b id="st-dead">0</b><span>offline</span></div><div class="stat"><b id="st-ms">–</b><span>median ms</span></div></div>
     <div class="field"><button class="btn" id="check-now">Re-check all</button><button class="btn ghost" id="check-stop">Stop</button></div>
@@ -466,8 +480,8 @@ body.settings-open #settings{transform:none}
     <div class="seg" id="ar-seg"><button data-ar="contain" class="on">Fit</button><button data-ar="cover">Zoom</button><button data-ar="fill">Stretch</button></div>
     <h3>Start in</h3>
     <div class="seg" id="start-seg"><button data-m="grid">2×2 multiview</button><button data-m="single">Single channel</button></div>
-    <h3>Hidden channels</h3>
-    <div class="seg hid-list" id="hidden-list"></div>
+    <h3 class="hid-h">Hidden channels <span id="hid-n"></span><button id="hid-all" hidden>Show all</button></h3>
+    <div class="hid-list" id="hidden-list"></div>
     <h3>Channel order</h3>
     <div class="seg"><button id="order-reset" title="Drag channels in the guide (or Alt+↑↓) to reorder them">Reset to default order</button></div>
     <h3>Multiview tile info</h3>
@@ -488,6 +502,7 @@ body.settings-open #settings{transform:none}
     <div class="status" id="iptvorg-status"></div>
     <h3>Apple Watch playlist</h3>
     <div class="seg"><button id="watch-m3u" title="Favorites first, then the rest in channel order; offline and Twitch/YouTube channels left out">Download watch.m3u</button></div>
+    <div class="watch-note">Open this page on your iPhone, download watch.m3u, then add it to the IPTV player on your Apple Watch.</div>
     <h3>Keyboard</h3>
     <div style="font-size:12px;line-height:2;color:var(--text2)">
       <kbd>↑</kbd><kbd>↓</kbd>zap · <kbd>0-9</kbd>channel number · <kbd>⌫</kbd>last channel<br>
@@ -513,6 +528,151 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
              set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+// ── language (EN / CS) ──────────────────────────────────────────────────────
+// The UI is written in English; in Czech every text node and title/placeholder is swapped from the table below
+// as it lands in the page (a MutationObserver), so the rest of the code stays as is. Switching reloads the page.
+const LANG = LS.get('iptv-lang', null) || ((navigator.language || '').toLowerCase().startsWith('cs') ? 'cs' : 'en');
+document.documentElement.lang = LANG;
+const plCs = (n, one, few, many) => (n = +n) === 1 ? one : n >= 2 && n <= 4 ? few : many;
+const CS = {
+  // top bar, player
+  'Previous channel': 'Předchozí kanál', 'Next channel': 'Další kanál', 'Channel guide (G)': 'Přehled kanálů (G)',
+  'Stream health — click to re-check': 'Stav streamů — kliknutím zkontrolujete znovu', 'Video data coming in now (10 s average)': 'Aktuálně přijímaná data videa (průměr 10 s)',
+  'Multiview (Q)': 'Multiview (Q)', 'Multiview layout (L)': 'Rozložení multiview (L)', 'Previous page of channels ([)': 'Předchozí stránka kanálů ([)',
+  'Page of channels in the current guide filter': 'Stránka kanálů v aktuálním filtru', 'Next page of channels (])': 'Další stránka kanálů (])',
+  'Light / dark (T)': 'Světlý / tmavý (T)', 'Settings (S)': 'Nastavení (S)', 'Fullscreen (F)': 'Celá obrazovka (F)',
+  'Stop — no data used (Space)': 'Zastavit — nestahují se data (mezerník)', 'Favorite (★)': 'Oblíbený (★)', 'Coming up on this channel': 'Co poběží na tomto kanálu',
+  'Start with this channel': 'Spouštět s tímto kanálem', "Hide this channel — it's off air (bring it back in Settings)": 'Skrýt kanál — nevysílá (vrátíte ho v Nastavení)',
+  "Hide this channel — it's off air": 'Skrýt kanál — nevysílá', 'Mute (M)': 'Ztlumit (M)', 'Search channels…  ( / )': 'Hledat kanály…  ( / )',
+  'Close (Esc)': 'Zavřít (Esc)', 'TV guide (P)': 'TV program (P)', 'TV guide': 'TV program', 'Sort': 'Řazení',
+  'Hide channels that failed the check': 'Skrýt kanály, které neprošly kontrolou', 'Back to the channel list': 'Zpět na seznam kanálů',
+  'Recordings on this Mac': 'Nahrávky na tomto Macu', 'Jump to now': 'Skočit na teď',
+  'Pick a channel from the guide': 'Vyberte kanál v přehledu', 'Press': 'Stiskněte', 'for the channel guide': 'pro přehled kanálů',
+  "What's on now and next": 'Co běží teď a potom', 'Sort: My order': 'Řazení: Moje pořadí', 'Sort: A–Z': 'Řazení: A–Z',
+  'Sort: Fastest': 'Řazení: Nejrychlejší', 'Sort: Category': 'Řazení: Kategorie', 'Working only': 'Jen funkční',
+  '‹ Channels': '‹ Kanály', 'Now & next': 'Teď a potom', 'Timeline': 'Časová osa', '★ Top films': '★ Nejlepší filmy', '◷ Now': '◷ Teď',
+  '⚠️ Opened as a file — streams need the server. Run': '⚠️ Otevřeno jako soubor — streamy potřebují server. Spusťte', 'and open http://localhost:8765': 'a otevřete http://localhost:8765',
+  // settings
+  'Stream health': 'Stav streamů', 'working': 'funkční', 'offline': 'mimo provoz', 'median ms': 'medián ms', 'Re-check all': 'Zkontrolovat vše', 'Stop': 'Zastavit',
+  '🌐 Web version: video streams go straight from each broadcaster to your browser. Only streams that allow it (https + CORS) can play here; for any playlist,':
+    '🌐 Webová verze: video jde přímo od vysílatele do vašeho prohlížeče. Hrát tu můžou jen streamy, které to dovolí (https + CORS); pro libovolný playlist',
+  'run it on your computer': 'si aplikaci spusťte na počítači',
+  'Picture': 'Obraz', 'Fit': 'Přizpůsobit', 'Zoom': 'Přiblížit', 'Stretch': 'Roztáhnout', 'Start in': 'Spustit v',
+  '2×2 multiview': 'Multiview 2×2', 'Single channel': 'Jeden kanál', 'Hidden channels': 'Skryté kanály', 'Show all': 'Zobrazit vše', 'Show': 'Zobrazit', 'Show again': 'Znovu zobrazit',
+  'None — use ⊘ under the picture or on a multiview tile to hide an off-air channel.': 'Žádné — kanál, který nevysílá, skryjete tlačítkem ⊘ pod obrazem nebo na dlaždici multiview.',
+  'Channel order': 'Pořadí kanálů', 'Reset to default order': 'Obnovit výchozí pořadí',
+  'Drag channels in the guide (or Alt+↑↓) to reorder them': 'Pořadí změníte přetažením kanálů v přehledu (nebo Alt+↑↓)',
+  'Multiview tile info': 'Info na dlaždicích multiview', 'On hover': 'Při najetí', 'Always (E)': 'Vždy (E)',
+  'TV guide · Best rated row': 'TV program · řádek nejlépe hodnocených', 'Live streams (Twitch / YouTube)': 'Živé streamy (Twitch / YouTube)',
+  'Add': 'Přidat', 'Display name (optional)': 'Zobrazovaný název (nepovinné)', 'Load M3U playlist': 'Načíst playlist M3U', 'Load': 'Načíst',
+  'https://… playlist URL': 'https://… adresa playlistu', 'iptv-org playlists': 'Playlisty iptv-org',
+  'Only this category (iptv-org category list × country)': 'Jen tato kategorie (seznam kategorií iptv-org × země)', 'Everything': 'Vše',
+  'Apple Watch playlist': 'Playlist pro Apple Watch', 'Download watch.m3u': 'Stáhnout watch.m3u',
+  'Favorites first, then the rest in channel order; offline and Twitch/YouTube channels left out': 'Nejdřív oblíbené, pak ostatní podle pořadí; bez nefunkčních kanálů a Twitch/YouTube',
+  'Open this page on your iPhone, download watch.m3u, then add it to the IPTV player on your Apple Watch.': 'Otevřete tuto stránku na iPhonu, stáhněte watch.m3u a přidejte ho do IPTV přehrávače na Apple Watch.',
+  'Keyboard': 'Klávesnice', 'zap ·': 'přepínání ·', 'channel number ·': 'číslo kanálu ·', 'last channel': 'předchozí kanál', 'guide ·': 'přehled ·',
+  'TV guide ·': 'TV program ·', 'search ·': 'hledat ·', 'tile info ·': 'info na dlaždicích ·', 'page ·': 'stránka ·', 'move channel ·': 'posunout kanál ·',
+  'fullscreen': 'celá obrazovka', 'mute ·': 'zvuk ·', 'theme ·': 'motiv ·', 'settings ·': 'nastavení ·', 'info ·': 'info ·', 'close': 'zavřít',
+  'guide': 'přehled', 'zap': 'přepínání', 'number': 'číslo', 'settings': 'nastavení',
+  'Are you still watching?': 'Ještě se díváte?', 'Paused to save data': 'Pozastaveno kvůli šetření dat', 'Yes, keep watching': 'Ano, dívám se dál',
+  // chips / categories
+  'All': 'Vše', '★ Favorites': '★ Oblíbené', 'Czech Public': 'Česká veřejnoprávní', 'News': 'Zprávy', 'Entertainment': 'Zábava', 'Movies': 'Filmy',
+  'Sport': 'Sport', 'Documentary': 'Dokumenty', 'Kids': 'Děti', 'Music': 'Hudba', 'Local': 'Regionální', 'Other': 'Ostatní', 'Imported': 'Importované',
+  'Business': 'Byznys', 'Weather': 'Počasí', 'General': 'Obecné', 'Culture': 'Kultura', 'Comedy': 'Komedie', 'Education': 'Vzdělávání', 'Religious': 'Náboženské',
+  'Travel': 'Cestování', 'Animation': 'Animované', 'Series': 'Seriály', 'Classic': 'Klasika', 'Cooking': 'Vaření', 'Family': 'Rodina', 'Science': 'Věda',
+  'Lifestyle': 'Životní styl', 'Shop': 'Nákupy', 'Legislative': 'Parlament', 'Outdoor': 'Příroda',
+  '🇺🇳 International': '🇺🇳 Mezinárodní', '🇺🇸 USA': '🇺🇸 USA', '🇬🇧 UK': '🇬🇧 Velká Británie',
+  '📡 Live': '📡 Živě', '🇨🇿 Czechia': '🇨🇿 Česko', '🇦🇺 Australia': '🇦🇺 Austrálie', '🇯🇵 Japan': '🇯🇵 Japonsko', '🇸🇰 Slovakia': '🇸🇰 Slovensko',
+  '🇵🇱 Poland': '🇵🇱 Polsko', '🇩🇪 Germany': '🇩🇪 Německo', '🇦🇹 Austria': '🇦🇹 Rakousko', '🇫🇷 France': '🇫🇷 Francie', '🇮🇹 Italy': '🇮🇹 Itálie',
+  '🇪🇸 Spain': '🇪🇸 Španělsko', '🇭🇺 Hungary': '🇭🇺 Maďarsko', '🇺🇦 Ukraine': '🇺🇦 Ukrajina', '🇰🇷 Korea': '🇰🇷 Korea', '🇹🇼 Taiwan': '🇹🇼 Tchaj-wan',
+  // messages, toasts
+  'Checking': 'Kontroluji', 'live': 'živě', 'Re-checks automatically every 15 minutes.': 'Kontroluje se automaticky každých 15 minut.',
+  'Watch from the start': 'Sledovat od začátku', 'Watch this programme from the start': 'Sledovat pořad od začátku', 'My order': 'Moje pořadí',
+  '↕ Default channel order': '↕ Výchozí pořadí kanálů', 'Stopped — no data used': 'Zastaveno — nestahují se data', 'Tap ▶ to watch live again': 'Klepnutím na ▶ se vrátíte k živému vysílání',
+  'Tuning': 'Ladím', 'is offline right now': 'teď nevysílá', '↑↓ to try another channel': '↑↓ zkuste jiný kanál', 'Stream unavailable': 'Stream není dostupný',
+  '🔇 Muted': '🔇 Ztlumeno', '🔊 Sound on': '🔊 Zvuk zapnut', '● Live': '● Živě', '⏰ Switch then': '⏰ Pak přepnout',
+  'No schedule for this channel.': 'Pro tento kanál není program.', 'Whole day in the TV guide ›': 'Celý den v TV programu ›',
+  '🏠 Start channel cleared': '🏠 Startovní kanál zrušen', 'Cancel': 'Zrušit', 'Cancel this recording': 'Zrušit nahrávání', 'Record on this Mac': 'Nahrát na tomto Macu',
+  "Stop and keep what's recorded": 'Zastavit a nechat nahrané', 'Start recording now on the Mac — then switch channels freely': 'Začít nahrávat na Macu — pak klidně přepínejte',
+  '⏺ REC NOW': '⏺ NAHRÁVAT', '⏮ From start': '⏮ Od začátku', '⏭ Live': '⏭ Živě', 'Missed — the Mac was off or the server stopped': 'Zmeškáno — Mac byl vypnutý nebo server neběžel',
+  'Recorded': 'Nahráno', 'Failed': 'Selhalo', '‹ Timeline': '‹ Časová osa', '⏺ Recordings on this Mac': '⏺ Nahrávky na tomto Macu',
+  'Nothing recorded yet. Pick a film in the guide and press ⏺ Record.': 'Zatím nic nenahráno. Vyberte film v programu a stiskněte ⏺ Nahrát.',
+  '⏺ Record': '⏺ Nahrát', '▶ Play': '▶ Přehrát', '🗑 Delete': '🗑 Smazat', 'On now': 'Teď běží', '★ Top films · next 12 h': '★ Nejlepší filmy · příštích 12 h',
+  'No rated films in the next 12 hours.': 'V příštích 12 hodinách žádné hodnocené filmy.', 'All rated films, hour by hour': 'Všechny hodnocené filmy, hodinu po hodině',
+  'Best rated': 'Nejlépe hodnocené', 'Favorite': 'Oblíbený', '★ Favorite': '★ Oblíbený', 'TMDB rating — open on ČSFD': 'Hodnocení TMDB — otevřít na ČSFD',
+  '▶ Watch': '▶ Sledovat', 'ENDED': 'SKONČILO', 'Delete this recording from the Mac?': 'Smazat tuto nahrávku z Macu?', 'No rated film here': 'Tady žádný hodnocený film',
+  'Not now': 'Teď ne', 'Watching today': 'Dnes sledováno', 'No such channel': 'Takový kanál není', 'ℹ Tile info always on': 'ℹ Info na dlaždicích vždy',
+  'ℹ Tile info on hover': 'ℹ Info na dlaždicích při najetí', '⊞ Starts in 2×2 multiview': '⊞ Spustí se v multiview 2×2', '▶ Starts with a single channel': '▶ Spustí se s jedním kanálem',
+  'No working channels in this filter': 'V tomto filtru nejsou funkční kanály', 'Watch full screen': 'Na celou obrazovku',
+  '⊞ Multiview — pick channels from the guide, double-click a tile to go full': '⊞ Multiview — kanály vyberte v přehledu, dvojklik na dlaždici ji zvětší',
+  '✗ Paste a twitch.tv/… or youtube.com/… URL': '✗ Vložte adresu twitch.tv/… nebo youtube.com/…', 'Resolving channel…': 'Zjišťuji kanál…',
+  '✗ Could not resolve — paste the /channel/UC… URL': '✗ Nepodařilo se zjistit — vložte adresu /channel/UC…', '✗ Already added': '✗ Už je přidaný',
+  'Fetching…': 'Stahuji…', 'Already loaded': 'Už načteno', 'not an M3U playlist': 'není playlist M3U', 'fetch failed': 'stažení selhalo',
+  'No channels yet — press': 'Zatím žádné kanály — stiskněte', 'to load an M3U playlist or an iptv-org list': 'a načtěte playlist M3U nebo seznam iptv-org',
+};
+const CS_RX = [
+  [/^✓ Check done — (\d+) of (\d+) working$/, '✓ Kontrola hotová — funguje $1 z $2'],
+  [/^Checking… (\d+\/\d+)$/, 'Kontroluji… $1'],
+  [/^No channels here( — try turning off “Working only”)?\.$/, (_, t) => 'Tady nejsou žádné kanály' + (t ? ' — zkuste vypnout „Jen funkční“' : '') + '.'],
+  [/^In multiview tile (\d+)$/, 'V dlaždici multiview $1'],
+  [/^Next (\d{1,2}:\d{2}) ·/, 'Potom $1 ·'],
+  [/^⏺ Recording of (.+) cancelled$/, '⏺ Nahrávání „$1“ zrušeno'],
+  [/^⏺ (.+) will be recorded at (.+)$/, '⏺ „$1“ se nahraje v $2'],
+  [/^⏺ (.+) will be recorded$/, '⏺ „$1“ se nahraje'],
+  [/^★ (.+) added to favorites$/, '★ $1 přidán do oblíbených'],
+  [/^☆ (.+) removed from favorites$/, '☆ $1 odebrán z oblíbených'],
+  [/^Switch to (.+) when it starts$/, 'Přepnout na $1, až začne'],
+  [/^⊘ (.+) hidden — Settings › Hidden channels brings it back$/, '⊘ $1 skryt — vrátíte ho v Nastavení › Skryté kanály'],
+  [/^🏠 (.+) plays on start$/, '🏠 $1 poběží po spuštění'],
+  [/^⏰ Switching to (.+) at (.+)$/, '⏰ V $2 přepnu na $1'],
+  [/^Recording now: (.+)$/, 'Právě se nahrává: $1'],
+  [/^⏹ Stopped recording (.+)$/, '⏹ Nahrávání zastaveno: $1'],
+  [/^⏺ Recording (.+) on the Mac — switch channels freely$/, '⏺ Nahrávám „$1“ na Macu — klidně přepínejte'],
+  [/^⏮ Back (\d+) min$/, '⏮ Zpět o $1 min'],
+  [/^⏮ (.+) from the start$/, '⏮ $1 od začátku'],
+  [/^Series rating · /, 'Hodnocení seriálu · '],
+  [/^Today · /, 'Dnes · '],
+  [/^on now, (.+) left$/, 'teď běží, zbývá $1'],
+  [/^ON NOW · (.+) left$/, 'TEĎ BĚŽÍ · zbývá $1'],
+  [/^(\d.*) left$/, 'zbývá $1'],
+  [/^in (\d.*)$/, 'za $1'],
+  [/^(.+) — whole day$/, '$1 — celý den'],
+  [/^All (\d+) films ›$/, (_, n) => `${plCs(n, 'Celý', 'Všechny', 'Všech')} ${n} ${plCs(n, 'film', 'filmy', 'filmů')} ›`],
+  [/^Switch me to (.+) at (.+)$/, 'Přepni mě na $1 v $2'],
+  [/^▶ Watch (.+) live$/, '▶ Sledovat $1 živě'],
+  [/^(.+) · on the row \+ starting (.+) – (.+)$/, '$1 · na řádku + začínající $2 – $3'],
+  [/^What's on now and next · (\d+) channels$/, (_, n) => `Co běží teď a potom · ${n} ${plCs(n, 'kanál', 'kanály', 'kanálů')}`],
+  [/^⊞ Replaced (\d+) offline tiles?$/, (_, n) => `⊞ ${plCs(n, 'Nahrazena', 'Nahrazeny', 'Nahrazeno')} ${n} ${plCs(n, 'nefunkční dlaždice', 'nefunkční dlaždice', 'nefunkčních dlaždic')}`],
+  [/^(.+) is offline$/, '$1 nevysílá'],
+  [/^✓ Added as channel (\d+)$/, '✓ Přidáno jako kanál $1'],
+  [/^\+(\d+) channels from (.+) — checking them…$/, (_, n, l) => `+${n} ${plCs(n, 'kanál', 'kanály', 'kanálů')} z ${l} — kontroluji…`],
+  [/^✓ Added (\d+) channels$/, (_, n) => `✓ ${plCs(n, 'Přidán', 'Přidány', 'Přidáno')} ${n} ${plCs(n, 'kanál', 'kanály', 'kanálů')}`],
+  [/^Fetching (.+)…$/, 'Stahuji $1…'],
+  [/^(\d+) shown$/, (_, n) => `${n} ${plCs(n, 'zobrazen', 'zobrazeny', 'zobrazeno')}`],
+];
+function trS(v) {
+  const k = v.trim(); if (!k || !/[A-Za-z]/.test(k)) return v;
+  let r = CS[k];
+  if (r === undefined) for (const [rx, to] of CS_RX) if (rx.test(k)) { r = k.replace(rx, to); break; }
+  return r === undefined ? v : v.replace(k, () => r);
+}
+function trNode(root) {
+  const one = n => {
+    if (n.nodeType === 3) { if (!/^(SCRIPT|STYLE)$/.test(n.parentNode?.nodeName)) { const t = trS(n.data); if (t !== n.data) n.data = t; } return; }
+    for (const a of ['title', 'placeholder', 'aria-label']) { const v = n.getAttribute(a); if (v) { const t = trS(v); if (t !== v) n.setAttribute(a, t); } }
+  };
+  if (root.nodeType !== 1) return one(root);
+  one(root); const w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT); while (w.nextNode()) one(w.currentNode);
+}
+if (LANG === 'cs') {
+  trNode(document.body);
+  new MutationObserver(ms => { for (const m of ms) m.type === 'attributes' ? trNode(m.target) : m.addedNodes.forEach(trNode); })
+    .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['title', 'placeholder', 'aria-label'] });
+}
+document.querySelectorAll('#lang-seg button').forEach(b => {
+  b.classList.toggle('on', b.dataset.l === LANG);
+  b.onclick = () => { if (b.dataset.l !== LANG) { LS.set('iptv-lang', b.dataset.l); location.reload(); } };
+});
 $('ver').textContent = 'v' + VERSION;
 document.title = '4XS IPTV v' + VERSION;
 
@@ -1016,12 +1176,18 @@ function hideChannel(ch) {
 }
 function renderHidden() {
   const L = channels.filter(c => hiddenCh.has(c.u));
-  $('hidden-list').innerHTML = L.length ? L.map(c => `<button data-unhide="${esc(c.u)}" title="Show again">↺ ${esc(c.n)}</button>`).join('') : '<span class="status">None — use ⊘ under the picture or on a multiview tile to hide an off-air channel.</span>';
+  $('hid-n').textContent = L.length || ''; $('hid-all').hidden = L.length < 2;
+  $('hidden-list').innerHTML = L.length ? [...L].sort((a, b) => a.n.localeCompare(b.n, 'cs')).map(c => `<div class="hid-r">
+      <span class="mono" style="background:${grad(c)}">${esc(mono(c.n))}</span>
+      <span style="min-width:0"><b>${esc(c.n)}</b><small>${esc(cats(c).map(g => LANG === 'cs' ? trS(g) : g).join(' · '))}</small></span>
+      <button data-unhide="${esc(c.u)}" title="Show again">Show</button></div>`).join('')
+    : '<div class="hid-empty">None — use ⊘ under the picture or on a multiview tile to hide an off-air channel.</div>';
 }
 $('hidden-list').onclick = e => {
   const b = e.target.closest('[data-unhide]'); if (!b) return;
   hiddenCh.delete(b.dataset.unhide); LS.set('iptv-hidden', [...hiddenCh]); renderHidden(); renderCats(); renderList();
 };
+$('hid-all').onclick = () => { hiddenCh.clear(); LS.set('iptv-hidden', []); renderHidden(); renderCats(); renderList(); };
 $('b-home').onclick = () => {
   const ch = channels.find(c => c.id === activeId); if (!ch) return;
   homeUrl = homeUrl === ch.u ? null : ch.u; LS.set('iptv-home', homeUrl); updateBar();

@@ -6,7 +6,7 @@
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto');
 const { spawn } = require('child_process');
 
-const PORT = 8766, IDLE_MS = 45000, MAX_JOBS = 3;
+const PORT = 8766, IDLE_MS = 120000, MAX_JOBS = 3;   // 2 min: the watch stops fetching while its screen is off
 const KEY_FILE = path.join(__dirname, '.watch-key');
 if (!fs.existsSync(KEY_FILE)) fs.writeFileSync(KEY_FILE, crypto.randomBytes(12).toString('hex') + '\n', { mode: 0o600 });
 const KEY = fs.readFileSync(KEY_FILE, 'utf8').trim();
@@ -26,17 +26,18 @@ function stop(id) {
 function touch(id) { const j = jobs.get(id); if (j) { clearTimeout(j.timer); j.timer = setTimeout(() => stop(id), IDLE_MS); } }
 function start(id, src) {
   if (jobs.size >= MAX_JOBS) stop([...jobs.entries()].sort((a, b) => a[1].started - b[1].started)[0][0]);
-  const dir = path.join(ROOT, id); fs.mkdirSync(dir, { recursive: true });
+  const dir = path.join(ROOT, `${id}-${Date.now()}`); fs.mkdirSync(dir, { recursive: true });
   const proc = spawn(FFMPEG, [
     '-loglevel', 'error', '-fflags', '+genpts+discardcorrupt',
     '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '3',
     '-user_agent', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+    '-readrate', '1', '-readrate_initial_burst', '10',
     '-i', src, '-map', '0:v:0', '-map', '0:a:0?',
     '-vf', 'scale=-2:360,fps=25',
     '-c:v', 'h264_videotoolbox', '-profile:v', 'main', '-b:v', '450k', '-maxrate', '600k', '-bufsize', '1200k', '-realtime', 'true',
     '-force_key_frames', 'expr:gte(t,n_forced*4)',
     '-c:a', 'aac', '-b:a', '64k', '-ac', '2', '-ar', '44100',
-    '-f', 'hls', '-hls_time', '4', '-hls_list_size', '6', '-hls_flags', 'delete_segments+omit_endlist',
+    '-f', 'hls', '-hls_time', '4', '-hls_list_size', '6', '-hls_delete_threshold', '4', '-hls_flags', 'delete_segments+omit_endlist',
     '-hls_segment_filename', path.join(dir, 'seg%05d.ts'), path.join(dir, 'index.m3u8'),
   ]);
   proc.stderr.on('data', d => console.log(`[ff ${id}] ${d.toString().trim().slice(0, 160)}`));

@@ -685,6 +685,30 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Stream Deck (Deck IPTV plugin): /deck/channels → [{num, n}] from channels.js; /deck/mjpeg?num=N → that
+  // channel as MJPEG (ffmpeg, small and few fps — the deck shows 15 tiny keys), &audio=1 adds the sound on the Mac's
+  // speakers. ffmpeg stops when the deck hangs up.
+  if (parsed.pathname === '/deck/channels') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(deckChannels().map((c, i) => ({ num: i + 1, n: c.n })))); return;
+  }
+  if (parsed.pathname === '/deck/mjpeg') {
+    const list = deckChannels(), ch = list[(+parsed.query.num || 1) - 1];
+    if (!ch || !FFMPEG) { res.writeHead(404); res.end(); return; }
+    const fps = Math.min(15, Math.max(1, +parsed.query.fps || 8));
+    // -re: read at the stream's own pace — without it ffmpeg bursts a whole segment at once, then freezes until the next
+    const ff = spawn(FFMPEG, ['-loglevel', 'error', '-fflags', '+discardcorrupt', '-re',
+      '-i', `http://localhost:${PORT}/rawproxy?url=` + encodeURIComponent(ch.u),
+      '-map', '0:v:0', '-an', '-vf', `fps=${fps},scale=640:-2`, '-q:v', '6', '-f', 'mpjpeg', 'pipe:1',
+      // &audio=1: the same ffmpeg plays the channel's sound on this Mac's speakers, in step with the picture
+      ...(parsed.query.audio === '1' ? ['-map', '0:a:0?', '-f', 'audiotoolbox', '-'] : [])]);
+    res.writeHead(200, { 'Content-Type': 'multipart/x-mixed-replace; boundary=ffmpeg', 'Cache-Control': 'no-store' });
+    ff.stdout.pipe(res);
+    ff.on('close', () => res.end());
+    req.on('close', () => ff.kill('SIGKILL'));
+    return;
+  }
+
   // POST /hb – once a minute from the player: channels on screen → watch minutes in the usage report
   if (parsed.pathname === '/hb' && req.method === 'POST') {
     let b = ''; req.setEncoding('utf8'); req.on('data', c => { b += c; if (b.length > 4000) req.destroy(); });
@@ -824,6 +848,17 @@ const server = http.createServer(async (req, res) => {
     res.end(data);
   });
 });
+
+// Channel list for the Stream Deck: channels.js (else channels.example.js), HLS only — no YouTube / Twitch.
+function deckChannels() {
+  for (const f of ['channels.js', 'channels.example.js']) {
+    try {
+      const list = require('vm').runInNewContext(fs.readFileSync(path.join(__dirname, f), 'utf8') + ';BASE_CHANNELS', {});
+      if (Array.isArray(list) && list.length) return list.filter(c => /\.m3u8?s?(\?|$)/i.test(c.u));
+    } catch {}
+  }
+  return [];
+}
 
 // ── Usage report: with "reportAs" in config.json, today's stream requests (all free — straight from the
 // broadcasters) go to Pavel's Mac every 10 min, shown on the iptv.4xs.dev invite page. Only name + count are sent.

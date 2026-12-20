@@ -88,6 +88,13 @@ secret key (`wrangler secret put ME_KEY`, then open `/me?key=…` once — a coo
 the video passes through Cloudflare's edge, not through your own computer. HEVC channels need a browser
 that decodes HEVC (Safari, Chrome on Mac/Windows).
 
+## Install on a Mac (easiest)
+
+**[⬇︎ Download IPTV for Mac](https://github.com/kotyzap/4XS-IPTV-Player/releases/latest/download/IPTV-Mac.zip)** — unzip, double-click
+**Install.command** (fetches Node.js + ffmpeg into the folder, no password; first time: right-click → Open), then open the
+**IPTV** shortcut on your Desktop. Includes 85 channels from the public [iptv-org](https://github.com/iptv-org/iptv) list
+and the Stream Deck plugin.
+
 ## Quick start
 
 ```bash
@@ -98,6 +105,12 @@ node server.js          # → http://localhost:8765
 
 On a Mac you can simply double-click **`StartTV.command`** — it checks for Node, starts the server and
 opens your browser. Optional but recommended: `brew install ffmpeg` (needed for HEVC channels).
+
+![Deck IPTV on a 15-key Stream Deck](docs/screenshots/deck-live.jpg)
+
+**Stream Deck (15 keys):** with the local app running, double-click **`streamdeck/Deck IPTV.streamDeckPlugin`** —
+the Stream Deck app installs the plugin and a *Deck IPTV* profile: live TV across all keys, the middle-left / middle-right
+keys switch channels, the top-left key opens a channel picker, any other key mutes; sound plays on the Mac. Needs ffmpeg (`brew install ffmpeg`). Build the Mac zip yourself: `./make-mac-zip.sh` → `dist/IPTV-Mac.zip`.
 
 No `npm install`, no build step, no account: `server.js` uses only Node's standard library.
 

@@ -66,6 +66,7 @@ pre{background:var(--code);color:var(--codetext);border-radius:14px;padding:18px
 .how b{display:block;color:var(--text);margin-bottom:4px}
 footer{border-top:1px solid var(--line);padding:30px 0;color:var(--text2);font-size:14px}
 footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.dl{display:inline-block;padding:14px 26px;border-radius:999px;background:var(--accent,#2f6df6);color:#fff;font-weight:700;font-size:17px;text-decoration:none;box-shadow:0 10px 30px rgba(47,109,246,.3)}
 </style>
 </head>
 <body>
@@ -75,6 +76,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
   <a class="l" href="#features">Features</a>
   <a class="l" href="#bigscreen">Big screen</a>
   <a class="l" href="#tour">Tour</a>
+  <a class="l" href="#streamdeck">Stream Deck</a>
   <a class="l" href="#mobile">Mobile</a>
   <a class="l" href="#install">Install</a>
   <a class="l" href="https://github.com/kotyzap/4XS-IPTV-Player">GitHub</a>
@@ -152,6 +154,18 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
   <p class="cap phone-cap">Turn the phone sideways for four channels in full width.</p>
 </div></section>
 
+<section id="streamdeck"><div class="wrap">
+  <h2>Even on a Stream Deck</h2>
+  <p class="cap">The local app puts live TV on a 15-key Stream Deck — the picture across all keys, the sound on your Mac's speakers.</p>
+  <div class="tour">
+    <figure><h3>Live TV on 15 keys</h3><div class="shot"><img src="screenshots/deck-live.jpg" alt="ČT Sport playing across the 15 keys of a Stream Deck" width="1188" height="816" loading="lazy"></div>
+      <figcaption>the middle-left and middle-right keys switch channels; tap a picture key to mute.</figcaption></figure>
+    <figure><h3>Channel picker</h3><div class="shot"><img src="screenshots/deck-picker.jpg" alt="Stream Deck channel picker with channel names on the keys" width="1188" height="816" loading="lazy"></div>
+      <figcaption>the top-left key turns the keys into channel names — page with the arrows, tap one to tune in.</figcaption></figure>
+  </div>
+  <p class="cap" style="margin-top:14px">Illustrations made from the plugin's real output on a live channel.</p>
+</div></section>
+
 <section><div class="wrap">
   <h2>Keyboard</h2>
   <div class="keys">
@@ -181,33 +195,16 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 
 <section id="install"><div class="wrap">
   <h2>Install in a minute</h2>
-  <p class="lead">You need <a href="https://nodejs.org">Node.js</a>. For HEVC channels also ffmpeg (<code>brew install ffmpeg</code> on a Mac).</p>
+  <p class="lead">For Mac. One zip, two double-clicks — no Terminal, no password.</p>
+  <p style="text-align:center;margin:22px 0"><a class="dl" href="https://github.com/kotyzap/4XS-IPTV-Player/releases/latest/download/IPTV-Mac.zip">⬇︎ Download IPTV for Mac</a></p>
   <div class="steps">
-    <div>
-      <b>1 · Get it and start it</b>
-<pre>git clone https://github.com/kotyzap/4XS-IPTV-Player.git
-cd 4XS-IPTV-Player
-node server.js
-# open http://localhost:8765</pre>
-      <p class="cap" style="text-align:left">On a Mac you can double-click <b>StartTV.command</b> instead.</p>
-    </div>
-    <div>
-      <b>2 · Add your channels</b>
-<pre>cp channels.example.js channels.js
-
-var BASE_CHANNELS = [
-  { n:"My Channel", u:"https://…/playlist.m3u8", g:"News" },
-];</pre>
-      <p class="cap" style="text-align:left">Or load an M3U URL, a file, or an iptv-org list from ⚙ Settings.</p>
-    </div>
+    <div><b>1 · Unzip and double-click Install.command</b>
+      <p class="cap" style="text-align:left">It fetches what the TV needs into that folder, puts an <b>IPTV</b> shortcut on your Desktop and asks whether the TV should start by itself with your Mac. The first time macOS may say it can't open it: right-click → Open → Open.</p></div>
+    <div><b>2 · Watch</b>
+      <p class="cap" style="text-align:left">Open the IPTV shortcut (or double-click <b>StartTV.command</b> if you chose not to auto-start). Got a 15-key Stream Deck? The install adds the Deck IPTV plugin too.</p></div>
   </div>
-  <div class="note">📺 <b>No channels are included</b> apart from a handful of free-to-air streams that the broadcasters publish themselves. Bring your own playlist — and make sure you have the right to watch what you load.</div>
-  <div class="how">
-    <div><b>Runs on your computer</b>Video goes straight from the stream to you — nothing passes through a cloud service.</div>
-    <div><b>Local proxy</b><code>server.js</code> adds CORS headers, rewrites HLS playlists and serves the page.</div>
-    <div><b>Live transcoding</b>HEVC is detected and converted to H.264 with ffmpeg, only while you watch.</div>
-    <div><b>hls.js</b>Playback in the browser via <a href="https://github.com/video-dev/hls.js">hls.js</a>. Single HTML file, no framework.</div>
-  </div>
+  <div class="note">📺 Comes with 85 Czech and international channels from the public <a href="https://github.com/iptv-org/iptv">iptv-org</a> playlist — load your own from ⚙ Settings. Make sure you have the right to watch what you load.</div>
+  <p class="cap" style="margin-top:14px">Windows or Linux, or want the code? It's all on <a href="https://github.com/kotyzap/4XS-IPTV-Player">GitHub</a> — <code>node server.js</code> runs anywhere.</p>
 </div></section>
 
 <footer><div class="wrap">

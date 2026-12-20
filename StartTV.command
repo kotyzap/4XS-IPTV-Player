@@ -4,6 +4,8 @@
 
 # Move to the folder this script lives in (works wherever the folder is placed)
 cd "$(dirname "$0")"
+# Node.js / ffmpeg downloaded by Install.command live in runtime/bin
+export PATH="$(pwd)/runtime/bin:$PATH"
 
 PORT=8765
 

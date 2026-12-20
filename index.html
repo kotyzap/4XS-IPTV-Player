@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v4.7</title>
+<title>4XS IPTV v4.8</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -127,13 +127,15 @@ body.idle #top{transform:translateY(-12px)}
 #b-pbar.seek{height:8px;cursor:pointer;overflow:visible;touch-action:none} #b-pbar.seek i{border-radius:4px 0 0 4px}
 #b-pbar.seek #b-ph{display:block;position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--accent),0 1px 4px rgba(0,0,0,.4);pointer-events:none}
 #b-next{font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#b-next button{color:var(--accent);font-weight:600;font-size:12px;margin-left:6px}
-#b-fs{color:var(--accent);font-weight:700;font-size:12px;margin-left:8px;vertical-align:middle}
+#b-next button{color:var(--accent);font-weight:700;font-size:12px;margin-left:6px;border:1.5px solid var(--accent);border-radius:999px;padding:1px 9px}
+#b-next button:hover,#b-fs:hover{background:var(--accent);color:#fff}
+#b-fs{color:var(--accent);font-weight:700;font-size:12px;margin-left:8px;vertical-align:middle;border:1.5px solid var(--accent);border-radius:999px;padding:2px 9px}
 .r-fs{color:var(--accent);font-size:11px;margin-right:4px;padding:0 2px}
 #b-next #b-nrec{color:#dc2626;border:1.5px solid #dc2626;border-radius:999px;padding:1px 8px} #b-next #b-nrec.on{background:#dc2626;color:#fff}
-#b-rec{color:#dc2626;font-weight:700;font-size:12px;margin-left:8px;vertical-align:middle;border:1.5px solid #dc2626;border-radius:999px;padding:2px 9px} #b-rec.on{background:#dc2626;color:#fff}
+#b-rec{color:#dc2626;font-weight:700;font-size:12px;margin-left:8px;vertical-align:middle;border:1.5px solid #dc2626;border-radius:999px;padding:2px 9px} #b-rec.on{background:#dc2626;color:#fff;animation:recpulse 1.4s ease-out infinite}
 .b-actions{display:flex;gap:4px}
-.b-actions .ib{width:40px;height:40px;font-size:18px}
+.b-actions .ib{width:40px;height:40px;font-size:18px;background:var(--muted)} .b-actions .ib:hover{background:var(--hover);filter:brightness(.95)} .b-actions .ib:active{transform:scale(.94)}
+.t-act button{display:flex;align-items:center;justify-content:center}
 #b-fav.on{color:#f59e0b}
 /* big prev / next arrows — touch screens only */
 .zapbtn{display:none;position:absolute;top:50%;width:56px;height:56px;margin-top:-28px;border-radius:50%;z-index:5;
@@ -432,12 +434,11 @@ body.settings-open #settings{transform:none}
       <div id="b-next"></div>
     </div>
     <div class="b-actions">
-      <button class="ib" id="b-stop" title="Stop — no data used (Space)">⏹</button>
-      <button class="ib" id="b-fav" title="Favorite (★)">☆</button>
-      <button class="ib" id="b-day" title="Coming up on this channel">📅</button>
-      <button class="ib" id="b-home" title="Start with this channel">🏠</button>
-      <button class="ib" id="b-hide" title="Hide this channel — it's off air (bring it back in Settings)">⊘</button>
-      <button class="ib" id="b-mute" title="Mute (M)">🔇</button>
+      <button class="ib" id="b-stop" title="Stop — no data used (Space)"></button>
+      <button class="ib" id="b-fav" title="Favorite (★)"></button>
+      <button class="ib" id="b-day" title="Coming up on this channel"></button>
+      <button class="ib" id="b-home" title="Start with this channel"></button>
+      <button class="ib" id="b-mute" title="Mute (M)"></button>
     </div>
   </footer>
 
@@ -528,12 +529,26 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '4.7';
+const VERSION = '4.8';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
 // ── helpers ─────────────────────────────────────────────────────────────────
 const $ = id => document.getElementById(id);
+// Line icons for the player's buttons (instead of emoji) — 24×24, drawn in the button's text colour
+const svg = (d, fill) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="${fill ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const STAR = '<path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/>';
+const SPK = '<path d="M11 5L6 9H3v6h3l5 4z"/>';
+const ICON = {
+  stop: svg('<rect x="6" y="6" width="12" height="12" rx="2"/>'), play: svg('<path d="M8 5l11 7-11 7z"/>', 1),
+  star: svg(STAR), starOn: svg(STAR, 1),
+  day: svg('<rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>'),
+  home: svg('<path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'),
+  hide: svg('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>'),
+  muted: svg(SPK + '<path d="M16 9l5 6M21 9l-5 6"/>'), sound: svg(SPK + '<path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'),
+  soundLow: svg(SPK + '<path d="M15.5 8.5a5 5 0 0 1 0 7"/>'), full: svg('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>'),
+};
+for (const [id, k] of [['b-stop', 'stop'], ['b-fav', 'star'], ['b-day', 'day'], ['b-home', 'home'], ['b-mute', 'muted']]) $(id).innerHTML = ICON[k];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
              set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -781,7 +796,10 @@ let epgSched = null, epgSchedTs = 0, csfdTips = [], csfdFilms = {};
 const hhmm = s => new Date(s * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
 function epgNow() { // schedule → { key: { current, next } } — same shape as the local server's /epg
   const now = Date.now() / 1000, out = {};
-  for (const [k, l] of Object.entries(epgSched.ch)) {
+  for (const [k, l0] of Object.entries(epgSched.ch)) {
+    // overlaps cut at the next start, like schedFor — merged channels (ČT:D by day + ČT art by night) carry a
+    // day programme that "ends" at 06:00 and would otherwise stay "now" all evening
+    const l = l0.map((p, i) => l0[i + 1] && l0[i + 1][0] < p[1] ? [p[0], l0[i + 1][0], p[2]] : p);
     const i = l.findIndex(p => p[0] <= now && now < p[1]), c = l[i], n = i >= 0 ? l[i + 1] : l.find(p => p[0] > now);
     if (c || n) out[k] = { current: c ? { title: c[2], start: hhmm(c[0]), end: hhmm(c[1]) } : null, next: n ? { title: n[2], start: hhmm(n[0]) } : null };
   }
@@ -1036,7 +1054,7 @@ let stopped = false;
 function toggleStop() {
   if (gridOn || activeId === null) return;
   if (stopped) { play(activeId); return; }
-  stopped = true; stopPlayback(); $('b-stop').textContent = '▶';
+  stopped = true; stopPlayback(); $('b-stop').innerHTML = ICON.play;
   msg('⏹', 'Stopped — no data used<br><small>Tap ▶ to watch live again</small>'); showBar();
 }
 function stopPlayback() {
@@ -1055,7 +1073,7 @@ function embedUrl(ch, muted) {
 function setStatus(ch, st) { if (ch && ch.status !== st) { ch.status = st; if (st === 'dead') { health[ch.u] = { ok: false, at: Date.now() }; LS.set('iptv-health', health); } renderListSoon(); updateHealth(); if (st === 'dead' && !checking) setTimeout(healGrid, 1500); } }
 function play(id) {
   const ch = channels.find(c => c.id === id); if (!ch) return;
-  stopped = false; $('b-stop').textContent = '⏹';
+  stopped = false; $('b-stop').innerHTML = ICON.stop;
   if (activeId !== null && activeId !== id) lastId = activeId;
   activeId = id; document.title = `${ch.n} · 4XS IPTV v${VERSION}`; reportNow(ch);
   updateBar(); showBar(); renderList();
@@ -1088,7 +1106,7 @@ function zap(dir) {
 // ── MUTE (browsers only allow autoplay muted; unmute on first interaction) ──
 function applyMute() {
   video.muted = userMuted || !unlocked;
-  $('b-mute').textContent = video.muted ? '🔇' : '🔊';
+  $('b-mute').innerHTML = video.muted ? ICON.muted : ICON.sound;
   gridCells.forEach((c, i) => { const v = cellEl(i).querySelector('video'); v.muted = video.muted || i !== gridFocus; });
   if (typeof gridOn !== 'undefined' && gridOn) renderAllCellOSD();
 }
@@ -1133,7 +1151,7 @@ function updateBar() {
   $('b-prog').parentElement.style.visibility = p == null && !ch.dvr ? 'hidden' : '';
   // next programme: switch to it, or (local app) record it
   const nxP = e?.next && schedFor(ch).find(q => q[2] === e.next.title && q[0] > Date.now() / 1000 - 60), nxR = nxP && IS_LOCAL && recOf(ch, nxP);
-  $('b-next').innerHTML = e?.next ? `Next ${esc(e.next.start)} · ${rOf(e.next.title)}${esc(e.next.title)} <button id="b-sched">⏰ Switch then</button>`
+  $('b-next').innerHTML = e?.next ? `Next ${esc(e.next.start)} · ${rOf(e.next.title)}${esc(e.next.title)} <button id="b-sched">Switch then</button>`
     + (nxP && IS_LOCAL && !ch.kind ? `<button id="b-nrec" class="${nxR ? 'on' : ''}" title="${nxR ? 'Cancel this recording' : 'Record it on the Mac'}">${nxR ? '● REC ✕' : '⏺ REC'}</button>` : '') : '';
   if (e?.next) $('b-sched').onclick = () => scheduleSwitch(ch, e.next.title, e.next.start);
   $('b-nrec')?.addEventListener('click', async ev => {
@@ -1142,7 +1160,7 @@ function updateBar() {
     else { await recAdd(ch, nxP); toast(`⏺ ${nxP[2]} will be recorded at ${hhmm(nxP[0])}`); }
     updateBar();
   });
-  $('b-fav').textContent = favs.has(ch.u) ? '★' : '☆'; $('b-fav').classList.toggle('on', favs.has(ch.u));
+  $('b-fav').innerHTML = favs.has(ch.u) ? ICON.starOn : ICON.star; $('b-fav').classList.toggle('on', favs.has(ch.u));
   $('b-home').style.opacity = homeUrl === ch.u ? 1 : .45;
 }
 function toggleFav(ch) {
@@ -1151,7 +1169,6 @@ function toggleFav(ch) {
   toast(favs.has(ch.u) ? `★ ${ch.n} added to favorites` : `☆ ${ch.n} removed from favorites`);
 }
 $('b-fav').onclick = () => toggleFav(channels.find(c => c.id === activeId));
-$('b-hide').onclick = () => hideChannel(channels.find(c => c.id === activeId));
 // 📅: the next few programmes of this channel, right above the info bar — the picture stays visible
 let upOpen = false;
 // films / series with TMDB data: genres and the start of the plot after the title
@@ -1853,7 +1870,7 @@ function renderCellOSD(i) {
   el.innerHTML = `<div class="t-num" style="background:${grad(ch)}">${ch.num}</div>
     <div class="t-main"><div class="t-name">${esc(ch.n)}${ch.hevc || ch.t === 'HEVC' ? '<span class="chip hevc">HEVC</span>' : ''}${ch.status === 'live' ? msChip(ch.ms) : ''}</div>
     <div class="t-epg">${cur ? rtNow(ch, cur.title) + esc(cur.title) + `<span>${esc(cur.start)}–${esc(cur.end)}</span>` : '● Live'}</div>${p != null ? `<div class="prog"><i style="width:${p}%"></i></div>` : ''}</div>
-    <div class="t-act"><button data-a="snd" title="${i !== gridFocus ? 'Play sound from this tile' : video.muted ? 'Unmute (M)' : 'Mute (M)'}">${i !== gridFocus ? '🔈' : video.muted ? '🔇' : '🔊'}</button><button data-a="full" title="Watch full screen">⤢</button><button data-a="hide" title="Hide this channel — it's off air">⊘</button></div>`;
+    <div class="t-act"><button data-a="snd" title="${i !== gridFocus ? 'Play sound from this tile' : video.muted ? 'Unmute (M)' : 'Mute (M)'}">${i !== gridFocus ? ICON.soundLow : video.muted ? ICON.muted : ICON.sound}</button><button data-a="full" title="Watch full screen">${ICON.full}</button><button data-a="hide" title="Hide this channel — it's off air">${ICON.hide}</button></div>`;
 }
 const renderAllCellOSD = () => { for (let i = 0; i < nCells(); i++) renderCellOSD(i); };
 setInterval(() => { if (gridOn) renderAllCellOSD(); }, 30000);

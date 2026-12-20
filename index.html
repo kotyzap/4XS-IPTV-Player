@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v3.29</title>
+<title>4XS IPTV v3.30</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -504,7 +504,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '3.29';
+const VERSION = '3.30';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -1076,12 +1076,16 @@ const rt = p => p && p[3] ? `<span class="rt" title="${String(p[4]).startsWith('
 const dur = m => (m = Math.round(m)) < 90 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '');
 function tvChannels() {
   return channels.filter(c => !hiddenCh.has(c.u) && !(onlyOk && c.status === 'dead') && schedFor(c).length)
-    .filter(c => !tvCats.size || [...tvCats].some(k => k === '★' ? favs.has(c.u) : cats(c).includes(k)))
+    .filter(c => {   // like the sidebar: countries OR'd, genres OR'd, both together AND'd; ★ = favorites only
+      const ks = [...tvCats], src = ks.filter(isSrc), gen = ks.filter(k => k !== '★' && !isSrc(k)), cc = cats(c);
+      return (!tvCats.has('★') || favs.has(c.u)) && (!src.length || src.some(k => cc.includes(k))) && (!gen.length || gen.some(k => cc.includes(k)));
+    })
     .sort((a, b) => a.num - b.num);
 }
 function openTV(view) {
   closeGuide(); closeSettings();
   tvView = view || (isPortraitPhone() ? 'list' : 'grid'); tvDay = null;
+  if (catSel.size) { tvCats = new Set(catSel); LS.set('iptv-tvcats', [...tvCats]); }   // same channels as the sidebar filter
   if (!tvSel) { const a = channels.find(c => c.id === activeId), cur = a && schedFor(a).find(p => p[0] <= Date.now() / 1000 && Date.now() / 1000 < p[1]); if (cur) tvSel = [a.id, cur[0]]; }
   document.body.classList.add('tv-open'); renderTV(true); wake();
   if (IS_LOCAL) { $('tg-rec').hidden = false; recLoad().then(() => tvOpen() && renderTV()); }
@@ -1213,9 +1217,11 @@ function renderTV(scrollToNow) {
   // chips: All · ★ · genres that have a schedule
   const gm = new Map(); L0.forEach(c => cats(c).filter(g => !isSrc(g)).forEach(g => gm.set(g, (gm.get(g) || 0) + 1)));
   const order = Object.keys(PALETTE), genres = [...gm.keys()].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b, 'cs'));
-  [...tvCats].forEach(k => k !== '★' && !gm.has(k) && tvCats.delete(k));
+  const fm = new Map(); L0.forEach(c => cats(c).filter(isSrc).forEach(g => fm.set(g, (fm.get(g) || 0) + 1)));
+  [...tvCats].forEach(k => k !== '★' && !gm.has(k) && !fm.has(k) && tvCats.delete(k));
   const chip = (k, l) => `<button class="cat${(k === 'All' ? !tvCats.size : tvCats.has(k)) ? ' on' : ''}" data-k="${esc(k)}">${esc(l)}</button>`;
-  $('tg-cats').innerHTML = chip('All', 'All') + (L0.some(c => favs.has(c.u)) ? chip('★', '★ Favorites') : '') + genres.map(g => chip(g, g)).join('');
+  $('tg-cats').innerHTML = chip('All', 'All') + (L0.some(c => favs.has(c.u)) ? chip('★', '★ Favorites') : '')
+    + (fm.size > 1 ? [...fm.keys()].map(g => chip(g, g.split(' ')[0])).join('') : '') + genres.map(g => chip(g, g)).join('');
   $('tg-day').textContent = 'Today · ' + new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
   document.querySelectorAll('#tg-tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === tvView && !tvDay));
   const body = $('tg-body'), L = tvChannels();

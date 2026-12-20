@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v4.32</title>
+<title>4XS IPTV v4.33</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -532,7 +532,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '4.32';
+const VERSION = '4.33';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -773,6 +773,7 @@ let favs = new Set(LS.get('iptv-favs', []));
 let hiddenCh = new Set(LS.get('iptv-hidden', []));   // channels that stream but are off air ("vysílání ukončeno") — out of the list, guide and multiview
 let homeUrl = LS.get('iptv-home', null);
 let userMuted = LS.get('iptv-muted', false), unlocked = false;
+let quiet = false;   // opened straight into the TV guide: picture without sound until you pick something to watch
 const video = $('video'), embed = $('embed'), player = $('player');
 document.querySelectorAll('video').forEach(v => { v.disableRemotePlayback = true; v.playsInline = true; });
 
@@ -1118,7 +1119,7 @@ function zap(dir) {
 
 // ── MUTE (browsers only allow autoplay muted; unmute on first interaction) ──
 function applyMute() {
-  video.muted = userMuted || !unlocked;
+  video.muted = userMuted || !unlocked || quiet;
   $('b-mute').innerHTML = video.muted ? ICON.muted : ICON.sound;
   gridCells.forEach((c, i) => { const v = cellEl(i).querySelector('video'); v.muted = video.muted || i !== gridFocus; });
   if (typeof gridOn !== 'undefined' && gridOn) renderAllCellOSD();
@@ -1126,11 +1127,12 @@ function applyMute() {
 function unlock() { if (!unlocked) { unlocked = true; applyMute(); } }
 // Try to start with sound before any interaction (allowed if the browser trusts the site); if refused, play muted as before.
 function playV(v, wantSound) {
+  if (quiet) { v.muted = true; return v.play().catch(() => {}); }
   if (unlocked || userMuted || !wantSound) return v.play().catch(() => {});
   v.muted = false;
   v.play().then(() => unlock()).catch(() => { v.muted = true; v.play().catch(() => {}); });
 }
-function toggleMute() { unlocked = true; userMuted = !video.muted ? true : false; LS.set('iptv-muted', userMuted); applyMute(); toast(userMuted ? '🔇 Muted' : '🔊 Sound on'); }
+function toggleMute() { quiet = false; unlocked = true; userMuted = !video.muted ? true : false; LS.set('iptv-muted', userMuted); applyMute(); toast(userMuted ? '🔇 Muted' : '🔊 Sound on'); }
 $('b-mute').onclick = toggleMute;
 $('b-stop').onclick = toggleStop;
 $('b-prev').onclick = () => { zap(-1); showBar(); };
@@ -1331,8 +1333,9 @@ function openTV(view) {
   document.body.classList.add('tv-open'); renderTV(true); wake();
   if (HAS_APP) { $('tg-rec').hidden = false; recLoad().then(() => tvOpen() && renderTV()); }
 }
-function closeTV() { document.body.classList.remove('tv-open'); }
-function tvWatch(ch) { if (!ch) return; closeTV(); gridOn ? exitGrid(ch.u) : play(ch.id); }   // Watch = that channel full screen, also from multiview
+function closeTV() { document.body.classList.remove('tv-open'); if (quiet) { quiet = false; unlocked = true; applyMute(); } }   // leaving the guide → sound
+// picking a programme to watch brings the sound (the guide may have been opened without it)
+function tvWatch(ch) { if (!ch) return; if (quiet) { quiet = false; unlocked = true; } closeTV(); gridOn ? exitGrid(ch.u) : play(ch.id); }   // Watch = that channel full screen, also from multiview
 // ── Recordings (local app only): the Mac records films picked in the guide; see /rec in server.js ──
 let recList = [], recDirName = '';
 async function recLoad() {
@@ -2119,7 +2122,7 @@ function startResume() {
 }
 // ?ch=<stream URL> starts on that channel, ?guide=1 opens the TV guide (used by the Chrome extension's popup)
 const qp = new URLSearchParams(location.search), qch = qp.get('ch') && channels.find(c => c.u === qp.get('ch'));
-if (qp.get('guide')) setTimeout(() => openTV(), 400);
+if (qp.get('guide')) { quiet = true; setTimeout(() => openTV(), 400); }
 if (qp.has('ch') || qp.has('guide')) history.replaceState(null, '', location.pathname);
 if (qch) play(qch.id);
 else if (fresh) startFresh();

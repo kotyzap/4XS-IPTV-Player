@@ -1097,7 +1097,7 @@ function recBtn(c, p) {
   if (!IS_LOCAL || p[1] <= Date.now() / 1000) return '';
   const r = recOf(c, p);
   return r ? `<button class="tg-act rec on" data-unrec="${esc(r.id)}" title="Cancel this recording">⏺ ${r.state === 'recording' ? 'Recording' : 'Scheduled'} ✕</button>`
-           : `<button class="tg-act rec" data-rec="${c.id}" data-s="${p[0]}" title="Record on this Mac">⏺ REC</button>`;
+           : `<button class="tg-act rec" data-rec="${c.id}" data-s="${p[0]}" title="Record on this Mac">${p[0] <= Date.now() / 1000 ? '⏺ REC now' : '⏺ REC'}</button>`;
 }
 async function recAdd(c, p) {
   const r = await fetch('/rec', { method: 'POST', body: JSON.stringify({ u: c.u, n: c.n, title: p[2], start: p[0], end: p[1], r: p[3] || null, f: p[4] || null }) });

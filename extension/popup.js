@@ -16,15 +16,28 @@ async function openPlayer(q) {
 }
 $('open').onclick = () => openPlayer('');
 $('guide').onclick = () => openPlayer('guide=1');
-// Czech: the first time the menu opens each day, background.js refreshes ČSFD ratings; other languages use TMDB only
+// Language: the same setting as the player's (they share this extension's storage). Czech: the first time the menu opens
+// each day, background.js refreshes ČSFD ratings; English uses TMDB only.
 const LANG = get('iptv-lang', null) || ((navigator.language || '').toLowerCase().startsWith('cs') ? 'cs' : 'en');
 if (LANG === 'cs') chrome.runtime.sendMessage({ csfdSync: true }).catch?.(() => {});
+const CS = { '▶ Watch': '▶ Sledovat', '📅 TV guide': '📅 TV program', '★ Favorites': '★ Oblíbené', 'No favorites yet — in the player, press ☆ on a channel.': 'Zatím žádné oblíbené — v přehrávači stiskněte ☆ u kanálu.' };
+if (LANG === 'cs') for (const id of ['open', 'guide', 'fav-h']) $(id).textContent = CS[$(id).textContent] || $(id).textContent;
+document.querySelectorAll('#lang button').forEach((b) => {
+  b.classList.toggle('on', b.dataset.l === LANG);
+  b.onclick = async () => {
+    if (b.dataset.l === LANG) return;
+    localStorage.setItem('iptv-lang', JSON.stringify(b.dataset.l));
+    const base = chrome.runtime.getURL('index.html'), tab = (await chrome.runtime.getContexts({ contextTypes: ['TAB'] })).find((c) => c.documentUrl.startsWith(base));
+    if (tab) chrome.tabs.reload(tab.tabId);   // the player picks the new language up
+    location.reload();
+  };
+});
 $('ver').textContent = 'v' + chrome.runtime.getManifest().version;
 
 const favs = get('iptv-favs', []), names = get('iptv-favnames', {});
 const list = favs.filter(u => names[u]), nm = u => [].concat(names[u])[0], ek = u => Array.isArray(names[u]) ? names[u][1] : epgKey(names[u]);   // [name, guide key]
 $('favs').innerHTML = list.length ? list.map(u => `<button class="ch" data-u="${esc(u)}"><b>${esc(nm(u))}</b><span data-k="${esc(ek(u))}">&nbsp;</span></button>`).join('')
-  : '<div class="empty">No favorites yet — in the player, press ☆ on a channel.</div>';
+  : `<div class="empty">${LANG === 'cs' ? CS['No favorites yet — in the player, press ☆ on a channel.'] : 'No favorites yet — in the player, press ☆ on a channel.'}</div>`;
 $('favs').onclick = e => { const b = e.target.closest('[data-u]'); if (b) openPlayer('ch=' + encodeURIComponent(b.dataset.u)); };
 
 // what's on now, from the same schedule the guide uses

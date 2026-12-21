@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v4.35</title>
+<title>4XS IPTV v4.37</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -93,7 +93,7 @@ body.idle #top{transform:translateY(-12px)}
 #health-btn .trk{stroke:var(--muted)} #health-btn .val{stroke:var(--live);transition:stroke-dashoffset .4s}
 .iconbar{height:42px;border-radius:999px;display:flex;align-items:center;padding:0 5px}
 .ib{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;transition:background .15s}
-.ib:hover{background:var(--hover)} .ib.on{background:var(--accent);color:#fff}
+.ib[hidden]{display:none!important} .ib:hover{background:var(--hover)} .ib.on{background:var(--accent);color:#fff}
 #clock{font-size:20px;font-weight:300;font-variant-numeric:tabular-nums;letter-spacing:.5px}
 /* ── info banner ── */
 #bar{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(1000px,calc(100% - 32px));
@@ -418,7 +418,7 @@ body.settings-open #settings{transform:none}
       <button class="ib" id="grid-btn" title="Multiview (Q)">⊞</button>
       <button class="ib" id="layout-btn" title="Multiview layout (L)" hidden style="width:auto;padding:0 8px;font-size:12px;font-weight:700"></button>
       <button class="ib" id="pg-prev" title="Previous page of channels ([)" hidden>‹</button>
-      <span class="ib" id="pg-lbl" title="Page of channels in the current guide filter" hidden style="width:auto;padding:0 4px;font-size:12px;font-weight:700;display:inline-flex;align-items:center"></span>
+      <span class="ib" id="pg-lbl" title="Page of channels in the current guide filter — ★ = your own tiles, › starts at page 1" hidden style="width:auto;padding:0 4px;font-size:12px;font-weight:700;display:inline-flex;align-items:center"></span>
       <button class="ib" id="pg-next" title="Next page of channels (])" hidden>›</button>
       <button class="ib" id="theme-btn" title="Light / dark (T)">◐</button>
       <button class="ib" id="settings-btn" title="Settings (S)">⚙</button>
@@ -532,7 +532,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '4.35';
+const VERSION = '4.37';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -1097,6 +1097,7 @@ function netRetry(h, ch, d, tries, mine) {
 function setStatus(ch, st) { if (ch && ch.status !== st) { ch.status = st; if (st === 'dead') { health[ch.u] = { ok: false, at: Date.now() }; LS.set('iptv-health', health); } renderListSoon(); updateHealth(); if (st === 'dead' && !checking) setTimeout(healGrid, 1500); } }
 function play(id) {
   const ch = channels.find(c => c.id === id); if (!ch) return;
+  if (gridOn) return exitGrid(ch.u);   // never a second, hidden player behind the tiles
   stopped = false; $('b-stop').innerHTML = ICON.stop;
   if (activeId !== null && activeId !== id) lastId = activeId;
   activeId = id; document.title = `${ch.n} · 4XS IPTV v${VERSION}`; reportNow(ch);
@@ -1104,7 +1105,7 @@ function play(id) {
   stopPlayback();
   if (ch.kind) { hideMsg(); embed.src = embedUrl(ch, false); player.classList.add('embed'); return; }
   msg('', `Tuning <b>${esc(ch.n)}</b>…`, true);
-  const ok = () => { hideMsg(); applyMute(); playV(video, true); setStatus(ch, 'live'); };
+  const ok = () => { if (activeId !== id || gridOn) return; hideMsg(); applyMute(); playV(video, true); setStatus(ch, 'live'); };
   if (Hls.isSupported()) {
     const cfg = { enableWorker: true, lowLatencyMode: true, backBufferLength: 60, maxBufferLength: 30, ...slowCfg(ch) };
     const L = makeLoader(); if (L) cfg.loader = L;
@@ -1119,19 +1120,19 @@ function play(id) {
     });
   } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
     video.src = viaProxy(ch.u); video.addEventListener('loadedmetadata', ok, { once: true });
-    video.addEventListener('error', () => { msg('📡', 'Stream unavailable'); setStatus(ch, 'dead'); }, { once: true });
+    video.addEventListener('error', () => { if (activeId !== id || gridOn) return; msg('📡', 'Stream unavailable'); setStatus(ch, 'dead'); }, { once: true });
   }
 }
 function zap(dir) {
   const L = visible().filter(c => c.status !== 'dead'); if (!L.length) return;
-  const i = L.findIndex(c => c.id === activeId);
+  const i = L.findIndex(c => gridOn ? c.u === gridCells[gridFocus] : c.id === activeId);
   const n = L[(i + dir + L.length) % L.length];
   gridOn ? loadIntoFocused(n) : play(n.id);
 }
 
 // ── MUTE (browsers only allow autoplay muted; unmute on first interaction) ──
 function applyMute() {
-  video.muted = userMuted || !unlocked || quiet;
+  video.muted = userMuted || !unlocked || quiet || !$('recp').hidden;   // a recording plays alone
   $('b-mute').innerHTML = video.muted ? ICON.muted : ICON.sound;
   gridCells.forEach((c, i) => { const v = cellEl(i).querySelector('video'); v.muted = video.muted || i !== gridFocus; });
   if (typeof gridOn !== 'undefined' && gridOn) renderAllCellOSD();
@@ -1139,7 +1140,7 @@ function applyMute() {
 function unlock() { if (!unlocked) { unlocked = true; applyMute(); } }
 // Try to start with sound before any interaction (allowed if the browser trusts the site); if refused, play muted as before.
 function playV(v, wantSound) {
-  if (quiet) { v.muted = true; return v.play().catch(() => {}); }
+  if (quiet || !$('recp').hidden) { v.muted = true; return v.play().catch(() => {}); }
   if (unlocked || userMuted || !wantSound) return v.play().catch(() => {});
   v.muted = false;
   v.play().then(() => unlock()).catch(() => { v.muted = true; v.play().catch(() => {}); });
@@ -1193,7 +1194,7 @@ function updateBar() {
 }
 function toggleFav(ch) {
   if (!ch) return; favs.has(ch.u) ? favs.delete(ch.u) : favs.add(ch.u);
-  LS.set('iptv-favs', [...favs]); saveResume(); renderCats(); renderList(); updateBar();
+  LS.set('iptv-favs', [...favs]); saveResume(); renderCats(); renderList(); updateBar(); if (gridOn) renderAllCellOSD();
   toast(favs.has(ch.u) ? `★ ${ch.n} added to favorites` : `☆ ${ch.n} removed from favorites`);
 }
 $('b-fav').onclick = () => toggleFav(channels.find(c => c.id === activeId));
@@ -1380,12 +1381,12 @@ async function recDel(id) {
 let recHls = null;
 function recPlay(id) {
   const r = recList.find(x => x.id === id); if (!r) return;
-  const v = $('recv'); video.pause(); $('recp-t').textContent = `${r.title} · ${r.n}`; $('recp').hidden = false;
+  const v = $('recv'); video.pause(); $('recp-t').textContent = `${r.title} · ${r.n}`; $('recp').hidden = false; applyMute();
   const src = `${APP}/rec/files/${encodeURIComponent(id)}/index.m3u8`;
   if (Hls.isSupported()) { recHls = new Hls({ enableWorker: true }); recHls.loadSource(src); recHls.attachMedia(v); recHls.on(Hls.Events.MANIFEST_PARSED, () => v.play().catch(() => {})); }
   else { v.src = src; v.play().catch(() => {}); }
 }
-function recClose() { if ($('recp').hidden) return false; recHls?.destroy(); recHls = null; $('recv').removeAttribute('src'); $('recv').load(); $('recp').hidden = true; if (!stopped) video.play().catch(() => {}); return true; }
+function recClose() { if ($('recp').hidden) return false; recHls?.destroy(); recHls = null; $('recv').removeAttribute('src'); $('recv').load(); $('recp').hidden = true; applyMute(); if (!stopped && !gridOn) video.play().catch(() => {}); return true; }
 $('recp-x').onclick = recClose;
 // info bar under the live picture: ⏺ records what's on now (to its end in the guide; without a guide, the next hour)
 function barProg(ch) { const now = Date.now() / 1000; return schedFor(ch).find(p => p[0] <= now && now < p[1]) || null; }
@@ -1754,6 +1755,7 @@ function commitNum() {
 // ── KEYBOARD ────────────────────────────────────────────────────────────────
 document.addEventListener('keydown', e => {
   unlock(); wake();
+  if (asleep) { $('still').onclick(); return; }   // "Still watching?": any key answers it, nothing acts behind it
   const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName);
   if (tvOpen() && !typing) { if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') closeTV(); return; }   // TV guide: arrows scroll it, no zapping
   if (e.key === 'Escape') { if (numBuf) { numBuf = ''; $('numpad').classList.remove('on'); } else if (guideOpen()) closeGuide(); else closeSettings(); return; }
@@ -1777,7 +1779,7 @@ document.addEventListener('keydown', e => {
   switch (e.key) {
     case 'ArrowUp': case 'PageUp': e.preventDefault(); zap(-1); break;
     case 'ArrowDown': case 'PageDown': e.preventDefault(); zap(1); break;
-    case 'Backspace': if (lastId !== null) play(lastId); break;
+    case 'Backspace': { const ch = channels.find(c => c.id === lastId); if (ch) gridOn ? loadIntoFocused(ch) : play(ch.id); } break;
     case 'g': case 'G': case 'Enter': guideOpen() ? closeGuide() : openGuide(); break;
     case '/': e.preventDefault(); openGuide(true); break;
     case 'f': case 'F': toggleFS(); break;
@@ -1792,7 +1794,7 @@ document.addEventListener('keydown', e => {
     case '[': if (gridOn) { e.preventDefault(); pagePrev(); } break;
     case 'i': case 'I': showBar(); break;
     case 'p': case 'P': openTV(); break;
-    case '*': toggleFav(channels.find(c => c.id === activeId)); break;
+    case '*': toggleFav(channels.find(c => gridOn ? c.u === gridCells[gridFocus] : c.id === activeId)); break;
   }
 });
 
@@ -1850,7 +1852,7 @@ function gridDefaults() {
 // Replace offline / empty tiles with the next available channel (from the guide filter if one is on, else the
 // default order). Working tiles are never touched, so hand-picked channels stay.
 function healGrid() {
-  if (!gridOn) return;
+  if (!gridOn || asleep) return;
   const n = nCells(), shown = new Set(gridCells.slice(0, n).filter(Boolean));
   // the guide filter's channels first, then the default order — so a hidden tile is always replaced (or emptied)
   const pool = [...new Set([...(catSel.size ? visible().filter(c => c.status !== 'dead' && !c.kind).map(c => c.u) : []), ...gridDefaults()])].filter(u => !shown.has(u));
@@ -1867,14 +1869,17 @@ function healGrid() {
 let gridOn = false, gridFocus = 0, preGridId = null, gridPage = -1;
 const gridList = () => visible().filter(c => c.status !== 'dead' && !c.kind);
 function pagerLbl() {
-  const pages = Math.max(1, Math.ceil(gridList().length / nCells()));
+  const L = gridList(), n = nCells(), pages = Math.max(1, Math.ceil(L.length / n));
   if (gridPage >= pages) gridPage = pages - 1;
-  $('pg-lbl').textContent = `${gridPage < 0 ? '–' : gridPage + 1}/${pages}`;
+  // your own tiles (favorites / hand-picked) are not a page: ★ — unless they happen to be exactly one
+  if (gridOn && gridPage < 0) { const k = L.findIndex(c => c.u === gridCells[0]); if (k >= 0 && k % n === 0 && L.slice(k, k + n).map(c => c.u).join('\n') === gridCells.slice(0, n).filter(Boolean).join('\n')) gridPage = k / n; }
+  $('pg-lbl').textContent = `${gridPage < 0 ? '★' : gridPage + 1}/${pages}`;
   ['pg-prev', 'pg-lbl', 'pg-next'].forEach(id => $(id).hidden = !gridOn);
 }
 const pageNext = () => fillGrid(gridPage + 1), pagePrev = () => fillGrid(gridPage < 0 ? -1 : gridPage - 1);
 // Fill the tiles with the guide's current filter (★ / flags / genres), one page of tiles at a time.
 function fillGrid(page) {
+  if (!gridOn) return;
   const L = gridList(), n = nCells(), pages = Math.max(1, Math.ceil(L.length / n));
   if (!L.length) return toast('No working channels in this filter');
   gridPage = ((page % pages) + pages) % pages;
@@ -1901,6 +1906,7 @@ function applyLayout() {
   $('layout-btn').textContent = layout;
 }
 function setLayout(k) {
+  if (!gridOn) return;
   layout = k; LS.set('iptv-layout', k); const n = nCells();
   for (let i = n; i < MAXC; i++) clearCell(i);
   applyLayout(); gridPage = -1; pagerLbl();
@@ -1924,7 +1930,7 @@ function renderCellOSD(i) {
   el.innerHTML = `<div class="t-num" style="background:${grad(ch)}">${ch.num}</div>
     <div class="t-main"><div class="t-name">${esc(ch.n)}${ch.hevc || ch.t === 'HEVC' ? '<span class="chip hevc">HEVC</span>' : ''}${ch.status === 'live' ? msChip(ch.ms) : ''}</div>
     <div class="t-epg">${cur ? rtNow(ch, cur.title) + esc(cur.title) + `<span>${esc(cur.start)}–${esc(cur.end)}</span>` : '● Live'}</div>${p != null ? `<div class="prog"><i style="width:${p}%"></i></div>` : ''}</div>
-    <div class="t-act"><button data-a="snd" title="${i !== gridFocus ? 'Play sound from this tile' : video.muted ? 'Unmute (M)' : 'Mute (M)'}">${i !== gridFocus ? ICON.soundLow : video.muted ? ICON.muted : ICON.sound}</button><button data-a="full" title="Watch full screen">${ICON.full}</button><button data-a="hide" title="Hide this channel — it's off air">${ICON.hide}</button></div>`;
+    <div class="t-act"><button data-a="fav" title="${favs.has(ch.u) ? 'Remove from favorites' : 'Add to favorites'} (*)"${favs.has(ch.u) ? ' style="color:#f59e0b"' : ''}>${favs.has(ch.u) ? ICON.starOn : ICON.star}</button><button data-a="snd" title="${i !== gridFocus ? 'Play sound from this tile' : video.muted ? 'Unmute (M)' : 'Mute (M)'}">${i !== gridFocus ? ICON.soundLow : video.muted ? ICON.muted : ICON.sound}</button><button data-a="full" title="Watch full screen">${ICON.full}</button><button data-a="hide" title="Hide this channel — it's off air">${ICON.hide}</button></div>`;
 }
 const renderAllCellOSD = () => { for (let i = 0; i < nCells(); i++) renderCellOSD(i); };
 setInterval(() => { if (gridOn) renderAllCellOSD(); }, 30000);
@@ -1950,8 +1956,8 @@ function loadCell(i, ch, save = true) {
   const v = c.querySelector('video');
   if (!Hls.isSupported()) {   // native HLS (e.g. iPhone without Media Source)
     v.src = viaProxy(ch.u);
-    v.addEventListener('loadedmetadata', () => { applyMute(); playV(v, i === gridFocus); setStatus(ch, 'live'); }, { once: true });
-    v.addEventListener('error', () => { c.querySelector('.ph').style.display = ''; c.querySelector('.ph').textContent = `${ch.n} is offline`; setStatus(ch, 'dead'); }, { once: true });
+    v.addEventListener('loadedmetadata', () => { if (gridCells[i] !== ch.u || !gridOn) return; applyMute(); playV(v, i === gridFocus); setStatus(ch, 'live'); }, { once: true });
+    v.addEventListener('error', () => { if (gridCells[i] !== ch.u || !gridOn) return; c.querySelector('.ph').style.display = ''; c.querySelector('.ph').textContent = `${ch.n} is offline`; setStatus(ch, 'dead'); }, { once: true });
     return;
   }
   // capLevelToPlayerSize: in a small tile take the stream's smaller quality (when it offers several)
@@ -1968,7 +1974,7 @@ function loadIntoFocused(ch) {
 }
 let quietGrid = false;
 function enterGrid() {
-  preGridId = activeId; gridOn = true; stopPlayback(); hideMsg(); closeGuide();   // the sidebar closes so the tiles are visible
+  preGridId = activeId; gridOn = true; stopped = false; stopPlayback(); hideMsg(); closeGuide();   // the sidebar closes so the tiles are visible
   player.style.display = 'none'; $('grid').classList.add('on'); $('grid-btn').classList.add('on'); $('bar').classList.add('empty');
   $('layout-btn').hidden = false; applyLayout();
   // a category / country filter is on: fill the tiles from that filter, not from the saved tiles
@@ -2003,6 +2009,7 @@ document.querySelectorAll('.cell').forEach(c => {
     if (e.target.closest('.x')) { clearCell(i); gridCells[i] = null; LS.set('iptv-grid', gridCells); return; }
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'full') { if (gridCells[i]) exitGrid(gridCells[i]); return; }
+    if (a === 'fav') { toggleFav(channels.find(c => c.u === gridCells[i])); return; }
     if (a === 'hide') { hideChannel(channels.find(c => c.u === gridCells[i])); return; }
     if (a === 'snd' && i === gridFocus) { toggleMute(); renderAllCellOSD(); return; }   // sound tile: mute / unmute
     if (a === 'snd') { userMuted = false; LS.set('iptv-muted', false); }                 // other tile: move sound here

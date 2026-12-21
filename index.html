@@ -82,6 +82,7 @@ body.idle #top{transform:translateY(-12px)}
 .pill{height:42px;border-radius:999px;display:flex;align-items:center;gap:8px;padding:0 16px;white-space:nowrap}
 .brand{font-size:16px;letter-spacing:-.2px;cursor:pointer}
 .brand b{font-weight:700}
+.brand-logo{vertical-align:-4px;border-radius:5px}
 .ver{font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2))}
 .spacer{flex:1}
 #sched:empty{display:none}
@@ -419,7 +420,7 @@ body.settings-open #settings{transform:none}
   <div id="msg"><div id="msg-icon">📺</div><div id="msg-text">Press <b>G</b> for the channel guide</div></div>
 
   <header id="top" class="osd">
-    <div class="pill glass brand" id="brand" title="Channel guide (G)">📺 <b>4XS IPTV</b> <span class="ver" id="ver"></span></div>
+    <div class="pill glass brand" id="brand" title="Channel guide (G)"><img class="brand-logo" alt="" width="20" height="20"> <b>4XS IPTV</b> <span class="ver" id="ver"></span></div>
     <div class="spacer"></div>
     <div class="pill glass" id="sched"></div>
     <button class="pill glass" id="health-btn" title="Stream health — click to re-check">
@@ -480,7 +481,7 @@ body.settings-open #settings{transform:none}
   </aside>
 
   <div id="recp" hidden><video id="recv" playsinline></video>
-    <div class="pill glass brand" id="r-brand" title="Back to TV (Esc)">📺 <b>4XS IPTV</b> <span class="ver" id="r-ver"></span></div>
+    <div class="pill glass brand" id="r-brand" title="Back to TV (Esc)"><img class="brand-logo" alt="" width="20" height="20"> <b>4XS IPTV</b> <span class="ver" id="r-ver"></span></div>
     <footer id="rbar" class="glass">
       <div id="r-up" hidden></div>
       <div id="r-num"></div>
@@ -740,6 +741,7 @@ document.querySelectorAll('#lang-seg button').forEach(b => {
   b.onclick = () => { if (b.dataset.l !== LANG) { LS.set('iptv-lang', b.dataset.l); location.reload(); } };
 });
 $('ver').textContent = $('r-ver').textContent = 'v' + VERSION;
+document.querySelectorAll('.brand-logo').forEach(i => { i.src = document.querySelector('link[rel=icon]').href; });
 document.title = '4XS IPTV v' + VERSION;
 
 // ── channels ────────────────────────────────────────────────────────────────

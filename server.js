@@ -812,7 +812,7 @@ const server = http.createServer(async (req, res) => {
   // POST /hb – once a minute from the player: channels on screen → watch minutes in the usage report
   if (parsed.pathname === '/hb' && req.method === 'POST') {
     let b = ''; req.setEncoding('utf8'); req.on('data', c => { b += c; if (b.length > 4000) req.destroy(); });
-    req.on('end', () => { try { countWatch(JSON.parse(b).ch); } catch {} res.writeHead(204, CORS); res.end(); });
+    req.on('end', () => { try { countWatch(JSON.parse(b).ch, /^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAddress || '') ? HOST : devOf(req.headers['user-agent'])); } catch {} res.writeHead(204, CORS); res.end(); });
     return;
   }
 
@@ -961,17 +961,28 @@ function allChannels() {
 
 // ── Usage report: with "reportAs" in config.json, today's stream requests (all free — straight from the
 // broadcasters) go to Pavel's Mac every 10 min, shown on the iptv.4xs.dev invite page. Only name + count are sent.
-const use = { day: '', n: 0, min: 0, ch: {} };
-function useDay() { const d = new Date().toISOString().slice(0, 10); if (use.day !== d) Object.assign(use, { day: d, n: 0, min: 0, ch: {} }); }
+const use = { day: '', n: 0, min: 0, ch: {}, dev: {} };
+const devOf = ua => { ua = String(ua || '');   // device type from the User-Agent — no model: browsers don't send one
+  const w = ua.match(/\b(Watch\d+,\d+)\b/); if (w || /Apple ?Watch|watchOS|\(Watch;/i.test(ua)) return w ? 'Apple Watch ' + w[1] : 'Apple Watch';
+  if (/iPhone/.test(ua)) return 'iPhone'; if (/iPad/.test(ua)) return 'iPad';
+  if (/Android/.test(ua)) return /Mobile/.test(ua) ? 'Android phone' : 'Android tablet';
+  if (/Windows/.test(ua)) return 'Windows'; if (/Macintosh|Mac OS X/.test(ua)) return 'Mac'; if (/CrOS/.test(ua)) return 'Chromebook';
+  if (/Linux/.test(ua)) return 'Linux'; return /AppleCoreMedia/.test(ua) ? 'Apple device' : 'Other'; };
+// this computer's own model for minutes watched on it (browsers can't tell): "Mac mini · Apple M4", "Windows PC", …
+let HOST = process.platform === 'win32' ? 'Windows PC' : process.platform === 'darwin' ? 'Mac' : 'Linux';
+if (process.platform === 'darwin') require('child_process').execFile('system_profiler', ['SPHardwareDataType', '-json'], { timeout: 15000 }, (e, out) => {
+  try { const h = JSON.parse(out).SPHardwareDataType[0]; HOST = [h.machine_name, h.chip_type || h.cpu_type].filter(Boolean).join(' · ') || HOST; } catch {}
+});
+function useDay() { const d = new Date().toISOString().slice(0, 10); if (use.day !== d) Object.assign(use, { day: d, n: 0, min: 0, ch: {}, dev: {} }); }
 function countUse() { useDay(); use.n++; }
-function countWatch(ch) {
+function countWatch(ch, dev) {
   useDay(); ch = (Array.isArray(ch) ? ch : []).slice(0, 18).map(s => String(s).slice(0, 60)); if (!ch.length) return;
-  use.min++; for (const c of ch) use.ch[c] = (use.ch[c] || 0) + 1;
+  use.min++; use.dev[dev] = (use.dev[dev] || 0) + 1; for (const c of ch) use.ch[c] = (use.ch[c] || 0) + 1;
 }
 function reportUse() {
   if (!CFG.reportAs || !(use.n || use.min)) return;
   const top = Object.fromEntries(Object.entries(use.ch).sort((a, b) => b[1] - a[1]).slice(0, 40));
-  const body = JSON.stringify({ name: String(CFG.reportAs).slice(0, 40), day: use.day, requests: use.n, minutes: use.min, ch: top });
+  const body = JSON.stringify({ name: String(CFG.reportAs).slice(0, 40), day: use.day, requests: use.n, minutes: use.min, ch: top, dev: use.dev });
   const r = https.request(CFG.reportUrl || 'https://watch.4xs.dev/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, timeout: 10000 }, res => res.resume());
   r.on('error', () => {}); r.on('timeout', () => r.destroy()); r.end(body);
 }

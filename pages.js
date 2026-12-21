@@ -114,13 +114,29 @@ const watchBox = (w, free) => {
 const show=()=>{rows.forEach((x,i)=>x.hidden=Math.floor(i/10)!==p);r.querySelector('.pg span').textContent=(p+1)+' / '+n};
 r.querySelectorAll('.pg button').forEach(b=>b.onclick=()=>{p=(p+ +b.dataset.d+n)%n;show()});show()})()</script>`);
 };
+// Minutes watched today by device: private player (browser type), local apps (their own computer's model, other devices
+// on that network by type) and the Apple Watch (via the Mac). The public site reports nothing.
+const DEV = [[/watch/i, '⌚', '#f59e0b'], [/iphone|android phone/i, '📱', '#16a34a'], [/ipad|tablet/i, '📲', '#0891b2'],
+  [/windows/i, '🪟', '#0ea5e9'], [/mac|imac/i, '💻', '#7c3aed'], [/./, '🖥️', '#64748b']];
+const devBox = (w, free) => {
+  const d = {}, add = (k, m) => { if (m > 0) d[k] = (d[k] || 0) + m; };
+  for (const [k, m] of Object.entries(w.dev || {})) add(k, m);
+  for (const v of Object.values(free?.local || {})) if (typeof v === 'object') for (const [k, m] of Object.entries(v.dev || {})) add(k, m);
+  for (const [k, m] of Object.entries(free?.wdev || {})) add(k, m);
+  const L = Object.entries(d).sort((a, b) => b[1] - a[1]), max = L[0]?.[1] || 1, tot = L.reduce((s, x) => s + x[1], 0);
+  return `<h2>Devices today <small style="font-weight:400;color:var(--muted)">· minutes watched</small></h2>` + (!L.length ? '<p>No device data yet today.</p>' :
+    `<div class="tc">${L.map(([k, m]) => { const [, ic, col] = DEV.find(([re]) => re.test(k)), ua = /watch/i.test(k) ? free?.ua?.[k] : '';
+      return `<div class="tr"${ua ? ` title="${esc(ua)}"` : ''}><span class="tn">${ic} ${esc(k)}</span><span class="tb"><i style="width:${(m / max * 100).toFixed(1)}%;background:${col}"></i></span><span class="tm">${hm(m)} · ${Math.round(m / tot * 100)} %</span></div>`; }).join('')}</div>`
+    + '<small style="color:var(--muted)">Browsers only tell the type; the computer running the local app reports its model.</small>');
+};
 // Stats first (above the fold), then the invite form, people and pending invites.
 // Wide screens: two columns — today's limits | 7-day graph, then watching | free usage.
 const stats = ({ usage, budget, watching }) => `<div class="dash">
 <div>${usageBox(usage) + bar('IPTV daily limit (everyone)', budget.used, budget.max, 'Leaves room for your other Workers; all counters added up, about a minute behind')}</div>
 <div>${usage?.history?.length ? `<h2>Last 7 days <small style="font-weight:400;color:var(--muted)">· Worker requests per day (UTC)</small></h2>` + history(usage.history) : ''}</div>
 <div>${watchBox(watching || {}, usage?.free)}</div>
-<div>${usage && !usage.error ? freeBox(usage.free) : ''}</div></div>`;
+<div>${usage && !usage.error ? freeBox(usage.free) : ''}</div>
+<div>${devBox(watching || {}, usage?.free)}</div></div>`;
 const manage = ({ invites, people, cap, watching }) => `
 <h2>People</h2>${people.length ? people.map(p => `
 <div class="row"><div><b>${esc(p.label)}</b><small>${where(watching?.geo?.[p.label]) ? where(watching.geo[p.label]) + ' · ' : ''}${p.devices} device${p.devices > 1 ? 's' : ''} · since ${esc(p.created)} · today ${p.usedToday.toLocaleString('en')} / ${cap.toLocaleString('en')}</small></div>

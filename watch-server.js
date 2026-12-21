@@ -65,11 +65,18 @@ let saveT = null;
 function saveUsage() { clearTimeout(saveT); saveT = setTimeout(() => {
   for (const d of Object.keys(usage)) if (d < new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10)) delete usage[d];
   fs.writeFile(USE_FILE, JSON.stringify(usage), () => {}); }, 5000); }
+const devOf = ua => { ua = String(ua || '');   // device type from the User-Agent — no model: browsers don't send one
+  const w = ua.match(/\b(Watch\d+,\d+)\b/); if (w || /Apple ?Watch|watchOS|\(Watch;/i.test(ua)) return w ? 'Apple Watch ' + w[1] : 'Apple Watch';
+  if (/iPhone/.test(ua)) return 'iPhone'; if (/iPad/.test(ua)) return 'iPad';
+  if (/Android/.test(ua)) return /Mobile/.test(ua) ? 'Android phone' : 'Android tablet';
+  if (/Windows/.test(ua)) return 'Windows'; if (/Macintosh|Mac OS X/.test(ua)) return 'Mac'; if (/CrOS/.test(ua)) return 'Chromebook';
+  if (/Linux/.test(ua)) return 'Linux'; return /AppleCoreMedia/.test(ua) ? 'Apple device' : 'Other'; };
 const dayUse = () => (usage[today()] ??= { local: {}, watch: 0 });
+const SEG_S = 4;   // -hls_time below: each segment fetched by the watch = 4 s watched
 http.createServer(async (req, res) => {
   if (req.url === `/${KEY}/usage` && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    return res.end(JSON.stringify({ day: today(), ...dayUse() }));
+    const u = dayUse(); return res.end(JSON.stringify({ day: today(), ...u, wdev: Object.fromEntries(Object.entries(u.wseg || {}).map(([d, n]) => [d, Math.round(n * SEG_S / 60)])) }));
   }
   if (req.url === '/report' && req.method === 'POST') {
     let body = ''; req.setEncoding('utf8'); req.on('data', c => { body += c; if (body.length > 1000) req.destroy(); });
@@ -86,7 +93,8 @@ http.createServer(async (req, res) => {
             // where the report came from: Cloudflare (tunnel) adds the visitor's country, and the city if location headers are on
             const cc = String(req.headers['cf-ipcountry'] || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2);
             const city = decodeURIComponent(String(req.headers['cf-ipcity'] || '')).replace(/[<>&"]/g, '').slice(0, 40);
-            u.local[name] = { requests: Math.max(old.requests, n), minutes: Math.max(old.minutes || 0, clamp(r.minutes)), ch,
+            const dev = { ...(old.dev || {}) }; for (const [k, v] of Object.entries(r.dev && typeof r.dev === 'object' ? r.dev : {}).slice(0, 12)) { const kk = String(k).replace(/[<>&"]/g, '').slice(0, 50); dev[kk] = Math.max(dev[kk] || 0, clamp(v)); }
+            u.local[name] = { requests: Math.max(old.requests, n), minutes: Math.max(old.minutes || 0, clamp(r.minutes)), ch, dev,
               cc: (cc && cc !== 'XX' && cc !== 'T1') ? cc : old.cc, city: city || old.city };
           }
           saveUsage();
@@ -107,7 +115,9 @@ http.createServer(async (req, res) => {
   if (!/^https?:\/\//.test(src || '')) { res.writeHead(400); return res.end(); }
   const id = crypto.createHash('sha1').update(src).digest('hex').slice(0, 12), file = m[3];
   if (!jobs.has(id)) { if (file !== 'index.m3u8') { res.writeHead(404); return res.end(); } start(id, src); }
-  touch(id); dayUse().watch++; saveUsage();
+  touch(id); const du = dayUse(); du.watch++;
+  if (file !== 'index.m3u8') { const d = devOf(req.headers['user-agent']); du.wseg ??= {}; du.wseg[d] = (du.wseg[d] || 0) + 1; du.ua ??= {}; if (Object.keys(du.ua).length < 10) du.ua[d] = String(req.headers['user-agent'] || '').slice(0, 160); }
+  saveUsage();
   const dir = jobs.get(id).dir;
   if (file === 'index.m3u8' && !(await ready(dir, 25000))) { res.writeHead(503, { 'Retry-After': '3' }); return res.end('starting'); }
   fs.readFile(path.join(dir, file), (err, data) => {

@@ -48,7 +48,7 @@ export default {
       }
       const watching = await env.PRIVATE.get('watch:' + new Date().toISOString().slice(0, 10), { type: 'json' }) || { who: {}, ch: {} };
       const pend = hbAgg.get(new Date().toISOString().slice(0, 10));   // this isolate's not-yet-saved minutes
-      if (pend) for (const f of ['who', 'ch']) for (const [k, v] of Object.entries(pend[f])) watching[f][k] = (watching[f][k] || 0) + v;
+      if (pend) watching.dev ??= {}; for (const f of ['who', 'ch', 'dev']) for (const [k, v] of Object.entries(pend[f] || {})) watching[f][k] = (watching[f][k] || 0) + v;
       return new Response(invitePage(link, label, { ...await listAll(env), watching, cap: +env.MEMBER_DAILY || 30000, usage: await usageToday(env),
         budget: { used: await usedToday(env), max: +env.IPTV_DAILY || 50000 } }), { headers: { ...priv('text/html; charset=utf-8'), 'X-Admin-Via': admin ? 'access' : 'owner' } });
     }
@@ -120,19 +120,25 @@ async function accessEmail(req, env) {
 // Analytics API. Cached 5 min per isolate; analytics lag a few minutes. Returns null without the token.
 // Watch minutes from the private player's once-a-minute heartbeat (who + channels on screen).
 const hbAgg = new Map();
+const devOf = ua => { ua = String(ua || '');   // device type from the User-Agent — no model: browsers don't send one
+  const w = ua.match(/\b(Watch\d+,\d+)\b/); if (w || /Apple ?Watch|watchOS|\(Watch;/i.test(ua)) return w ? 'Apple Watch ' + w[1] : 'Apple Watch';
+  if (/iPhone/.test(ua)) return 'iPhone'; if (/iPad/.test(ua)) return 'iPad';
+  if (/Android/.test(ua)) return /Mobile/.test(ua) ? 'Android phone' : 'Android tablet';
+  if (/Windows/.test(ua)) return 'Windows'; if (/Macintosh|Mac OS X/.test(ua)) return 'Mac'; if (/CrOS/.test(ua)) return 'Chromebook';
+  if (/Linux/.test(ua)) return 'Linux'; return /AppleCoreMedia/.test(ua) ? 'Apple device' : 'Other'; };
 async function heartbeat(req, env, ctx, who) {
   const geo = { cc: req.cf?.country, city: req.cf?.city };
   let ch = []; try { ch = (await req.json()).ch; } catch {}
   ch = (Array.isArray(ch) ? ch : []).slice(0, 18).map(s => String(s).slice(0, 60));
   const day = new Date().toISOString().slice(0, 10);
-  let a = hbAgg.get(day); if (!a) { a = { who: {}, ch: {}, geo: {}, at: Date.now() }; hbAgg.set(day, a); }
+  let a = hbAgg.get(day); if (!a) { a = { who: {}, ch: {}, dev: {}, geo: {}, at: Date.now() }; hbAgg.set(day, a); }
   if (geo.cc) a.geo[who] = geo;
-  if (ch.length) { a.who[who] = (a.who[who] || 0) + 1; for (const c of ch) a.ch[c] = (a.ch[c] || 0) + 1; }
+  if (ch.length) { const d = devOf(req.headers.get('user-agent')); a.dev[d] = (a.dev[d] || 0) + 1; a.who[who] = (a.who[who] || 0) + 1; for (const c of ch) a.ch[c] = (a.ch[c] || 0) + 1; }
   if (Date.now() - a.at > 600e3) {
-    const add = { who: a.who, ch: a.ch, geo: a.geo }; a.who = {}; a.ch = {}; a.geo = {}; a.at = Date.now();
+    const add = { who: a.who, ch: a.ch, dev: a.dev, geo: a.geo }; a.who = {}; a.ch = {}; a.dev = {}; a.geo = {}; a.at = Date.now();
     ctx.waitUntil((async () => {
-      const k = 'watch:' + day, cur = await env.PRIVATE.get(k, { type: 'json' }) || { who: {}, ch: {} };
-      for (const f of ['who', 'ch']) for (const [n, v] of Object.entries(add[f])) cur[f][n] = (cur[f][n] || 0) + v;
+      const k = 'watch:' + day, cur = await env.PRIVATE.get(k, { type: 'json' }) || { who: {}, ch: {} }; cur.dev ??= {};
+      for (const f of ['who', 'ch', 'dev']) for (const [n, v] of Object.entries(add[f])) cur[f][n] = (cur[f][n] || 0) + v;
       cur.geo = { ...cur.geo, ...add.geo };
       await env.PRIVATE.put(k, JSON.stringify(cur), { expirationTtl: 9 * 86400 });
     })());

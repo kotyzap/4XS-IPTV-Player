@@ -398,6 +398,11 @@ body.settings-open #settings{transform:none}
   .r-fav{opacity:.45;font-size:18px;line-height:1;padding:2px 4px;margin:-2px -4px 0 0}
   .cat{padding:9px 13px}
 }
+/* phone portrait, Top films: just one swipeable row of hour chips (the tab above already says where you are) */
+@media (max-width:700px){
+  .tg-tophd:has(.tg-tks){padding:6px 0;flex-wrap:nowrap} .tg-tophd:has(.tg-tks)>.tg-act,.tg-tophd:has(.tg-tks)>b{display:none}
+  .tg-tks{flex:1;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none} .tg-tks::-webkit-scrollbar{display:none} .tg-tks .cat{flex:none;padding:6px 11px}
+}
 /* phones: slim channel column, logos only */
 @media (max-width:700px), (max-height:500px){
   #tvg{--tg-ch:60px}

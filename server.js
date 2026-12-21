@@ -51,7 +51,7 @@ try {
 }
 
 // ── Fetch helper ────────────────────────────────────────────────────────────
-function fetchUrl(targetUrl, extraHeaders, onResponse, onError, _redirects) {
+function fetchUrl(targetUrl, extraHeaders, onResponse, onError, _redirects, signal) {
   if ((_redirects || 0) > 5) { onError(new Error('Too many redirects')); return; }
   let p;
   try { p = new URL(targetUrl); } catch (e) { onError(e); return; }
@@ -60,7 +60,7 @@ function fetchUrl(targetUrl, extraHeaders, onResponse, onError, _redirects) {
     hostname: p.hostname,
     port:     p.port || (p.protocol === 'https:' ? 443 : 80),
     path:     (p.pathname + p.search) || '/',
-    method:   'GET', timeout: 15000,
+    method:   'GET', timeout: 15000, signal,
     headers: {
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36',
       'Accept': '*/*',
@@ -71,7 +71,7 @@ function fetchUrl(targetUrl, extraHeaders, onResponse, onError, _redirects) {
     if ((res.statusCode === 301 || res.statusCode === 302 || res.statusCode === 307 || res.statusCode === 308) && res.headers.location) {
       res.resume(); // drain the redirect body
       const next = new URL(res.headers.location, p).href;
-      fetchUrl(next, extraHeaders, onResponse, onError, (_redirects || 0) + 1);
+      fetchUrl(next, extraHeaders, onResponse, onError, (_redirects || 0) + 1, signal);
       return;
     }
     onResponse(res);
@@ -79,6 +79,14 @@ function fetchUrl(targetUrl, extraHeaders, onResponse, onError, _redirects) {
   req.on('error', onError);
   req.on('timeout', () => { req.destroy(); onError(new Error('Timeout')); });
   req.end();
+}
+
+// The viewer hung up before the answer was complete (a tile was replaced, the channel check read its first bytes):
+// stop the download from the broadcaster too, instead of leaving it open until the 15 s timeout.
+function gone(res) {
+  const ac = new AbortController();
+  res.on('close', () => { if (!res.writableFinished) ac.abort(); });
+  return ac.signal;
 }
 
 // SledovaniTV.cz's CDN (moderntv.eu, *.mtvreg.com, "stream.vlc?content-id=channel:..."
@@ -745,8 +753,9 @@ const server = http.createServer(async (req, res) => {
         proxyRes.pipe(res);
       }
     }, err => {
+      if (err.name === 'AbortError') return;
       if (!res.headersSent) { res.writeHead(502, CORS); res.end('rawproxy error: ' + err.message); }
-    });
+    }, 0, gone(res));
     return;
   }
 
@@ -870,9 +879,10 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(proxyRes.statusCode || 200, outH);
       proxyRes.pipe(res);
     }, err => {
+      if (err.name === 'AbortError') return;
       console.error('Upstream:', err.message, targetUrl.slice(0,80));
       if (!res.headersSent) { res.writeHead(502, CORS); res.end('Upstream error: ' + err.message); }
-    });
+    }, 0, gone(res));
     return;
   }
 
@@ -1130,7 +1140,7 @@ function recRoute(req, res, parsed) {
 }
 
 // ── Stream Deck guide: the same schedule the page uses (epg branch on GitHub, ratings included), cached 15 min ──
-let nowWatching = null, deckEpg = null, deckEpgAt = 0;
+let nowWatching = null, deckEpg = null, deckEpgAt = 0, deckEpgLoad = null;
 // One programme for the deck: times, title, rating, REC state, and film details (year, genres, Czech overview) when known
 function deckProg(ch, p) {
   const r = recs.find(x => x.u === ch.u && x.start === p[0]), f = p[4] && deckEpg && deckEpg.films ? deckEpg.films[p[4]] : null;
@@ -1158,8 +1168,11 @@ const WORLD_EPG = { cnninternational: 'cnninternational', cnninternationaleurope
   arirang: 'arirang', arirangtv: 'arirang', kbsworld: 'kbsworld', newsmax: 'newsmaxtv', newsmaxtv: 'newsmaxtv' };
 async function deckSchedule(ch) {
   if (!deckEpg || Date.now() - deckEpgAt > 15 * 60e3) {
-    try { const r = await httpGet('https://raw.githubusercontent.com/kotyzap/4XS-IPTV-Player/epg/epg.json?t=' + Math.floor(Date.now() / 300e3));
-      deckEpg = JSON.parse(r.buf.toString("utf8")); deckEpgAt = Date.now(); } catch (e) { console.log('[deck] epg: ' + e.message); }
+    // one download for everyone asking at once — "tonight's best" asks for every channel together, and the file is 3 MB
+    deckEpgLoad ??= httpGet('https://raw.githubusercontent.com/kotyzap/4XS-IPTV-Player/epg/epg.json?t=' + Math.floor(Date.now() / 300e3))
+      .then(r => { deckEpg = JSON.parse(r.buf.toString("utf8")); deckEpgAt = Date.now(); })
+      .catch(e => console.log('[deck] epg: ' + e.message)).finally(() => { deckEpgLoad = null; });
+    await deckEpgLoad;
   }
   // channels flagged with a foreign country use only their own guide ("~key", see epg-build.js EXTRA) or the
   // international news map — never a Czech/Polish channel that happens to share the name (News24)

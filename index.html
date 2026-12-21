@@ -607,7 +607,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '6.8';
+const VERSION = '6.9';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -2229,7 +2229,8 @@ function loadCell(i, ch, save = true) {
     return;
   }
   // capLevelToPlayerSize: in a small tile take the stream's smaller quality (when it offers several)
-  const cfg = { enableWorker: true, lowLatencyMode: true, maxBufferLength: 20, capLevelToPlayerSize: true, ...slowCfg(ch) }; const L = makeLoader(HEVC_OK); if (L) cfg.loader = L;
+  // backBufferLength: by default hls.js keeps played video until the browser's limit — too much × 18 tiles
+  const cfg = { enableWorker: true, lowLatencyMode: true, maxBufferLength: 20, backBufferLength: 10, capLevelToPlayerSize: true, ...slowCfg(ch) }; const L = makeLoader(HEVC_OK); if (L) cfg.loader = L;
   const h = countBw(new Hls(cfg)); h.loadSource(ch.u); h.attachMedia(v);
   h.on(Hls.Events.MANIFEST_PARSED, () => { applyMute(); playV(v, i === gridFocus); setStatus(ch, 'live'); });
   let tries = 0; h.on(Hls.Events.FRAG_LOADED, () => { tries = 0; });

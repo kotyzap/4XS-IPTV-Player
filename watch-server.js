@@ -88,7 +88,7 @@ http.createServer(async (req, res) => {
     const u = dayUse(); return res.end(JSON.stringify({ day: today(), ...u, wdev: { 'Apple Watch': Math.round(Object.values(u.wseg || {}).reduce((a, b) => a + b, 0) * SEG_S / 60) } }));
   }
   if (req.url === '/report' && req.method === 'POST') {
-    let body = ''; req.setEncoding('utf8'); req.on('data', c => { body += c; if (body.length > 1000) req.destroy(); });
+    let body = ''; req.setEncoding('utf8'); req.on('data', c => { body += c; if (body.length > 20000) req.destroy(); });   // a day's report (40 channels + devices + hours) is 1–3 kB
     return req.on('end', () => {
       try {
         const r = JSON.parse(body), n = Math.max(0, Math.min(1e7, Math.floor(+r.requests || 0)));

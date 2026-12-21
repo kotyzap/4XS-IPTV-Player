@@ -57,7 +57,10 @@ input,select{font:inherit;color:var(--text)}
 .cell .lbl{position:absolute;left:10px;bottom:10px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;color:#fff;background:rgba(0,0,0,.45);backdrop-filter:blur(10px);pointer-events:none}
 .cell .x{position:absolute;top:10px;right:10px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.5);color:#fff;opacity:0;transition:opacity .15s}
 .cell:hover .x{opacity:1}
-.cell .tosd{position:absolute;left:10px;right:10px;bottom:10px;border-radius:16px;padding:9px 10px;display:flex;gap:10px;align-items:center;
+/* tile info: no glass panel — text straight on the picture over a soft dark fade (like SledovaniTV's player) */
+.cell .tosd{position:absolute;left:0;right:0;bottom:0;border-radius:0;padding:34px 12px 10px;display:flex;gap:10px;align-items:center;
+  border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);
+  background:linear-gradient(to top,rgba(0,0,0,.78),rgba(0,0,0,.45) 55%,transparent);
   opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s;pointer-events:none;z-index:2}
 .cell:hover .tosd{opacity:1;transform:none;pointer-events:auto}
 .cell .tosd:empty{display:none}
@@ -72,7 +75,8 @@ body.tinfo .cell .tosd{opacity:1;transform:none;pointer-events:auto} body.tinfo 
 .tosd .prog{height:3px;margin-top:5px}
 .t-act{display:flex;gap:2px}
 .t-act button{width:32px;height:32px;border-radius:50%;font-size:15px}
-.t-act button:hover{background:var(--hover)}
+.t-act button:hover{background:rgba(255,255,255,.18)}
+.tosd .t-epg{color:rgba(255,255,255,.85)} .tosd .prog{background:rgba(255,255,255,.28)} .tosd .t-act button{color:#fff}
 .cell .mute{position:absolute;top:10px;left:10px;font-size:12px;color:#fff;opacity:.7;pointer-events:none}
 .cell.focused .mute{display:none}
 /* ── OSD visibility ── */
@@ -292,6 +296,12 @@ html[lang=cs] .tg-tonow[data-side=l]::before{content:'‹ Teď'} html[lang=cs] .
 #recp video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:transparent}
 #rbar{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(1000px,calc(100% - 32px));border-radius:26px;padding:16px 20px;display:flex;gap:18px;align-items:center;transition:opacity .35s ease,transform .35s ease}
 #recp.idle{cursor:none} #recp.idle #rbar{opacity:0;transform:translate(-50%,16px);pointer-events:none}
+/* info bar (live TV + recording player): no glass panel — like the multiview tiles, text straight on the picture over a
+   dark fade along the bottom edge; the content keeps its 1000 px column. Dark-surface colours in both themes. */
+#bar,#rbar{bottom:0;width:100%;border-radius:0;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;
+  padding:64px max(20px,calc(50% - 500px)) 22px;background:linear-gradient(to top,rgba(0,0,0,.82),rgba(0,0,0,.5) 55%,transparent);
+  color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);--text:#fff;--text2:rgba(255,255,255,.82);--muted:rgba(255,255,255,.2);--hover:rgba(255,255,255,.3);--accent:#60a5fa;--accent2:#a78bfa}
+#b-up,#r-up{left:max(20px,calc(50% - 500px));right:max(20px,calc(50% - 500px));bottom:calc(100% - 54px);background:rgba(16,20,31,.92);text-shadow:none}
 #r-brand{position:absolute;top:16px;left:16px;transition:opacity .35s ease,transform .35s ease} #recp.idle #r-brand{opacity:0;transform:translateY(-12px);pointer-events:none}
 #r-num{min-width:64px;height:64px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2))}
 #r-name{flex-shrink:0;max-width:70%;font-size:22px;font-weight:700;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} #r-chips{display:flex;gap:6px;min-width:0;overflow:hidden}
@@ -363,8 +373,8 @@ body.settings-open #settings{transform:none}
   #clock,#sched,#hint{display:none!important}
   #health-btn{font-size:12px} #health-btn svg{width:18px;height:18px} .hl{display:none}
   .iconbar{height:36px;padding:0 3px} .ib{width:30px;height:30px;font-size:15px}
-  #bar{bottom:10px;width:calc(100% - 16px);border-radius:20px;padding:10px 12px;gap:10px}
-  #rbar{bottom:10px;width:calc(100% - 16px);border-radius:20px;padding:10px 12px;gap:10px} #r-num{min-width:44px;height:44px;border-radius:13px;font-size:21px} #r-name{font-size:17px} #r-sub{font-size:13px} #r-next{display:none} #r-back,#r-fwd{display:none}
+  #bar{padding:36px 12px 10px;gap:10px} #b-up,#r-up{left:8px;right:8px;bottom:calc(100% - 28px)}
+  #rbar{padding:36px 12px 10px;gap:10px} #r-num{min-width:44px;height:44px;border-radius:13px;font-size:21px} #r-name{font-size:17px} #r-sub{font-size:13px} #r-next{display:none} #r-back,#r-fwd{display:none}
   #b-num{min-width:44px;height:44px;border-radius:13px;font-size:21px}
   #b-name{font-size:17px} #b-now{font-size:13px} #b-next{display:none}
   #b-badges .chip:not(.hevc):not(.good):not(.slow):not(.bad){display:none}
@@ -409,12 +419,12 @@ body.settings-open #settings{transform:none}
   #video,#embed,#lastframe{height:auto;aspect-ratio:16/9} #lastframe{top:52px;bottom:auto}
   .zapbtn{top:calc(52px + 28.125vw)}
   #msg{inset:52px 0 auto;height:56.25vw} #msg-icon{font-size:40px}
-  #bar{top:calc(60px + 56.25vw);bottom:auto}
+  #bar{top:calc(60px + 56.25vw);bottom:auto;padding-top:10px;background:none}
   #b-up{top:calc(100% + 8px);bottom:auto;max-height:calc(100dvh - 76px - 56.25vw - 100%);overflow-y:auto}
 }
 /* phones, multiview: slim tile info so the picture stays visible — small number, name + programme; buttons only on the tile with sound */
 @media (max-width:700px), (max-height:500px){
-  .cell .tosd{left:4px;right:4px;bottom:4px;padding:5px 7px;gap:7px;border-radius:11px}
+  .cell .tosd{padding:22px 8px 6px;gap:7px}
   .t-num{min-width:26px;height:26px;border-radius:8px;font-size:13px}
   .t-name{font-size:12px} .t-name .chip{display:none} .t-epg{font-size:10.5px;margin-top:0} .tosd .prog{height:2px;margin-top:3px}
   .cell:not(.focused) .t-act{display:none} .t-act button{width:26px;height:26px} .t-act svg{width:16px;height:16px}
@@ -607,7 +617,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '6.9';
+const VERSION = '6.10';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 

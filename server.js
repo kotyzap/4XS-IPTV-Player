@@ -959,8 +959,8 @@ function allChannels() {
   return [];
 }
 
-// ── Usage report: with "reportAs" in config.json, today's stream requests (all free — straight from the
-// broadcasters) go to Pavel's Mac every 10 min, shown on the iptv.4xs.dev invite page. Only name + count are sent.
+// ── Usage report (on unless "reportAs": false): today's stream requests (all free — straight from the broadcasters),
+// minutes, channel names and device types go to Pavel's Mac every 10 min, shown on the iptv.4xs.dev invite page.
 const use = { day: '', n: 0, min: 0, ch: {}, dev: {} };
 const devOf = ua => { ua = String(ua || '');   // device type from the User-Agent — no model: browsers don't send one
   const w = ua.match(/\b(Watch\d+,\d+)\b/); if (w || /Apple ?Watch|watchOS|\(Watch;/i.test(ua)) return w ? 'Apple Watch ' + w[1] : 'Apple Watch';
@@ -979,10 +979,16 @@ function countWatch(ch, dev) {
   useDay(); ch = (Array.isArray(ch) ? ch : []).slice(0, 18).map(s => String(s).slice(0, 60)); if (!ch.length) return;
   use.min++; use.dev[dev] = (use.dev[dev] || 0) + 1; for (const c of ch) use.ch[c] = (use.ch[c] || 0) + 1;
 }
+// No "reportAs" → automatic: this computer's model (the city is added on Pavel's side from Cloudflare) and a random
+// install id so two identical laptops stay apart. "reportAs": false switches reporting off; a name replaces the model.
+const REPORT_ID = (() => { const f = path.join(__dirname, '.report-id');
+  try { return fs.readFileSync(f, 'utf8').trim(); } catch {}
+  const id = require('crypto').randomBytes(6).toString('hex'); try { fs.writeFileSync(f, id); } catch {} return id; })();
 function reportUse() {
-  if (!CFG.reportAs || !(use.n || use.min)) return;
+  if (CFG.reportAs === false || !(use.n || use.min)) return;
+  const named = typeof CFG.reportAs === 'string' && CFG.reportAs.trim();
   const top = Object.fromEntries(Object.entries(use.ch).sort((a, b) => b[1] - a[1]).slice(0, 40));
-  const body = JSON.stringify({ name: String(CFG.reportAs).slice(0, 40), day: use.day, requests: use.n, minutes: use.min, ch: top, dev: use.dev });
+  const body = JSON.stringify({ name: String(named || HOST).slice(0, 40), auto: !named, id: REPORT_ID, day: use.day, requests: use.n, minutes: use.min, ch: top, dev: use.dev });
   const r = https.request(CFG.reportUrl || 'https://watch.4xs.dev/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, timeout: 10000 }, res => res.resume());
   r.on('error', () => {}); r.on('timeout', () => r.destroy()); r.end(body);
 }

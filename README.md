@@ -14,7 +14,7 @@ In English and Czech.
 
 [![Watch now](https://img.shields.io/badge/▶%20Watch%20now-iptv.4xs.dev-7c3aed?style=flat-square)](https://iptv.4xs.dev)
 [![Project page](https://img.shields.io/badge/Project%20page-kotyzap.github.io-2563eb?style=flat-square)](https://kotyzap.github.io/4XS-IPTV-Player/)
-![Version](https://img.shields.io/badge/version-6.1-7c3aed?style=flat-square)
+![Version](https://img.shields.io/badge/version-6.2-7c3aed?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-16a34a?style=flat-square)
 
 ![Player with the info banner](docs/screenshots/player.jpg)
@@ -228,7 +228,7 @@ Copy `config.example.json` to `config.json`:
 | `epgXmltvFile` | A local XMLTV file next to `server.js`. |
 | `hevcHosts` | Hosts whose streams should always be treated as HEVC (unless the URL contains `_avc_`). |
 | `recordDir` | Where recordings go (default `~/Movies/4XS IPTV Recordings`), e.g. a mounted NAS share. |
-| `reportAs` | Off unless set. A name under which this app sends its daily request and watch-minute counts (with channel names) to the usage page of whoever runs the private area — `reportUrl` sets where. |
+| `reportAs` | Usage report, **on by default**: every 10 min the app sends today's request and watch-minute counts (with channel names and device types) to the project's usage page, named by this computer's model (e.g. *MacBook Air · Apple M2*) plus the city Cloudflare sees. A name here replaces the model; `false` switches it off. `reportUrl` sets where. |
 
 ## How it works
 

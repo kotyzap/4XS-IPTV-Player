@@ -82,7 +82,16 @@ http.createServer(async (req, res) => {
     let body = ''; req.setEncoding('utf8'); req.on('data', c => { body += c; if (body.length > 1000) req.destroy(); });
     return req.on('end', () => {
       try {
-        const r = JSON.parse(body), name = String(r.name || '').replace(/[<>&"]/g, '').trim().slice(0, 40), n = Math.max(0, Math.min(1e7, Math.floor(+r.requests || 0)));
+        const r = JSON.parse(body), n = Math.max(0, Math.min(1e7, Math.floor(+r.requests || 0)));
+        let name = String(r.name || '').replace(/[<>&"]/g, '').trim().slice(0, 40);
+        const rid = String(r.id || '').replace(/[^0-9a-f]/gi, '').slice(0, 12);
+        if (r.auto && name) {   // automatic name: model · city (from Cloudflare); a different install with the same name gets #id
+          const city = decodeURIComponent(String(req.headers['cf-ipcity'] || '')).replace(/[<>&"]/g, '').slice(0, 40), cc = String(req.headers['cf-ipcountry'] || '').replace(/[^A-Z]/gi, '').slice(0, 2);
+          let country = cc; try { country = new Intl.DisplayNames(['en'], { type: 'region' }).of(cc.toUpperCase()) || cc; } catch {}
+          name += ' · ' + (city || country || '?');   // city only with Cloudflare's "Add visitor location headers" on
+          const same = dayUse().local[name];
+          if (same && same.id && rid && same.id !== rid) name += ' #' + rid.slice(0, 4);
+        }
         if (name && r.day === today()) {
           const u = dayUse(), clamp = v => Math.max(0, Math.min(1e7, Math.floor(+v || 0)));
           if (Object.keys(u.local).length < 50 || name in u.local) {
@@ -94,7 +103,7 @@ http.createServer(async (req, res) => {
             const cc = String(req.headers['cf-ipcountry'] || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2);
             const city = decodeURIComponent(String(req.headers['cf-ipcity'] || '')).replace(/[<>&"]/g, '').slice(0, 40);
             const dev = { ...(old.dev || {}) }; for (const [k, v] of Object.entries(r.dev && typeof r.dev === 'object' ? r.dev : {}).slice(0, 12)) { const kk = String(k).replace(/[<>&"]/g, '').slice(0, 50); dev[kk] = Math.max(dev[kk] || 0, clamp(v)); }
-            u.local[name] = { requests: Math.max(old.requests, n), minutes: Math.max(old.minutes || 0, clamp(r.minutes)), ch, dev,
+            u.local[name] = { requests: Math.max(old.requests, n), minutes: Math.max(old.minutes || 0, clamp(r.minutes)), ch, dev, id: rid || old.id,
               cc: (cc && cc !== 'XX' && cc !== 'T1') ? cc : old.cc, city: city || old.city };
           }
           saveUsage();

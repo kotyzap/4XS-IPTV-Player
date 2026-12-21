@@ -54,6 +54,7 @@ In English and Czech.
   channels instead of ~1,200 of everything.
 - **Stream health checker** — on start and every 15 minutes it loads each channel's playlist *and* a real
   video segment, measures response time and resolution, and (by default) hides channels that are offline.
+- **Stop** — `Space` or ⏹ tears the stream down (no data used); the last frame stays on screen, dimmed, under a warning.
 - **Keyboard first** — `↑` `↓` zap, type a number to jump to a channel, `⌫` last channel, `G` guide,
   `P` TV guide, `/` search, `Q` multiview, `L` multiview layout, `[` `]` multiview page, `E` tile info, `I` info banner,
   `Space` stop (no data used), `*` favorite, `F` fullscreen, `M` mute, `T` theme, `S` settings; in the guide `Alt`+`↑` `↓` moves a channel.
@@ -82,13 +83,16 @@ In English and Czech.
   GitHub Action (`epg-build.js` → `epg.json` on the `epg` branch) and shown in the guide, the info banner and on
   every multiview tile. Works on the hosted site too. Locally you can add any XMLTV feed in `config.json`.
 - **TV guide** — `P` or the button on top of the channel list: a timeline from an hour ago to 12 hours ahead
-  with a now line, programme details, *watch now* or *⏰ switch me then*; on phones it opens on **Now & next**,
+  with a now line, programme details, *watch now* or *⏰ switch me then*. Like on a TV: **click** a programme for its card,
+  **double-click** to watch it (on now) or to switch to it when it starts (later). On phones it opens on **Now & next**,
   and a tap on a channel shows its whole day. World news channels (CNN International, NHK World, Al Jazeera, DW,
   Euronews…) from iptv-org lists get their schedule too.
 - **Film ratings** — a rating in % before the title, with genres, plot and poster in the guide. From TMDB by default;
   in Czech the ČSFD rating is shown where known (see *Film ratings* below).
 - **Best rated & Top films** — a row on top of the TV guide with the best-rated films on air (Top 1/3/5/10, hover for
-  everything starting then, click for the card); *Top films* lists every rated film of the next 12 hours, hour by hour.
+  everything starting then, click a film to scroll to it in its channel row and open its card; the mouse wheel there scrolls the
+  timeline sideways). Gaps are filled with paler stripes: series and documentaries rated 70 %+ and films at 58–64 %. Ranked by
+  ČSFD where known (Czech), otherwise TMDB. *Top films* lists every rated film of the next 12 hours, hour by hour.
 - **Recordings (local app)** — ⏺ REC on a film, the next programme or what's on now; your computer records it as HLS
   (15 min early, 5 min over) to `~/Movies/4XS IPTV Recordings` (or `"recordDir"` in config.json). **REC (n)** in the top bar opens
   the list. A recording plays in the same glass bar as live TV — the programme timeline, seek, ±10 / 30 s, sound, full screen

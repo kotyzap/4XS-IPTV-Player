@@ -989,7 +989,7 @@ server.listen(PORT, '127.0.0.1', () => {
 // ══════════════════════════════════════════════════════════════════════════════
 const REC_DIR = CFG.recordDir || path.join(os.homedir(), 'Movies', '4XS IPTV Recordings');
 const REC_DB = path.join(REC_DIR, 'recordings.json');
-const PRE = 120, POST = 300;            // start 2 min early, keep going 5 min after the guide's end
+const PRE = 900, POST = 300;            // start 15 min early (channels often start films before the guide says), keep going 5 min after the guide's end
 const recProcs = new Map();
 let recs = [];
 try { fs.mkdirSync(REC_DIR, { recursive: true }); recs = JSON.parse(fs.readFileSync(REC_DB, 'utf8')); } catch {}
@@ -1027,6 +1027,7 @@ function recStart(r) {
     } else r.state = 'scheduled';                        // stream dropped early → the scheduler tries again
     recSave(); console.log(`[rec] ${r.title}: ${r.state} (ffmpeg ${code})`);
   });
+  if (!r.from) r.from = Math.round(now);              // when the file really begins — the player seeks from here, not from the guide's start
   recProcs.set(r.id, ff); r.state = 'recording'; recSave();
   console.log(`[rec] recording ${r.title} (${r.n}) for ${secs}s → ${recDir(r)}`);
 }

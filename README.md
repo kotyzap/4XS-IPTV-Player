@@ -14,7 +14,7 @@ In English and Czech.
 
 [![Watch now](https://img.shields.io/badge/▶%20Watch%20now-iptv.4xs.dev-7c3aed?style=flat-square)](https://iptv.4xs.dev)
 [![Project page](https://img.shields.io/badge/Project%20page-kotyzap.github.io-2563eb?style=flat-square)](https://kotyzap.github.io/4XS-IPTV-Player/)
-![Version](https://img.shields.io/badge/version-5.0-7c3aed?style=flat-square)
+![Version](https://img.shields.io/badge/version-5.1-7c3aed?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-16a34a?style=flat-square)
 
 ![Player with the info banner](docs/screenshots/player.jpg)
@@ -90,7 +90,7 @@ In English and Czech.
 - **Best rated & Top films** — a row on top of the TV guide with the best-rated films on air (Top 1/3/5/10, hover for
   everything starting then, click for the card); *Top films* lists every rated film of the next 12 hours, hour by hour.
 - **Recordings (local app)** — ⏺ REC on a film, the next programme or what's on now; your computer records it as HLS
-  (2 min early, 5 min over) to `~/Movies/4XS IPTV Recordings` (or `"recordDir"` in config.json). **REC (n)** in the top bar opens
+  (15 min early, 5 min over) to `~/Movies/4XS IPTV Recordings` (or `"recordDir"` in config.json). **REC (n)** in the top bar opens
   the list. A recording plays in the same glass bar as live TV — the programme timeline, seek, ±10 / 30 s, sound, full screen
   (`Space` `←` `→` `M` `F`), and an **Info** card (poster, genres, plot, ČSFD / TMDB) saved with the recording so it stays after
   the guide moves on. While a film is being recorded, drag the live bar back to any moment to watch it from the recording;

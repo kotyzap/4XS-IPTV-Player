@@ -60,7 +60,7 @@ input,select{font:inherit;color:var(--text)}
 /* tile info: no glass panel — text straight on the picture over a soft dark fade (like SledovaniTV's player) */
 .cell .tosd{position:absolute;left:0;right:0;bottom:0;border-radius:0;padding:34px 12px 10px;display:flex;gap:10px;align-items:center;
   border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);
-  background:linear-gradient(to top,rgba(0,0,0,.78),rgba(0,0,0,.45) 55%,transparent);
+  background:linear-gradient(to top,rgba(0,0,0,.88),rgba(0,0,0,.66) 62%,transparent);
   opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s;pointer-events:none;z-index:2}
 .cell:hover .tosd{opacity:1;transform:none;pointer-events:auto}
 .cell .tosd:empty{display:none}
@@ -299,7 +299,7 @@ html[lang=cs] .tg-tonow[data-side=l]::before{content:'‹ Teď'} html[lang=cs] .
 /* info bar (live TV + recording player): no glass panel — like the multiview tiles, text straight on the picture over a
    dark fade along the bottom edge; the content keeps its 1000 px column. Dark-surface colours in both themes. */
 #bar,#rbar{bottom:0;width:100%;border-radius:0;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;
-  padding:64px max(20px,calc(50% - 500px)) 22px;background:linear-gradient(to top,rgba(0,0,0,.82),rgba(0,0,0,.5) 55%,transparent);
+  padding:64px max(20px,calc(50% - 500px)) 22px;background:linear-gradient(to top,rgba(0,0,0,.9),rgba(0,0,0,.72) 62%,transparent);
   color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);--text:#fff;--text2:rgba(255,255,255,.82);--muted:rgba(255,255,255,.2);--hover:rgba(255,255,255,.3);--accent:#60a5fa;--accent2:#a78bfa}
 #b-up,#r-up{left:max(20px,calc(50% - 500px));right:max(20px,calc(50% - 500px));bottom:calc(100% - 54px);background:rgba(16,20,31,.92);text-shadow:none}
 #r-brand{position:absolute;top:16px;left:16px;transition:opacity .35s ease,transform .35s ease} #recp.idle #r-brand{opacity:0;transform:translateY(-12px);pointer-events:none}
@@ -617,7 +617,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '6.10';
+const VERSION = '6.11';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 

@@ -63,7 +63,6 @@ let usage = {}; try { usage = JSON.parse(fs.readFileSync(USE_FILE, 'utf8')); } c
 const today = () => new Date().toISOString().slice(0, 10);
 let saveT = null;
 function saveUsage() { clearTimeout(saveT); saveT = setTimeout(() => {
-  for (const d of Object.keys(usage)) if (d < new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10)) delete usage[d];
   fs.writeFile(USE_FILE, JSON.stringify(usage), () => {}); }, 5000); }
 const devOf = ua => { ua = String(ua || '');   // device type from the User-Agent — no model: browsers don't send one
   const w = ua.match(/\b(Watch\d+,\d+)\b/); if (w || /Apple ?Watch|watchOS|\(Watch;/i.test(ua)) return w ? 'Apple Watch ' + w[1] : 'Apple Watch';
@@ -74,6 +73,15 @@ const devOf = ua => { ua = String(ua || '');   // device type from the User-Agen
 const dayUse = () => (usage[today()] ??= { local: {}, watch: 0 });
 const SEG_S = 4;   // -hls_time below: each segment fetched by the watch = 4 s watched
 http.createServer(async (req, res) => {
+  // every day so far (for the invite page's 7 days / 30 days / All time): minutes, channels, devices, place — no ids
+  if (req.url === `/${KEY}/history` && req.method === 'GET') {
+    const days = {};
+    for (const [d, u] of Object.entries(usage)) days[d] = {
+      local: Object.fromEntries(Object.entries(u.local || {}).filter(([, v]) => typeof v === 'object').map(([n, v]) => [n, { m: v.minutes || 0, ch: v.ch || {}, dev: v.dev || {}, cc: v.cc, city: v.city }])),
+      watch: Math.round(Object.values(u.wseg || {}).reduce((a, b) => a + b, 0) * SEG_S / 60) };
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify({ today: today(), days }));
+  }
   if (req.url === `/${KEY}/usage` && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     const u = dayUse(); return res.end(JSON.stringify({ day: today(), ...u, wdev: { 'Apple Watch': Math.round(Object.values(u.wseg || {}).reduce((a, b) => a + b, 0) * SEG_S / 60) } }));

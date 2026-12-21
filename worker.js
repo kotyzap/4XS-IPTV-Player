@@ -49,7 +49,8 @@ export default {
       const watching = await env.PRIVATE.get('watch:' + new Date().toISOString().slice(0, 10), { type: 'json' }) || { who: {}, ch: {} };
       const pend = hbAgg.get(new Date().toISOString().slice(0, 10));   // this isolate's not-yet-saved minutes
       watching.dev ??= {}; if (pend) for (const f of ['who', 'ch', 'dev']) for (const [k, v] of Object.entries(pend[f] || {})) watching[f][k] = (watching[f][k] || 0) + v;
-      return new Response(invitePage(link, label, { ...await listAll(env), watching, cap: +env.MEMBER_DAILY || 30000, usage: await usageToday(env),
+      const usage = await usageToday(env);
+      return new Response(invitePage(link, label, { ...await listAll(env), watching, cap: +env.MEMBER_DAILY || 30000, usage, days: await statsDays(env, watching, usage),
         budget: { used: await usedToday(env), max: +env.IPTV_DAILY || 50000 } }), { headers: { ...priv('text/html; charset=utf-8'), 'X-Admin-Via': admin ? 'access' : 'owner' } });
     }
 
@@ -140,10 +141,42 @@ async function heartbeat(req, env, ctx, who) {
       const k = 'watch:' + day, cur = await env.PRIVATE.get(k, { type: 'json' }) || { who: {}, ch: {} }; cur.dev ??= {};
       for (const f of ['who', 'ch', 'dev']) for (const [n, v] of Object.entries(add[f])) cur[f][n] = (cur[f][n] || 0) + v;
       cur.geo = { ...cur.geo, ...add.geo };
-      await env.PRIVATE.put(k, JSON.stringify(cur), { expirationTtl: 9 * 86400 });
+      await env.PRIVATE.put(k, JSON.stringify(cur));   // kept for the season's stats (one small key a day)
     })());
   }
   return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+}
+
+// Every day so far for the invite page's Today / 7 days / 30 days / All time: minutes per person, channel and device
+// (private player from KV "watch:<day>", local apps + Apple Watch from the Mac's /history) and Worker requests
+// ("cf:<day>", saved from the analytics once a day is over — they only go back a week). Past days are cached per isolate.
+const dayCache = new Map();
+async function statsDays(env, watchingToday, usage) {
+  const today = new Date().toISOString().slice(0, 10), days = {};
+  const day = d => days[d] ??= { who: {}, ch: {}, dev: {}, web: {} };
+  const add = (o, k, v) => { if (v > 0) o[k] = (o[k] || 0) + v; };
+  const keys = async prefix => { const out = []; let cursor; do { const r = await env.PRIVATE.list({ prefix, cursor }); out.push(...r.keys.map(k => k.name)); cursor = r.list_complete ? null : r.cursor; } while (cursor); return out; };
+  const get = async k => { if (k.slice(-10) !== today && dayCache.has(k)) return dayCache.get(k); const v = await env.PRIVATE.get(k, { type: 'json' }); if (k.slice(-10) !== today) dayCache.set(k, v); return v; };
+  try {
+    for (const k of await keys('watch:')) {
+      const d = k.slice(6), w = d === today ? watchingToday : await get(k); if (!w) continue;
+      const D = day(d); for (const [n, m] of Object.entries(w.who || {})) { add(D.who, n, m); D.web[n] = 1; }
+      for (const [c, m] of Object.entries(w.ch || {})) add(D.ch, c, m); for (const [x, m] of Object.entries(w.dev || {})) add(D.dev, x, m);
+    }
+    // Worker requests: past days from the analytics (7 days) saved once; older ones from KV
+    for (const [d, v] of usage?.history || []) { day(d).cf = v; if (!dayCache.has('cf:' + d)) { dayCache.set('cf:' + d, v); if (!(await env.PRIVATE.get('cf:' + d))) await env.PRIVATE.put('cf:' + d, JSON.stringify(v)); } }
+    for (const k of await keys('cf:')) { const d = k.slice(3); if (!days[d]?.cf) { const v = await get(k); if (v) day(d).cf = v; } }
+    if (usage && !usage.error) day(today).cf = { iptv: usage.iptv, other: usage.requests - usage.iptv };
+  } catch {}
+  try {
+    const h = env.WATCH_KEY && await fetch(`https://watch.4xs.dev/${env.WATCH_KEY.trim()}/history`, { signal: AbortSignal.timeout(3000) }).then(r => r.ok ? r.json() : null).catch(() => null);
+    for (const [d, u] of Object.entries(h?.days || {})) {
+      const D = day(d);
+      for (const [n, v] of Object.entries(u.local || {})) { add(D.who, n, v.m); for (const [c, m] of Object.entries(v.ch || {})) add(D.ch, c, m); for (const [x, m] of Object.entries(v.dev || {})) add(D.dev, x, m); }
+      add(D.dev, 'Apple Watch', u.watch);
+    }
+  } catch {}
+  return { today, days };
 }
 
 let usageCache = null;

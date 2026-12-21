@@ -58,25 +58,6 @@ const bar = (label, used, max, note = '', mark = 0) => { const pct = Math.min(10
   return `<div class="u"><div class="ul"><span>${label}</span><b>${used.toLocaleString('en')} / ${max.toLocaleString('en')}</b></div>
 <div class="ub">${mark ? `<s style="left:${(mark / max * 100).toFixed(1)}%"></s>` : ''}<i style="width:${pct.toFixed(1)}%;background:${pct > 85 ? '#d33' : pct > 60 ? '#e8a317' : 'var(--accent,#5b5bf0)'}"></i></div>${note ? `<small>${note}</small>` : ''}</div>`; };
 // Past days as stacked bars (IPTV on top of the other Workers) against the 100k line; Graph / Table switch, remembered.
-const histGraph = h => {
-  const W = 480, H = 170, top = 14, base = 140, bw = W / h.length, sc = v => (base - top) * v / 100000;
-  const k = v => v >= 1000 ? Math.round(v / 1000) + 'k' : String(v);
-  return `<svg class="hg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Requests per day">
-<line x1="0" x2="${W}" y1="${top}" y2="${top}" class="lim"/><text x="${W - 2}" y="${top - 3}" text-anchor="end" class="lt">100k limit</text>
-<line x1="0" x2="${W}" y1="${base}" y2="${base}" class="ax"/>` + h.map(([d, v], i) => {
-    const x = i * bw + bw * .2, w = bw * .6, ho = sc(v.other), hi = sc(v.iptv);
-    return `<g><title>${esc(d)}: IPTV ${v.iptv.toLocaleString('en')}, other ${v.other.toLocaleString('en')}</title>
-<rect x="${x}" y="${base - ho}" width="${w}" height="${ho}" class="o"/><rect x="${x}" y="${base - ho - hi}" width="${w}" height="${hi}" class="i"/>
-<text x="${x + w / 2}" y="${base - ho - hi - 4}" text-anchor="middle" class="vt">${k(v.iptv + v.other)}</text>
-<text x="${x + w / 2}" y="${base + 16}" text-anchor="middle" class="dt">${esc(d.slice(5))}</text></g>`; }).join('') + `</svg>
-<div class="lg"><span><i class="i"></i>IPTV</span><span><i class="o"></i>Other Workers</span></div>`;
-};
-const histTable = h => `<table class="hist"><tr><th>Day (UTC)</th><th>IPTV</th><th>Other Workers</th><th>Total</th></tr>${h.map(([d, v]) =>
-  `<tr><td>${esc(d.slice(5))}</td><td>${v.iptv.toLocaleString('en')}</td><td>${v.other.toLocaleString('en')}</td><td>${(v.iptv + v.other).toLocaleString('en')}</td></tr>`).join('')}</table>`;
-const history = h => `<div class="hv"><div class="sw"><button type="button" data-v="graph">Graph</button><button type="button" data-v="table">Table</button></div>
-<div data-p="graph">${histGraph(h)}</div><div data-p="table" hidden>${histTable(h)}</div></div>
-<script>(()=>{const r=document.currentScript.previousElementSibling,set=v=>{r.querySelectorAll('[data-p]').forEach(p=>p.hidden=p.dataset.p!==v);r.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));try{localStorage.setItem('iptv-hist',v)}catch(e){}};
-r.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>set(b.dataset.v));let v='graph';try{v=localStorage.getItem('iptv-hist')||v}catch(e){}set(v)})()</script>`;
 const usageBox = u => `<h2>Cloudflare today <small style="font-weight:400;color:var(--muted)">· free plan, resets 01:00 Prague</small></h2>` + (!u
   ? '<p>Not set up: add the <code>CF_API_TOKEN</code> secret (Account Analytics: Read).</p>'
   : u.error ? `<p>Stats unavailable: ${esc(u.error)}</p>`
@@ -98,45 +79,47 @@ const flag = cc => /^[A-Z]{2}$/.test(cc || '') ? String.fromCodePoint(...[...cc]
 const cname = cc => { try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(cc); } catch { return cc; } };
 const where = g => g?.cc && flag(g.cc) ? `${flag(g.cc)} ${esc(g.city ? g.city + ', ' : '')}${esc(cname(g.cc))}` : '';
 const hm = m => m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
-// Watching today: private player (Cloudflare) + local apps (free), minutes per person and per channel (tile-minutes).
-const watchBox = (w, free) => {
-  const who = Object.entries(w.who || {}).map(([n, m]) => [n, m, '', w.geo?.[n]]), ch = { ...(w.ch || {}) };
-  for (const [n, v] of Object.entries(free?.local || {})) if (typeof v === 'object' && v.minutes) {
-    who.push([n, v.minutes, 'local', v]); for (const [c, m] of Object.entries(v.ch || {})) ch[c] = (ch[c] || 0) + m;
+// Season stats: Today / 7 days / 30 days / All time — minutes per day (by device), people, channels, devices and
+// Worker requests per day. Rendered in the browser from the per-day data (statsDays in worker.js).
+const seasonBox = data => `<div class="ss"><div class="hd"><h2>Stats</h2><div class="sw" id="ssw"><button type="button" data-p="1">Today</button><button type="button" data-p="7">7 days</button><button type="button" data-p="30">30 days</button><button type="button" data-p="all">All time</button></div></div>
+<div id="sbody"></div></div>
+<script type="application/json" id="sdata">${JSON.stringify(data || { days: {} }).replace(/</g, '\\u003c')}</script>
+<script>(()=>{
+const S=JSON.parse(document.getElementById('sdata').textContent),D=S.days||{},T=S.today||new Date().toISOString().slice(0,10),$b=document.getElementById('sbody');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hm=m=>m>=60?Math.floor(m/60)+' h '+(m%60)+' min':m+' min';
+const DEV=[[/watch/i,'⌚','Apple Watch','#f59e0b'],[/iphone|android phone/i,'📱','Phone','#16a34a'],[/ipad|tablet/i,'📲','Tablet','#0891b2'],[/windows/i,'🪟','Windows','#0ea5e9'],[/mac|imac/i,'💻','Mac','#7c3aed'],[/./,'🖥️','Other','#64748b']];
+const kind=k=>DEV.find(([re])=>re.test(k));
+const dayList=p=>{const all=Object.keys(D).sort();if(p==='all'){const f=all[0]||T,out=[];for(let d=new Date(f+'T00:00:00Z');d.toISOString().slice(0,10)<=T;d.setUTCDate(d.getUTCDate()+1))out.push(d.toISOString().slice(0,10));return out}
+  const out=[];for(let i=p-1;i>=0;i--){const d=new Date(T+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-i);out.push(d.toISOString().slice(0,10))}return out};
+const sum=(L,f)=>{const o={};for(const d of L)for(const[k,v]of Object.entries((D[d]||{})[f]||{}))o[k]=(o[k]||0)+v;return Object.entries(o).sort((a,b)=>b[1]-a[1])};
+const rows=(L,tot,icon,col)=>{const mx=L[0]?.[1]||1;return '<div class="tc">'+L.map(([k,m],i)=>'<div class="tr"><span class="tn">'+(icon?icon(k)+' ':(i+1)+'. ')+esc(k)+'</span><span class="tb"><i style="width:'+(m/mx*100).toFixed(1)+'%'+(col?';background:'+col(k):'')+'"></i></span><span class="tm">'+hm(m)+(tot?' · '+Math.round(m/tot*100)+' %':'')+'</span></div>').join('')+'</div>'};
+// stacked bars per day: segs(day) → [[label, value, colour]]
+const chart=(L,segs,fmt,title)=>{const W=640,H=130,pad=18,n=L.length,bw=(W-2)/n,vals=L.map(d=>segs(d).reduce((s,x)=>s+x[1],0)),mx=Math.max(1,...vals);
+  let g='';L.forEach((d,i)=>{let y=H-pad;for(const[l,v,c]of segs(d)){if(!v)continue;const h=v/mx*(H-pad-14);y-=h;g+='<rect x="'+(1+i*bw+bw*.12).toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+(bw*.76).toFixed(1)+'" height="'+h.toFixed(1)+'" fill="'+c+'" rx="2"><title>'+d+' · '+esc(l)+': '+fmt(v)+'</title></rect>'}});
+  const lab=i=>'<text x="'+(1+i*bw+bw/2).toFixed(1)+'" y="'+(H-4)+'" text-anchor="middle">'+L[i].slice(5).replace('-','/')+'</text>',step=Math.max(1,Math.ceil(n/10));
+  let x='';for(let i=0;i<n;i+=step)x+=lab(i);
+  return '<div class="ct">'+title+' <small>max '+fmt(mx)+'/day</small></div><svg class="hg" viewBox="0 0 '+W+' '+H+'"><line class="ax" x1="0" x2="'+W+'" y1="'+(H-pad)+'" y2="'+(H-pad)+'"/>'+g+x+'</svg>'};
+const render=p=>{
+  const L=dayList(p),who=sum(L,'who'),ch=sum(L,'ch'),dev=sum(L,'dev'),tot=who.reduce((s,x)=>s+x[1],0),dtot=dev.reduce((s,x)=>s+x[1],0),cats=[...new Set(DEV.map(x=>x[2]))];
+  let h='<p class="sm2">'+(p==1?'Today':L[0]+' – '+L[L.length-1])+' · <b>'+hm(tot)+'</b> watched'+(p!=1&&L.length?' · '+hm(Math.round(tot/L.length))+' a day':'')+'</p>';
+  if(p!=1){
+    h+=chart(L,d=>cats.map(c=>{const o=(D[d]||{}).dev||{};let v=0;for(const[k,m]of Object.entries(o))if(kind(k)[2]===c)v+=m;return[c,v,DEV.find(x=>x[2]===c)[3]]}),hm,'Minutes watched per day');
+    h+='<div class="lg">'+cats.filter(c=>dev.some(([k])=>kind(k)[2]===c)).map(c=>'<span><i style="background:'+DEV.find(x=>x[2]===c)[3]+'"></i>'+c+'</span>').join('')+'</div>';
   }
-  who.sort((a, b) => b[1] - a[1]);
-  const top = Object.entries(ch).sort((a, b) => b[1] - a[1]), max = top[0]?.[1] || 1, total = who.reduce((s, x) => s + x[1], 0);
-  return `<h2>Watching today <small style="font-weight:400;color:var(--muted)">· ${hm(total)} in all, updated every ~10 min</small></h2>` + (!total ? '<p>Nothing watched yet today.</p>' :
-    who.map(([n, m, k, g]) => `<div class="row"><div><b>${esc(n)}</b><small>${[k ? 'local app · free' : 'via Cloudflare', where(g)].filter(Boolean).join(' · ')}</small></div><b style="font-variant-numeric:tabular-nums">${hm(m)}</b></div>`).join('')
-    + `<div class="tc">${top.map(([c, m], i) => `<div class="tr" data-i="${i}"><span class="tn">${i + 1}. ${esc(c)}</span><span class="tb"><i style="width:${(m / max * 100).toFixed(1)}%"></i></span><span class="tm">${hm(m)}</span></div>`).join('')}
-<div class="pg"${top.length > 10 ? '' : ' hidden'}><button type="button" data-d="-1">‹</button><span></span><button type="button" data-d="1">›</button></div></div>
-<script>(()=>{const r=document.currentScript.previousElementSibling,rows=[...r.querySelectorAll('.tr')],n=Math.ceil(rows.length/10);let p=0;
-const show=()=>{rows.forEach((x,i)=>x.hidden=Math.floor(i/10)!==p);r.querySelector('.pg span').textContent=(p+1)+' / '+n};
-r.querySelectorAll('.pg button').forEach(b=>b.onclick=()=>{p=(p+ +b.dataset.d+n)%n;show()});show()})()</script>`);
-};
-// Minutes watched today by device: private player (browser type), local apps (their own computer's model, other devices
-// on that network by type) and the Apple Watch (via the Mac). The public site reports nothing.
-const DEV = [[/watch/i, '⌚', '#f59e0b'], [/iphone|android phone/i, '📱', '#16a34a'], [/ipad|tablet/i, '📲', '#0891b2'],
-  [/windows/i, '🪟', '#0ea5e9'], [/mac|imac/i, '💻', '#7c3aed'], [/./, '🖥️', '#64748b']];
-const devBox = (w, free) => {
-  const d = {}, add = (k, m) => { if (m > 0) d[k] = (d[k] || 0) + m; };
-  for (const [k, m] of Object.entries(w.dev || {})) add(k, m);
-  for (const v of Object.values(free?.local || {})) if (typeof v === 'object') for (const [k, m] of Object.entries(v.dev || {})) add(k, m);
-  for (const [k, m] of Object.entries(free?.wdev || {})) add(k, m);
-  const L = Object.entries(d).sort((a, b) => b[1] - a[1]), max = L[0]?.[1] || 1, tot = L.reduce((s, x) => s + x[1], 0);
-  return `<h2>Devices today <small style="font-weight:400;color:var(--muted)">· minutes watched</small></h2>` + (!L.length ? '<p>No device data yet today.</p>' :
-    `<div class="tc">${L.map(([k, m]) => { const [, ic, col] = DEV.find(([re]) => re.test(k)), ua = /watch/i.test(k) ? free?.ua?.[k] : '';
-      return `<div class="tr"${ua ? ` title="${esc(ua)}"` : ''}><span class="tn">${ic} ${esc(k)}</span><span class="tb"><i style="width:${(m / max * 100).toFixed(1)}%;background:${col}"></i></span><span class="tm">${hm(m)} · ${Math.round(m / tot * 100)} %</span></div>`; }).join('')}</div>`
-    + '<small style="color:var(--muted)">Browsers only tell the type; the computer running the local app reports its model.</small>');
-};
+  h+='<div class="sg"><div><h3>People</h3>'+(who.length?rows(who,tot):'<p>Nothing watched.</p>')+'</div><div><h3>Devices</h3>'+(dev.length?rows(dev,dtot,k=>kind(k)[1],k=>kind(k)[3]):'<p>No device data.</p>')+'</div></div>';
+  h+='<h3>Top channels</h3>'+(ch.length?rows(ch.slice(0,15)):'<p>No channels.</p>');
+  if(p!=1&&L.some(d=>(D[d]||{}).cf))h+=chart(L,d=>{const c=(D[d]||{}).cf||{};return[['IPTV',c.iptv||0,'var(--accent)'],['Other Workers',c.other||0,'#9aa6bd']]},v=>v>=1000?(v/1000).toFixed(v>=1e4?0:1)+'k':String(v),'Worker requests per day <small>(limit 100k)</small>')+'<div class="lg"><span><i style="background:var(--accent)"></i>IPTV</span><span><i style="background:#9aa6bd"></i>Other Workers</span></div>';
+  $b.innerHTML=h;document.querySelectorAll('#ssw button').forEach(b=>b.classList.toggle('on',b.dataset.p==p));try{localStorage.setItem('iptv-period',p)}catch(e){}};
+document.querySelectorAll('#ssw button').forEach(b=>b.onclick=()=>render(b.dataset.p==='all'?'all':+b.dataset.p));
+let p0='7';try{p0=localStorage.getItem('iptv-period')||p0}catch(e){}render(p0==='all'?'all':+p0);
+})()</script>`;
 // Stats first (above the fold), then the invite form, people and pending invites.
 // Wide screens: two columns — today's limits | 7-day graph, then watching | free usage.
-const stats = ({ usage, budget, watching }) => `<div class="dash">
+const stats = ({ usage, budget, days }) => `<div class="dash">
+<div class="full">${seasonBox(days)}</div>
 <div>${usageBox(usage) + bar('IPTV daily limit (everyone)', budget.used, budget.max, 'Leaves room for your other Workers; all counters added up, about a minute behind')}</div>
-<div>${usage?.history?.length ? `<h2>Last 7 days <small style="font-weight:400;color:var(--muted)">· Worker requests per day (UTC)</small></h2>` + history(usage.history) : ''}</div>
-<div>${watchBox(watching || {}, usage?.free)}</div>
-<div>${usage && !usage.error ? freeBox(usage.free) : ''}</div>
-<div>${devBox(watching || {}, usage?.free)}</div></div>`;
+<div>${usage && !usage.error ? freeBox(usage.free) : ''}</div></div>`;
 const manage = ({ invites, people, cap, watching }) => `
 <h2>People</h2>${people.length ? people.map(p => `
 <div class="row"><div><b>${esc(p.label)}</b><small>${where(watching?.geo?.[p.label]) ? where(watching.geo[p.label]) + ' · ' : ''}${p.devices} device${p.devices > 1 ? 's' : ''} · since ${esc(p.created)} · today ${p.usedToday.toLocaleString('en')} / ${cap.toLocaleString('en')}</small></div>
@@ -147,7 +130,10 @@ const manage = ({ invites, people, cap, watching }) => `
 
 export const invitePage = (link, label, data) => shell('Invite · 4XS IPTV', `<style>
 .card{width:min(1100px,96vw);margin:16px 0} h2{font-size:1rem;margin:26px 0 8px}
-.dash{display:grid;grid-template-columns:1fr 1fr;gap:0 40px} .dash>div>h2:first-child{margin-top:18px}
+.dash{display:grid;grid-template-columns:1fr 1fr;gap:0 40px} .dash>div>h2:first-child{margin-top:18px} .dash .full{grid-column:1/-1}
+.ss .hd{margin-top:18px} .ss .hd h2{margin:0} .ss .sw{margin:0} .sm2{color:var(--muted);font-size:.85rem;margin:8px 0 4px} .sm2 b{color:var(--text)}
+.ss h3{font-size:.9rem;margin:18px 0 4px} .sg{display:grid;grid-template-columns:1fr 1fr;gap:0 40px} @media (max-width:820px){.sg{grid-template-columns:1fr}}
+.ct{font-size:.85rem;font-weight:600;margin:14px 0 0} .ct small{font-weight:400;color:var(--muted)}
 @media (max-width:820px){.dash{grid-template-columns:1fr}}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .row small{display:block;color:var(--muted);font-size:.8rem} .row form{margin:0}

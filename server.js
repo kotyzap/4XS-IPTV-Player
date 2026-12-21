@@ -973,11 +973,18 @@ let HOST = process.platform === 'win32' ? 'Windows PC' : process.platform === 'd
 if (process.platform === 'darwin') require('child_process').execFile('system_profiler', ['SPHardwareDataType', '-json'], { timeout: 15000 }, (e, out) => {
   try { const h = JSON.parse(out).SPHardwareDataType[0]; HOST = [h.machine_name, h.chip_type || h.cpu_type].filter(Boolean).join(' · ') || HOST; } catch {}
 });
+// today's counters survive a restart / update (kept next to server.js; a new day starts from zero)
+const USE_FILE = path.join(__dirname, '.usage-today.json');
+try { const u = JSON.parse(fs.readFileSync(USE_FILE, 'utf8')); if (u.day === new Date().toISOString().slice(0, 10)) Object.assign(use, u); } catch {}
+let useSaveT = null;
+const saveUse = () => { if (!useSaveT) useSaveT = setTimeout(() => { useSaveT = null; fs.writeFile(USE_FILE, JSON.stringify(use), () => {}); }, 10000); };
+// stopping (Ctrl+C, update, restart) writes them right away instead of within 10 s
+for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => { try { fs.writeFileSync(USE_FILE, JSON.stringify(use)); } catch {} process.exit(0); });
 function useDay() { const d = new Date().toISOString().slice(0, 10); if (use.day !== d) Object.assign(use, { day: d, n: 0, min: 0, ch: {}, dev: {} }); }
-function countUse() { useDay(); use.n++; }
+function countUse() { useDay(); use.n++; saveUse(); }
 function countWatch(ch, dev) {
   useDay(); ch = (Array.isArray(ch) ? ch : []).slice(0, 18).map(s => String(s).slice(0, 60)); if (!ch.length) return;
-  use.min++; use.dev[dev] = (use.dev[dev] || 0) + 1; for (const c of ch) use.ch[c] = (use.ch[c] || 0) + 1;
+  use.min++; use.dev[dev] = (use.dev[dev] || 0) + 1; saveUse(); for (const c of ch) use.ch[c] = (use.ch[c] || 0) + 1;
 }
 // No "reportAs" → automatic: this computer's model (the city is added on Pavel's side from Cloudflare) and a random
 // install id so two identical laptops stay apart. "reportAs": false switches reporting off; a name replaces the model.

@@ -25,7 +25,7 @@ export default {
       return !!env.ME_KEY && !!c && c.slice(COOKIE.length + 1) === env.ME_KEY;
     };
     // Logged in on this browser → the root address opens your private channel list.
-    if (url.pathname === '/' && (isOwner() || await readSession(env, req))) return new Response(null, { status: 302, headers: { Location: '/me/', 'Cache-Control': 'no-store' } });
+    if (url.pathname === '/' && (isOwner() || await readSession(env, req))) return new Response(null, { status: 302, headers: { Location: '/me/' + url.search, 'Cache-Control': 'no-store' } });   // keeps ?mark-local / ?web
     if (url.pathname !== '/me' && !url.pathname.startsWith('/me/')) return env.ASSETS.fetch(req);
 
     // ── owner auth: ?key=… once → cookie for a year ──

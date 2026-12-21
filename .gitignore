@@ -19,3 +19,4 @@ csfd.json
 dist/
 runtime/
 .report-id
+.usage-today.json

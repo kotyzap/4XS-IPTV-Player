@@ -136,4 +136,4 @@ http.createServer(async (req, res) => {
     res.end(data);
   });
 }).listen(PORT, '127.0.0.1', () => console.log(`⌚ watch server on 127.0.0.1:${PORT}`));
-['SIGINT', 'SIGTERM'].forEach(s => process.on(s, () => { [...jobs.keys()].forEach(stop); setTimeout(() => process.exit(0), 300); }));
+['SIGINT', 'SIGTERM'].forEach(s => process.on(s, () => { try { fs.writeFileSync(USE_FILE, JSON.stringify(usage)); } catch {} [...jobs.keys()].forEach(stop); setTimeout(() => process.exit(0), 300); }));

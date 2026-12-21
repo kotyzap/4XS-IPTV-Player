@@ -77,7 +77,8 @@ http.createServer(async (req, res) => {
   if (req.url === `/${KEY}/history` && req.method === 'GET') {
     const days = {};
     for (const [d, u] of Object.entries(usage)) days[d] = {
-      local: Object.fromEntries(Object.entries(u.local || {}).filter(([, v]) => typeof v === 'object').map(([n, v]) => [n, { m: v.minutes || 0, ch: v.ch || {}, dev: v.dev || {}, cc: v.cc, city: v.city }])),
+      local: Object.fromEntries(Object.entries(u.local || {}).filter(([, v]) => typeof v === 'object').map(([n, v]) => [n, { m: v.minutes || 0, ch: v.ch || {}, dev: v.dev || {}, hr: v.hr || {}, cc: v.cc, city: v.city }])),
+      watchHr: Object.fromEntries(Object.entries(u.wsegh || {}).map(([h, n]) => [h, Math.round(n * SEG_S / 60)])),
       watch: Math.round(Object.values(u.wseg || {}).reduce((a, b) => a + b, 0) * SEG_S / 60) };
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify({ today: today(), days }));
@@ -111,7 +112,10 @@ http.createServer(async (req, res) => {
             const cc = String(req.headers['cf-ipcountry'] || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2);
             const city = decodeURIComponent(String(req.headers['cf-ipcity'] || '')).replace(/[<>&"]/g, '').slice(0, 40);
             const dev = { ...(old.dev || {}) }; for (const [k, v] of Object.entries(r.dev && typeof r.dev === 'object' ? r.dev : {}).slice(0, 12)) { const kk = String(k).replace(/[<>&"]/g, '').slice(0, 50); dev[kk] = Math.max(dev[kk] || 0, clamp(v)); }
-            u.local[name] = { requests: Math.max(old.requests, n), minutes: Math.max(old.minutes || 0, clamp(r.minutes)), ch, dev, id: rid || old.id,
+            const hr = { ...(old.hr || {}) };
+            for (const [h, o] of Object.entries(r.hr && typeof r.hr === 'object' ? r.hr : {}).slice(0, 24)) if (/^\d\d$/.test(h) && o && typeof o === 'object') {
+              const t = hr[h] = { ...(hr[h] || {}) }; for (const [k, v] of Object.entries(o).slice(0, 12)) { const kk = String(k).replace(/[<>&"]/g, '').slice(0, 50); t[kk] = Math.max(t[kk] || 0, clamp(v)); } }
+            u.local[name] = { requests: Math.max(old.requests, n), minutes: Math.max(old.minutes || 0, clamp(r.minutes)), ch, dev, hr, id: rid || old.id,
               cc: (cc && cc !== 'XX' && cc !== 'T1') ? cc : old.cc, city: city || old.city };
           }
           saveUsage();
@@ -134,7 +138,7 @@ http.createServer(async (req, res) => {
   if (!jobs.has(id)) { if (file !== 'index.m3u8') { res.writeHead(404); return res.end(); } start(id, src); }
   touch(id); const du = dayUse(); du.watch++;
   // only watch.m3u comes here, and watch players (Cable) send a stock iPhone User-Agent — so every segment counts as the watch
-  if (file !== 'index.m3u8') { du.wseg ??= {}; du.wseg['Apple Watch'] = (du.wseg['Apple Watch'] || 0) + 1; du.ua = { 'Apple Watch': String(req.headers['user-agent'] || '').slice(0, 160) }; }
+  if (file !== 'index.m3u8') { du.wseg ??= {}; du.wseg['Apple Watch'] = (du.wseg['Apple Watch'] || 0) + 1; du.wsegh ??= {}; const hh = new Date().toISOString().slice(11, 13); du.wsegh[hh] = (du.wsegh[hh] || 0) + 1; du.ua = { 'Apple Watch': String(req.headers['user-agent'] || '').slice(0, 160) }; }
   saveUsage();
   const dir = jobs.get(id).dir;
   if (file === 'index.m3u8' && !(await ready(dir, 25000))) { res.writeHead(503, { 'Retry-After': '3' }); return res.end('starting'); }

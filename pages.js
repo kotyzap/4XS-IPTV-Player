@@ -95,16 +95,23 @@ const dayList=p=>{const all=Object.keys(D).sort();if(p==='all'){const f=all[0]||
 const sum=(L,f)=>{const o={};for(const d of L)for(const[k,v]of Object.entries((D[d]||{})[f]||{}))o[k]=(o[k]||0)+v;return Object.entries(o).sort((a,b)=>b[1]-a[1])};
 const rows=(L,tot,icon,col)=>{const mx=L[0]?.[1]||1;return '<div class="tc">'+L.map(([k,m],i)=>'<div class="tr"><span class="tn">'+(icon?icon(k)+' ':(i+1)+'. ')+esc(k)+'</span><span class="tb"><i style="width:'+(m/mx*100).toFixed(1)+'%'+(col?';background:'+col(k):'')+'"></i></span><span class="tm">'+hm(m)+(tot?' · '+Math.round(m/tot*100)+' %':'')+'</span></div>').join('')+'</div>'};
 // stacked bars per day: segs(day) → [[label, value, colour]]
-const chart=(L,segs,fmt,title)=>{const W=640,H=130,pad=18,n=L.length,bw=(W-2)/n,vals=L.map(d=>segs(d).reduce((s,x)=>s+x[1],0)),mx=Math.max(1,...vals);
-  let g='';L.forEach((d,i)=>{let y=H-pad;for(const[l,v,c]of segs(d)){if(!v)continue;const h=v/mx*(H-pad-14);y-=h;g+='<rect x="'+(1+i*bw+bw*.12).toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+(bw*.76).toFixed(1)+'" height="'+h.toFixed(1)+'" fill="'+c+'" rx="2"><title>'+d+' · '+esc(l)+': '+fmt(v)+'</title></rect>'}});
-  const lab=i=>'<text x="'+(1+i*bw+bw/2).toFixed(1)+'" y="'+(H-4)+'" text-anchor="middle">'+L[i].slice(5).replace('-','/')+'</text>',step=Math.max(1,Math.ceil(n/10));
-  let x='';for(let i=0;i<n;i+=step)x+=lab(i);
-  return '<div class="ct">'+title+' <small>max '+fmt(mx)+'/day</small></div><svg class="hg" viewBox="0 0 '+W+' '+H+'"><line class="ax" x1="0" x2="'+W+'" y1="'+(H-pad)+'" y2="'+(H-pad)+'"/>'+g+x+'</svg>'};
+const lbl=(k,n)=>{if(k.length===10)return k.slice(5).replace('-','/');const t=new Date(k+':00:00Z');return n<=24?String(t.getHours()).padStart(2,'0'):t.toLocaleDateString('en-GB',{weekday:'short'})};
+const tip=k=>k.length===10?k:new Date(k+':00:00Z').toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const chart=(L,segs,fmt,title,per)=>{const W=640,H=130,pad=18,n=L.length,bw=(W-2)/n,vals=L.map(d=>segs(d).reduce((s,x)=>s+x[1],0)),mx=Math.max(1,...vals);
+  let g='';L.forEach((d,i)=>{let y=H-pad;for(const[l,v,c]of segs(d)){if(!v)continue;const h=v/mx*(H-pad-14);y-=h;g+='<rect x="'+(1+i*bw+bw*.12).toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+(bw*.76).toFixed(1)+'" height="'+h.toFixed(1)+'" fill="'+c+'" rx="'+(n>60?0.5:2)+'"><title>'+tip(d)+' · '+esc(l)+': '+fmt(v)+'</title></rect>'}});
+  const lab=i=>'<text x="'+(1+i*bw+bw/2).toFixed(1)+'" y="'+(H-4)+'" text-anchor="middle">'+lbl(L[i],n)+'</text>';
+  let x='';if(L[0].length>10){const step=n<=24?3:24;for(let i=0;i<n;i++){const hh=new Date(L[i]+':00:00Z').getHours();if(n<=24?hh%step===0:hh===12)x+=lab(i)}}else{const step=Math.max(1,Math.ceil(n/10));for(let i=0;i<n;i+=step)x+=lab(i)}
+  return '<div class="ct">'+title+' <small>max '+fmt(mx)+'/'+(per||'day')+'</small></div><svg class="hg" viewBox="0 0 '+W+' '+H+'"><line class="ax" x1="0" x2="'+W+'" y1="'+(H-pad)+'" y2="'+(H-pad)+'"/>'+g+x+'</svg>'};
 const render=p=>{
   const L=dayList(p),who=sum(L,'who'),ch=sum(L,'ch'),dev=sum(L,'dev'),tot=who.reduce((s,x)=>s+x[1],0),dtot=dev.reduce((s,x)=>s+x[1],0),cats=[...new Set(DEV.map(x=>x[2]))];
   let h='<p class="sm2">'+(p==1?'Today':L[0]+' – '+L[L.length-1])+' · <b>'+hm(tot)+'</b> watched'+(p!=1&&L.length?' · '+hm(Math.round(tot/L.length))+' a day':'')+'</p>';
-  if(p!=1){
-    h+=chart(L,d=>cats.map(c=>{const o=(D[d]||{}).dev||{};let v=0;for(const[k,m]of Object.entries(o))if(kind(k)[2]===c)v+=m;return[c,v,DEV.find(x=>x[2]===c)[3]]}),hm,'Minutes watched per day');
+  const byCat=o=>cats.map(c=>{let v=0;for(const[k,m]of Object.entries(o||{}))if(kind(k)[2]===c)v+=m;return[c,v,DEV.find(x=>x[2]===c)[3]]});
+  if(p==1||p==7){   // hourly: keys "YYYY-MM-DDTHH" (UTC), shown in local time; hours only exist from when hourly counting started
+    const nowH=new Date().toISOString().slice(0,13),HL=[];for(const d of L)for(let i=0;i<24;i++){const k=d+'T'+String(i).padStart(2,'0');if(p==1||k<=nowH)HL.push(k)}   // Today: the whole day, later hours empty
+    h+=chart(HL,k=>byCat(((D[k.slice(0,10)]||{}).hr||{})[k.slice(11)]),hm,'Minutes watched per hour','hour');
+    h+='<div class="lg">'+cats.filter(c=>dev.some(([k])=>kind(k)[2]===c)).map(c=>'<span><i style="background:'+DEV.find(x=>x[2]===c)[3]+'"></i>'+c+'</span>').join('')+'</div>';
+  } else {
+    h+=chart(L,d=>byCat((D[d]||{}).dev),hm,'Minutes watched per day');
     h+='<div class="lg">'+cats.filter(c=>dev.some(([k])=>kind(k)[2]===c)).map(c=>'<span><i style="background:'+DEV.find(x=>x[2]===c)[3]+'"></i>'+c+'</span>').join('')+'</div>';
   }
   h+='<div class="sg"><div><h3>People</h3>'+(who.length?rows(who,tot):'<p>Nothing watched.</p>')+'</div><div><h3>Devices</h3>'+(dev.length?rows(dev,dtot,k=>kind(k)[1],k=>kind(k)[3]):'<p>No device data.</p>')+'</div></div>';

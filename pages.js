@@ -88,7 +88,7 @@ const seasonBox = data => `<div class="ss"><div class="hd"><h2>Stats</h2><div cl
 const S=JSON.parse(document.getElementById('sdata').textContent),D=S.days||{},T=S.today||new Date().toISOString().slice(0,10),$b=document.getElementById('sbody');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hm=m=>m>=60?Math.floor(m/60)+' h '+(m%60)+' min':m+' min';
-const DEV=[[/watch/i,'⌚','Apple Watch','#f59e0b'],[/iphone|android phone/i,'📱','Phone','#16a34a'],[/ipad|tablet/i,'📲','Tablet','#0891b2'],[/windows/i,'🪟','Windows','#0ea5e9'],[/mac|imac/i,'💻','Mac','#7c3aed'],[/./,'🖥️','Other','#64748b']];
+const DEV=[[/^Unknown$/,'❔','Unknown','#c7cdd8'],[/watch/i,'⌚','Apple Watch','#f59e0b'],[/iphone|android phone/i,'📱','Phone','#16a34a'],[/ipad|tablet/i,'📲','Tablet','#0891b2'],[/windows/i,'🪟','Windows','#0ea5e9'],[/mac|imac/i,'💻','Mac','#7c3aed'],[/./,'🖥️','Other','#64748b']];
 const kind=k=>DEV.find(([re])=>re.test(k));
 const dayList=p=>{const all=Object.keys(D).sort();if(p==='all'){const f=all[0]||T,out=[];for(let d=new Date(f+'T00:00:00Z');d.toISOString().slice(0,10)<=T;d.setUTCDate(d.getUTCDate()+1))out.push(d.toISOString().slice(0,10));return out}
   const out=[];for(let i=p-1;i>=0;i--){const d=new Date(T+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-i);out.push(d.toISOString().slice(0,10))}return out};
@@ -106,13 +106,19 @@ const render=p=>{
   const L=dayList(p),who=sum(L,'who'),ch=sum(L,'ch'),dev=sum(L,'dev'),tot=who.reduce((s,x)=>s+x[1],0),dtot=dev.reduce((s,x)=>s+x[1],0),cats=[...new Set(DEV.map(x=>x[2]))];
   let h='<p class="sm2">'+(p==1?'Today':L[0]+' – '+L[L.length-1])+' · <b>'+hm(tot)+'</b> watched'+(p!=1&&L.length?' · '+hm(Math.round(tot/L.length))+' a day':'')+'</p>';
   const byCat=o=>cats.map(c=>{let v=0;for(const[k,m]of Object.entries(o||{}))if(kind(k)[2]===c)v+=m;return[c,v,DEV.find(x=>x[2]===c)[3]]});
+  // a day's minutes: everyone's total (devices were only recorded from 21 Dec — the rest shows as Unknown)
+  const dayDev=d=>{const x=D[d]||{},o={...(x.dev||{})},w=Object.values(x.who||{}).reduce((s,v)=>s+v,0)+(x.dev?.['Apple Watch']||0),k=Object.values(o).reduce((s,v)=>s+v,0);if(w>k)o.Unknown=w-k;return o};
+  const hasHr=L.some(d=>Object.keys((D[d]||{}).hr||{}).length),first=Object.keys(D).sort().find(d=>Object.keys(D[d].hr||{}).length);
   if(p==1||p==7){   // hourly: keys "YYYY-MM-DDTHH" (UTC), shown in local time; hours only exist from when hourly counting started
     const nowH=new Date().toISOString().slice(0,13),HL=[];for(const d of L)for(let i=0;i<24;i++){const k=d+'T'+String(i).padStart(2,'0');if(p==1||k<=nowH)HL.push(k)}   // Today: the whole day, later hours empty
     h+=chart(HL,k=>byCat(((D[k.slice(0,10)]||{}).hr||{})[k.slice(11)]),hm,'Minutes watched per hour','hour');
-    h+='<div class="lg">'+cats.filter(c=>dev.some(([k])=>kind(k)[2]===c)).map(c=>'<span><i style="background:'+DEV.find(x=>x[2]===c)[3]+'"></i>'+c+'</span>').join('')+'</div>';
-  } else {
-    h+=chart(L,d=>byCat((D[d]||{}).dev),hm,'Minutes watched per day');
-    h+='<div class="lg">'+cats.filter(c=>dev.some(([k])=>kind(k)[2]===c)).map(c=>'<span><i style="background:'+DEV.find(x=>x[2]===c)[3]+'"></i>'+c+'</span>').join('')+'</div>';
+    h+='<div class="lg">'+cats.filter(c=>c!=='Unknown'&&dev.some(([k])=>kind(k)[2]===c)).map(c=>'<span><i style="background:'+DEV.find(x=>x[2]===c)[3]+'"></i>'+c+'</span>').join('')+'</div>';
+    const fh=first&&Object.keys(D[first].hr).sort()[0];
+    h+='<p class="sm2">Hourly counting started '+(first?new Date(first+'T'+fh+':00:00Z').toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'21 Dec')+(hasHr?'':' — nothing watched since')+'; earlier minutes are in the daily totals'+(p==7?' below':'')+'.</p>';
+  }
+  if(p!=1){
+    h+=chart(L,d=>byCat(dayDev(d)),hm,'Minutes watched per day');
+    h+='<div class="lg">'+cats.filter(c=>c==='Unknown'?L.some(d=>dayDev(d).Unknown):dev.some(([k])=>kind(k)[2]===c)).map(c=>'<span><i style="background:'+DEV.find(x=>x[2]===c)[3]+'"></i>'+(c==='Unknown'?'Device not recorded':c)+'</span>').join('')+'</div>';
   }
   h+='<div class="sg"><div><h3>People</h3>'+(who.length?rows(who,tot):'<p>Nothing watched.</p>')+'</div><div><h3>Devices</h3>'+(dev.length?rows(dev,dtot,k=>kind(k)[1],k=>kind(k)[3]):'<p>No device data.</p>')+'</div></div>';
   h+='<h3>Top channels</h3>'+(ch.length?rows(ch.slice(0,15)):'<p>No channels.</p>');

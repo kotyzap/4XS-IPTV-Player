@@ -79,7 +79,7 @@ http.createServer(async (req, res) => {
     for (const [d, u] of Object.entries(usage)) days[d] = {
       local: Object.fromEntries(Object.entries(u.local || {}).filter(([, v]) => typeof v === 'object').map(([n, v]) => [n, { m: v.minutes || 0, ch: v.ch || {}, dev: v.dev || {}, hr: v.hr || {}, cc: v.cc, city: v.city }])),
       watchHr: Object.fromEntries(Object.entries(u.wsegh || {}).map(([h, n]) => [h, Math.round(n * SEG_S / 60)])),
-      watch: Math.round(Object.values(u.wseg || {}).reduce((a, b) => a + b, 0) * SEG_S / 60) };
+      watch: u.wseg ? Math.round(Object.values(u.wseg).reduce((a, b) => a + b, 0) * SEG_S / 60) : Math.round((u.watch || 0) / 2 * SEG_S / 60), watchEst: !u.wseg };
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify({ today: today(), days }));
   }

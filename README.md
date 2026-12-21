@@ -14,7 +14,7 @@ In English and Czech.
 
 [![Watch now](https://img.shields.io/badge/▶%20Watch%20now-iptv.4xs.dev-7c3aed?style=flat-square)](https://iptv.4xs.dev)
 [![Project page](https://img.shields.io/badge/Project%20page-kotyzap.github.io-2563eb?style=flat-square)](https://kotyzap.github.io/4XS-IPTV-Player/)
-![Version](https://img.shields.io/badge/version-4.38-7c3aed?style=flat-square)
+![Version](https://img.shields.io/badge/version-5.0-7c3aed?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-16a34a?style=flat-square)
 
 ![Player with the info banner](docs/screenshots/player.jpg)
@@ -64,15 +64,16 @@ In English and Czech.
   fresh (multiview or a single channel, your choice in Settings).
 - **Rides out network drops** — a short Wi-Fi drop or a Mac waking up is retried instead of marking channels offline.
 - **Multiview** — 2×2 or **3×3** everywhere (optionally your start screen); on your computer also **4×4 and 6×3**
-  (`L`). Click a tile for its sound, double-click to go full screen. Tiles hidden by a smaller layout stop streaming.
+  (`L`). Click a tile for its sound, ★ to add it to favorites (`*` for the focused tile), double-click to go full screen. Tiles hidden by a smaller layout stop streaming.
   **Pages:** `‹ 2/20 ›` in the top bar (or `[` `]`, or swipe on a phone) flips through the channels of the
-  current guide filter one page of tiles at a time, so you can preview them before picking.
+  current guide filter one page of tiles at a time, so you can preview them before picking. While the tiles are your own
+  (favorites or hand-picked) the pager shows `★`; `›` starts at page 1.
 - **Apple Watch** — Settings → *Download watch.m3u*. In the local app every channel then plays through
   `watch.4xs.dev`: `watch-server.js` on the Mac makes an H.264 360p (~450 kbit/s) copy with ffmpeg on demand
   (the watch can't show HEVC or keep up with 2–5 Mbit/s), published by a Cloudflare Tunnel. Both run as launch
   agents (`com.4xs.iptv-watch`, `com.4xs.iptv-watch-tunnel`); the secret in `.watch-key` is part of every URL.
 - **Tile info** — hover a tile, or press `E` to show every tile's channel, programme and progress at once.
-- **Bandwidth meter** — a pill next to the channel check shows how much video is coming in (10 s average).
+- **Bandwidth meter** — the channel-check pill takes turns (every 5 s) with how much video is coming in (10 s average).
 - **HEVC that just plays** — H.265 streams are transcoded live to H.264 with ffmpeg for single view;
   in multiview, browsers that decode HEVC themselves (Chrome / Safari on a Mac) get it directly, so 18 tiles
   don't mean 18 ffmpeg jobs.
@@ -89,7 +90,11 @@ In English and Czech.
 - **Best rated & Top films** — a row on top of the TV guide with the best-rated films on air (Top 1/3/5/10, hover for
   everything starting then, click for the card); *Top films* lists every rated film of the next 12 hours, hour by hour.
 - **Recordings (local app)** — ⏺ REC on a film, the next programme or what's on now; your computer records it as HLS
-  (2 min early, 5 min over) to `~/Movies/4XS IPTV Recordings` (or `"recordDir"` in config.json) and plays it back from the REC list.
+  (2 min early, 5 min over) to `~/Movies/4XS IPTV Recordings` (or `"recordDir"` in config.json). **REC (n)** in the top bar opens
+  the list. A recording plays in the same glass bar as live TV — the programme timeline, seek, ±10 / 30 s, sound, full screen
+  (`Space` `←` `→` `M` `F`), and an **Info** card (poster, genres, plot, ČSFD / TMDB) saved with the recording so it stays after
+  the guide moves on. While a film is being recorded, drag the live bar back to any moment to watch it from the recording;
+  **⏭ Live** (or the 📺 logo, `Esc`) takes you back.
 - **From start** — on streams that keep past video (TV Noe, Sky News Australia…) jump to the programme's start or drag the bar.
 - **Hide channels** — ⊘ under the picture or on a tile removes an off-air stream everywhere; Settings brings it back.
 - **Light & dark theme**, favorites, a start channel, picture fit (fit / zoom / stretch).

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v4.38</title>
+<title>4XS IPTV v5.0</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -88,7 +88,8 @@ body.idle #top{transform:translateY(-12px)}
 #sched{font-size:13px}
 #sched .x{opacity:.55;margin-left:4px}
 #health-btn{font-size:13px;font-weight:600}
-#bw{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums} #bw[hidden]{display:none}
+#bw{font-variant-numeric:tabular-nums} #bw[hidden],#health-txt[hidden]{display:none}
+#rec-btn{font-size:13px;font-weight:700;color:#dc2626} #rec-btn.live{background:#dc2626;color:#fff;animation:recpulse 1.6s ease-in-out infinite} #rec-btn[hidden]{display:none}
 #health-btn svg{width:22px;height:22px;transform:rotate(-90deg)}
 #health-btn .trk{stroke:var(--muted)} #health-btn .val{stroke:var(--live);transition:stroke-dashoffset .4s}
 .iconbar{height:42px;border-radius:999px;display:flex;align-items:center;padding:0 5px}
@@ -286,6 +287,7 @@ html[lang=cs] .tg-tonow[data-side=l]::before{content:'‹ Teď'} html[lang=cs] .
 #recp video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:transparent}
 #rbar{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(1000px,calc(100% - 32px));border-radius:26px;padding:16px 20px;display:flex;gap:18px;align-items:center;transition:opacity .35s ease,transform .35s ease}
 #recp.idle{cursor:none} #recp.idle #rbar{opacity:0;transform:translate(-50%,16px);pointer-events:none}
+#r-brand{position:absolute;top:16px;left:16px;transition:opacity .35s ease,transform .35s ease} #recp.idle #r-brand{opacity:0;transform:translateY(-12px);pointer-events:none}
 #r-num{min-width:64px;height:64px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2))}
 #r-name{flex-shrink:0;max-width:70%;font-size:22px;font-weight:700;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} #r-chips{display:flex;gap:6px;min-width:0;overflow:hidden}
 #r-next{font-size:12px;line-height:20px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* same height as the live bar's Next line with its buttons */
@@ -350,10 +352,10 @@ body.settings-open #settings{transform:none}
 .stat span{font-size:11px;color:var(--text2)}
 /* ── phones ── */
 @media (max-width:700px), (max-height:500px){
-  #top{top:8px;left:8px;right:8px;gap:6px}
+  #top{top:8px;left:8px;right:8px;gap:6px} #r-brand{top:8px;left:8px}
   .pill{height:36px;padding:0 10px;gap:6px}
   .brand{font-size:14px} .brand b{display:none}
-  #clock,#sched,#hint,#bw{display:none!important}
+  #clock,#sched,#hint{display:none!important}
   #health-btn{font-size:12px} #health-btn svg{width:18px;height:18px} .hl{display:none}
   .iconbar{height:36px;padding:0 3px} .ib{width:30px;height:30px;font-size:15px}
   #bar{bottom:10px;width:calc(100% - 16px);border-radius:20px;padding:10px 12px;gap:10px}
@@ -422,9 +424,9 @@ body.settings-open #settings{transform:none}
     <div class="pill glass" id="sched"></div>
     <button class="pill glass" id="health-btn" title="Stream health — click to re-check">
       <svg viewBox="0 0 36 36"><circle class="trk" cx="18" cy="18" r="15" fill="none" stroke-width="4"/><circle class="val" id="ring" cx="18" cy="18" r="15" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.25" stroke-dashoffset="94.25"/></svg>
-      <span id="health-txt">—</span>
+      <span id="health-txt">—</span><span id="bw" hidden></span>
     </button>
-    <div class="pill glass" id="bw" title="Video data coming in now (10 s average)" hidden></div>
+    <button class="pill glass" id="rec-btn" title="Recordings on this Mac" hidden></button>
     <div class="iconbar glass">
       <button class="ib" id="guide-btn" title="Channel guide (G)">☰</button>
       <button class="ib" id="grid-btn" title="Multiview (Q)">⊞</button>
@@ -478,6 +480,7 @@ body.settings-open #settings{transform:none}
   </aside>
 
   <div id="recp" hidden><video id="recv" playsinline></video>
+    <div class="pill glass brand" id="r-brand" title="Back to TV (Esc)">📺 <b>4XS IPTV</b> <span class="ver" id="r-ver"></span></div>
     <footer id="rbar" class="glass">
       <div id="r-up" hidden></div>
       <div id="r-num"></div>
@@ -563,7 +566,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '4.38';
+const VERSION = '5.0';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -736,7 +739,7 @@ document.querySelectorAll('#lang-seg button').forEach(b => {
   b.classList.toggle('on', b.dataset.l === LANG);
   b.onclick = () => { if (b.dataset.l !== LANG) { LS.set('iptv-lang', b.dataset.l); location.reload(); } };
 });
-$('ver').textContent = 'v' + VERSION;
+$('ver').textContent = $('r-ver').textContent = 'v' + VERSION;
 document.title = '4XS IPTV v' + VERSION;
 
 // ── channels ────────────────────────────────────────────────────────────────
@@ -876,8 +879,14 @@ function countBw(h) { h.on(Hls.Events.FRAG_LOADED, (e, d) => bwLog.push([perform
 setInterval(() => {
   const now = performance.now(); while (bwLog.length && now - bwLog[0][0] > 10000) bwLog.shift();
   const bits = bwLog.reduce((a, x) => a + x[1], 0) * 8 / 10, el = $('bw');
-  el.hidden = !bits; if (bits) el.textContent = '↓ ' + (bits >= 1e6 ? (bits / 1e6).toFixed(1) + ' Mbit/s' : Math.round(bits / 1e3) + ' kbit/s');
+  el.textContent = bits ? '↓ ' + (bits >= 1e6 ? (bits / 1e6).toFixed(1) + ' Mbit/s' : Math.round(bits / 1e3) + ' kbit/s') : ''; pillFlip();
 }, 1000);
+let pillBw = false; setInterval(() => { pillBw = !pillBw; pillFlip(); }, 5000);
+function pillFlip() {
+  const bw = pillBw && !checking && !!$('bw').textContent;
+  $('bw').hidden = !bw; $('health-txt').hidden = bw;
+  $('health-btn').title = bw ? 'Video data coming in now (10 s average) — click to re-check the channels' : 'Stream health — click to re-check';
+}
 
 // ── monogram colours ────────────────────────────────────────────────────────
 const PALETTE = { 'ČT':['#2563eb','#1e40af'], News:['#dc2626','#9f1239'], Entertainment:['#db2777','#7c3aed'],
@@ -1399,6 +1408,7 @@ async function recLoad() {
   for (const r of recList) if (!r.i && !recInfoSent.has(r.id)) { const i = recInfoOf(recProg(r)); if (i) { recInfoSent.add(r.id); r.i = i; fetch(`${APP}/rec/info?id=${encodeURIComponent(r.id)}`, { method: 'POST', body: JSON.stringify({ i }) }).catch(() => {}); } }
   // REC button in the TV guide header: white when idle, red and pulsing while something is being recorded
   const live = recList.filter(r => r.state === 'recording').length;
+  $('rec-btn').hidden = false; $('rec-btn').textContent = `${live ? '●' : '⏺'} REC (${recList.length})`; $('rec-btn').classList.toggle('live', !!live);
   $('tg-rec').classList.toggle('live', !!live); $('tg-rec').textContent = live ? `${LANG === 'cs' ? '● Nahrává' : '● Recording'}${live > 1 ? ' ' + live : ''}` : '⏺ Recordings';   // the recordings list, not a REC action
   $('tg-rec').title = live ? `Recording now: ${recList.filter(r => r.state === 'recording').map(r => r.title).join(', ')}` : 'Recordings on this Mac';
 }
@@ -1483,6 +1493,7 @@ function recRenderInfo() {
 }
 $('r-info').onclick = e => { e.stopPropagation(); recInfoOpen = !recInfoOpen; recRenderInfo(); recWake(); };
 $('r-up').onclick = e => e.stopPropagation();
+$('r-brand').onclick = e => { e.stopPropagation(); recClose(); };   // the logo = back to TV, like ✕
 function recClose() { if ($('recp').hidden) return false; recInfoOpen = false; $('r-up').hidden = true; if (document.fullscreenElement === $('recp')) document.exitFullscreen().catch(() => {}); clearTimeout(recIdleT); $('recp').classList.remove('idle'); recHls?.destroy(); recHls = null; $('recv').removeAttribute('src'); $('recv').load(); $('recp').hidden = true; applyMute(); if (!stopped && !gridOn) video.play().catch(() => {}); return true; }
 $('recp-x').onclick = recClose;
 // info bar under the live picture: ⏺ records what's on now (to its end in the guide; without a guide, the next hour)
@@ -1928,6 +1939,7 @@ document.addEventListener('click', e => {
 }, true);
 $('brand').onclick = () => guideOpen() ? closeGuide() : openGuide();
 $('health-btn').onclick = () => { if (!checking) checkAll(); else openSettings(); };
+$('rec-btn').onclick = () => { if (tvOpen() && tvView === 'rec') return closeTV(); recClose(); openTV('rec'); };   // again = close
 $('check-now').onclick = () => { if (!checking) checkAll(); };
 $('check-stop').onclick = stopCheck;
 $('stage').addEventListener('click', e => { if (e.target.closest('#player') && guideOpen()) closeGuide(); if (e.target.closest('#player')) closeSettings(); });

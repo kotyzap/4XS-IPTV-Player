@@ -1,0 +1,21 @@
+4XS IPTV for Windows 10 / 11
+============================
+
+1. Right-click the downloaded zip -> Extract All -> Extract.
+   (Double-clicking inside the zip without extracting does not work.)
+
+2. In the extracted folder double-click  Install.cmd  (once).
+   Windows may warn, because the app is free and not signed:
+     - "Windows protected your PC"  -> click  More info  -> Run anyway
+     - "Open File - Security Warning" -> Run
+   It downloads Node.js and ffmpeg (about 130 MB, no admin password), installs the TV into
+   %LOCALAPPDATA%\4XS IPTV, puts a "4XS IPTV" shortcut on your Desktop and asks whether the TV
+   should start by itself when you sign in to Windows - press Y and you're done for good.
+
+3. Watch: open the "4XS IPTV" shortcut on the Desktop (or http://localhost:8765 in Chrome or Edge).
+   If you pressed N: double-click  StartTV.cmd  (in %LOCALAPPDATA%\4XS IPTV) first, every time you want to watch.
+
+Everything plays on this PC, straight from the TV stations. After installing you can delete the downloaded folder.
+Recordings go to Videos\4XS IPTV Recordings.
+Uninstall: delete %LOCALAPPDATA%\4XS IPTV, the Desktop shortcut and "4XS IPTV" in
+%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup (sign out first if the TV is running).

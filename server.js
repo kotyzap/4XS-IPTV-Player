@@ -16,7 +16,7 @@ const fs     = require('fs');
 const path   = require('path');
 const os     = require('os');
 const zlib   = require('zlib');
-const { execSync, spawn } = require('child_process');
+const { execSync, execFileSync, spawn } = require('child_process');
 
 const PORT       = 8765;
 const PROXY_BASE = `http://localhost:${PORT}/proxy?url=`;
@@ -35,17 +35,19 @@ const XMLTV_FILE = CFG.epgXmltvFile || '';
 // ── FFmpeg ──────────────────────────────────────────────────────────────────
 let FFMPEG = null;
 let HW_ENCODER = null; // h264_videotoolbox on macOS if available
+const WIN = process.platform === 'win32';
 try {
-  FFMPEG = execSync('which ffmpeg', { encoding: 'utf8' }).trim();
-  const ver = execSync(`${FFMPEG} -version 2>&1`, { encoding: 'utf8' }).split('\n')[0];
+  // Windows: no `which`, and the path may contain spaces (C:\Users\Jan Novák\…) → `where` + no shell for the checks
+  FFMPEG = execSync(WIN ? 'where ffmpeg' : 'which ffmpeg', { encoding: 'utf8' }).split(/\r?\n/)[0].trim();
+  const ver = execFileSync(FFMPEG, ['-version'], { encoding: 'utf8' }).split('\n')[0];
   try {
-    const encoders = execSync(`${FFMPEG} -hide_banner -encoders 2>/dev/null`, { encoding: 'utf8' });
+    const encoders = execFileSync(FFMPEG, ['-hide_banner', '-encoders'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     if (encoders.includes('h264_videotoolbox')) HW_ENCODER = 'h264_videotoolbox';
   } catch {}
   console.log(`   ${ver}`);
   console.log(`   HEVC live transcoding: ENABLED (${HW_ENCODER || 'libx264 software'})\n`);
 } catch {
-  console.warn('   ffmpeg not found — HEVC streams will show black video\n   Fix: brew install ffmpeg\n');
+  console.warn(`   ffmpeg not found — HEVC streams will show black video\n   Fix: ${WIN ? 'run Install.cmd' : 'brew install ffmpeg'}\n`);
 }
 
 // ── Fetch helper ────────────────────────────────────────────────────────────
@@ -799,7 +801,7 @@ const server = http.createServer(async (req, res) => {
       '-i', `http://localhost:${PORT}/rawproxy?url=` + encodeURIComponent(ch.u),
       '-map', '0:v:0', '-an', '-vf', `fps=${fps},scale=640:-2`, '-q:v', '6', '-f', 'mpjpeg', 'pipe:1',
       // &audio=1: the same ffmpeg plays the channel's sound on this Mac's speakers, in step with the picture
-      ...(parsed.query.audio === '1' ? ['-map', '0:a:0?', '-f', 'audiotoolbox', '-'] : [])]);
+      ...(parsed.query.audio === '1' && process.platform === 'darwin' ? ['-map', '0:a:0?', '-f', 'audiotoolbox', '-'] : [])]);   // audiotoolbox = macOS only
     res.writeHead(200, { 'Content-Type': 'multipart/x-mixed-replace; boundary=ffmpeg', 'Cache-Control': 'no-store' });
     ff.stdout.pipe(res);
     ff.on('close', () => res.end());
@@ -987,7 +989,9 @@ server.listen(PORT, '127.0.0.1', () => {
 //  RECORDINGS — films picked in the TV guide, recorded by this Mac as HLS (H.264) for the local app.
 //  Folder: config.json "recordDir" (e.g. a QNAP share mounted on the Mac), default ~/Movies/4XS IPTV Recordings.
 // ══════════════════════════════════════════════════════════════════════════════
-const REC_DIR = CFG.recordDir || path.join(os.homedir(), 'Movies', '4XS IPTV Recordings');
+const REC_DIR = CFG.recordDir || path.join(os.homedir(), WIN ? 'Videos' : 'Movies', '4XS IPTV Recordings');
+// Stop a recording so ffmpeg finishes its last segment: SIGINT on Mac; on Windows a signal kills it outright, 'q' ends it cleanly
+const recStop = ff => { if (WIN) { try { ff.stdin.write('q'); } catch {} } else ff.kill('SIGINT'); };
 const REC_DB = path.join(REC_DIR, 'recordings.json');
 const PRE = 900, POST = 300;            // start 15 min early (channels often start films before the guide says), keep going 5 min after the guide's end
 const recProcs = new Map();
@@ -1079,13 +1083,13 @@ function recRoute(req, res, parsed) {
   if (parsed.pathname === '/rec/stop' && req.method === 'POST') {
     const r = recs.find(x => x.id === parsed.query.id); if (!r) return json(404, { error: 'not found' });
     r.end = Math.min(r.end, Date.now() / 1000); r.stopped = true;   // stopped by hand: the scheduler won't restart it
-    const ff = recProcs.get(r.id); if (ff) ff.kill('SIGINT'); else { r.state = 'missed'; recSave(); }
+    const ff = recProcs.get(r.id); if (ff) recStop(ff); else { r.state = 'missed'; recSave(); }
     return json(200, { recs: list() });
   }
   if (parsed.pathname === '/rec' && req.method === 'DELETE') {
     const r = recs.find(x => x.id === parsed.query.id); if (!r) return json(404, { error: 'not found' });
     recs = recs.filter(x => x !== r); recSave();
-    recProcs.get(r.id)?.kill('SIGINT');
+    { const ff = recProcs.get(r.id); if (ff) recStop(ff); }
     setTimeout(() => { try { fs.rmSync(recDir(r), { recursive: true, force: true }); } catch {} }, 1500);
     return json(200, { recs: list() });
   }

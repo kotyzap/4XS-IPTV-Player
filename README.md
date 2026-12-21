@@ -132,6 +132,14 @@ that decodes HEVC (Safari, Chrome on Mac/Windows).
 there (no password), offers to start the TV with your Mac and puts a **4XS IPTV** shortcut on your Desktop. Includes 125 channels
 from the public [iptv-org](https://github.com/iptv-org/iptv) list and the Stream Deck plugin.
 
+## Install on Windows 10 / 11
+
+**[⬇︎ Download 4XS IPTV for Windows](https://github.com/kotyzap/4XS-IPTV-Player/releases/latest/download/4XS-IPTV-Windows.zip)** — right-click the zip → *Extract All*, then
+double-click **Install.cmd** (Windows warns because it isn't signed: *More info → Run anyway*). It copies the app to
+`%LOCALAPPDATA%\4XS IPTV`, fetches Node.js + ffmpeg there (no admin password), puts a **4XS IPTV** shortcut on your Desktop
+and can start the TV when you sign in. Recordings go to `Videos\4XS IPTV Recordings`. No Stream Deck plugin in this zip.
+Build it yourself: `./make-windows-zip.sh` → `dist/4XS-IPTV-Windows.zip`.
+
 ## Chrome extension
 
 **[⬇︎ Download the Chrome extension](https://github.com/kotyzap/4XS-IPTV-Player/releases/latest/download/4XS-IPTV-Chrome.zip)** — for Chrome,

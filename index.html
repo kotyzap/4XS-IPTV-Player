@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>4XS IPTV v4.37</title>
+<title>4XS IPTV v4.38</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js"></script>
 <style>
@@ -99,10 +99,11 @@ body.idle #top{transform:translateY(-12px)}
 #bar{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(1000px,calc(100% - 32px));
   border-radius:26px;padding:16px 20px;display:flex;gap:18px;align-items:center;z-index:20}
 #bar.empty{display:none}
-#b-up{position:absolute;left:0;right:0;bottom:calc(100% + 10px);border-radius:20px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;background:rgba(255,255,255,.96);box-shadow:0 8px 28px rgba(0,0,0,.3)}
-[data-theme="dark"] #b-up{background:rgba(21,26,38,.96)}
-#b-up[hidden]{display:none}
+#b-up,#r-up{position:absolute;left:0;right:0;bottom:calc(100% + 10px);border-radius:20px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;background:rgba(255,255,255,.96);box-shadow:0 8px 28px rgba(0,0,0,.3)}
+[data-theme="dark"] #b-up,[data-theme="dark"] #r-up{background:rgba(21,26,38,.96)}
+#b-up[hidden],#r-up[hidden]{display:none}
 .b-info{padding:6px 6px 4px;display:flex;flex-direction:column;gap:4px} .b-info .tg-film img{width:72px} .b-info .tg-ov{-webkit-line-clamp:6;font-size:13px}
+#r-info,#r-live{color:var(--accent);font-weight:700;font-size:12px;margin-left:8px;vertical-align:middle;border:1.5px solid var(--accent);border-radius:999px;padding:2px 9px} #r-info:hover,#r-info.on,#r-live:hover{background:var(--accent);color:#fff} #r-info[hidden]{display:none}
 #b-info{color:var(--accent);font-weight:700;font-size:12px;margin-left:8px;vertical-align:middle;border:1.5px solid var(--accent);border-radius:999px;padding:2px 9px}
 #b-info:hover,#b-info.on{background:var(--accent);color:#fff}
 .up-r{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:12px;font-size:14px}
@@ -281,8 +282,18 @@ html[lang=cs] .tg-tonow[data-side=l]::before{content:'‹ Teď'} html[lang=cs] .
 .tg-recbtn{background:#fff;color:#dc2626;border:1.5px solid #dc2626}
 .tg-recbtn.live{background:#dc2626;color:#fff;animation:recpulse 1.6s ease-in-out infinite}
 @keyframes recpulse{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.55)}50%{box-shadow:0 0 0 7px rgba(220,38,38,0)}} .tg-act.rec{color:#dc2626} .tg-act.rec.on{background:#dc2626;color:#fff} .rec-dot{font-style:normal;color:#dc2626;margin-right:3px} .rec-live{color:#dc2626}
-#recp{position:fixed;inset:0;z-index:200;background:#000;display:flex;flex-direction:column} #recp[hidden]{display:none} #recp video{flex:1;min-height:0;width:100%;background:#000}
-.recp-bar{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;color:#fff;background:#111} .recp-bar button{color:#fff;font-size:18px;padding:4px 10px}
+#recp{position:fixed;inset:0;z-index:200;background:radial-gradient(ellipse at 30% 20%,#1e293b 0,#000 70%)} #recp[hidden]{display:none}
+#recp video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:transparent}
+#rbar{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(1000px,calc(100% - 32px));border-radius:26px;padding:16px 20px;display:flex;gap:18px;align-items:center;transition:opacity .35s ease,transform .35s ease}
+#recp.idle{cursor:none} #recp.idle #rbar{opacity:0;transform:translate(-50%,16px);pointer-events:none}
+#r-num{min-width:64px;height:64px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2))}
+#r-name{flex-shrink:0;max-width:70%;font-size:22px;font-weight:700;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} #r-chips{display:flex;gap:6px;min-width:0;overflow:hidden}
+#r-next{font-size:12px;line-height:20px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* same height as the live bar's Next line with its buttons */
+#r-sub{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#r-times{font-size:12px;color:var(--text2);font-variant-numeric:tabular-nums;margin-left:auto;white-space:nowrap}
+#r-pbar{position:relative;height:8px;cursor:pointer;overflow:visible;touch-action:none} #r-pbar i{border-radius:4px 0 0 4px}
+#r-ph{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--accent),0 1px 4px rgba(0,0,0,.4);pointer-events:none}
+.chip.reclive{color:#dc2626}
 .tg-list{flex:1;overflow-y:auto;padding:0 8px 12px}
 .tg-nn{display:grid;grid-template-columns:44px 1fr 16px;gap:11px;align-items:start;width:100%;padding:10px 8px;border-bottom:1px solid var(--muted);text-align:left;border-radius:12px}
 .tg-nn:hover{background:var(--hover)} .tg-nn .mono{width:44px;height:44px}
@@ -346,6 +357,7 @@ body.settings-open #settings{transform:none}
   #health-btn{font-size:12px} #health-btn svg{width:18px;height:18px} .hl{display:none}
   .iconbar{height:36px;padding:0 3px} .ib{width:30px;height:30px;font-size:15px}
   #bar{bottom:10px;width:calc(100% - 16px);border-radius:20px;padding:10px 12px;gap:10px}
+  #rbar{bottom:10px;width:calc(100% - 16px);border-radius:20px;padding:10px 12px;gap:10px} #r-num{min-width:44px;height:44px;border-radius:13px;font-size:21px} #r-name{font-size:17px} #r-sub{font-size:13px} #r-next{display:none} #r-back,#r-fwd{display:none}
   #b-num{min-width:44px;height:44px;border-radius:13px;font-size:21px}
   #b-name{font-size:17px} #b-now{font-size:13px} #b-next{display:none}
   #b-badges .chip:not(.hevc):not(.good):not(.slow):not(.bad){display:none}
@@ -465,7 +477,26 @@ body.settings-open #settings{transform:none}
     <div id="list"></div>
   </aside>
 
-  <div id="recp" hidden><video id="recv" controls playsinline></video><div class="recp-bar"><b id="recp-t"></b><button id="recp-x" title="Close (Esc)">✕</button></div></div>
+  <div id="recp" hidden><video id="recv" playsinline></video>
+    <footer id="rbar" class="glass">
+      <div id="r-up" hidden></div>
+      <div id="r-num"></div>
+      <div class="b-main">
+        <div class="b-title"><span id="r-name"></span><span id="r-chips"></span></div>
+        <div class="b-epg"><span id="r-sub"><span id="r-rt"></span><span id="r-title"></span><button id="r-info" title="About this film (I)">Info</button><button id="r-live" hidden>⏭ Live</button></span><span id="r-times"></span></div>
+        <div class="prog" id="r-pbar"><i id="r-prog"></i><b id="r-ph"></b></div>
+        <div id="r-next"></div>
+      </div>
+      <div class="b-actions">
+        <button class="ib" id="r-back" title="Back 10 s (←)"></button>
+        <button class="ib" id="r-play" title="Play / pause (Space)"></button>
+        <button class="ib" id="r-fwd" title="Forward 30 s (→)"></button>
+        <button class="ib" id="r-mute" title="Mute (M)"></button>
+        <button class="ib" id="r-full" title="Full screen (F)"></button>
+        <button class="ib" id="recp-x" title="Close (Esc)"></button>
+      </div>
+    </footer>
+  </div>
   <section id="tvg" class="glass" aria-label="TV guide">
     <button class="tg-tonow" id="tg-tonow" title="Back to now" data-side=""></button>
     <div class="tg-head">
@@ -532,7 +563,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '4.37';
+const VERSION = '4.38';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -549,9 +580,12 @@ const ICON = {
   home: svg('<path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'),
   hide: svg('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>'),
   muted: svg(SPK + '<path d="M16 9l5 6M21 9l-5 6"/>'), sound: svg(SPK + '<path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'),
+  pause: svg('<rect x="6.5" y="5" width="3.5" height="14" rx="1"/><rect x="14" y="5" width="3.5" height="14" rx="1"/>', 1),
+  back: svg('<path d="M11 18l-6-6 6-6M19 18l-6-6 6-6"/>'), fwd: svg('<path d="M13 18l6-6-6-6M5 18l6-6-6-6"/>'),
+  close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   soundLow: svg(SPK + '<path d="M15.5 8.5a5 5 0 0 1 0 7"/>'), full: svg('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>'),
 };
-for (const [id, k] of [['b-stop', 'stop'], ['b-fav', 'star'], ['b-day', 'day'], ['b-home', 'home'], ['b-mute', 'muted']]) $(id).innerHTML = ICON[k];
+for (const [id, k] of [['recp-x', 'close'], ['r-back', 'back'], ['r-fwd', 'fwd'], ['r-full', 'full'], ['b-stop', 'stop'], ['b-fav', 'star'], ['b-day', 'day'], ['b-home', 'home'], ['b-mute', 'muted']]) $(id).innerHTML = ICON[k];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
              set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -1304,8 +1338,8 @@ function schedFor(ch) {
 // Film rating from TMDB (4th field in epg.json), shown before the title; the programme card links to ČSFD.
 // Film details from epg.json "films" (TMDB): original title, year, genres, Czech overview, poster.
 // With a ČSFD tip: ČSFD's year, country/genres and Czech description replace TMDB's (poster stays from TMDB).
-function filmInfo(p) {
-  const f = p && p[4] && epgSched?.films?.[p[4]], c = csfdTip(p); if (!f && !c) return '';
+function filmInfo(p, f = p && p[4] && epgSched?.films?.[p[4]], c = csfdTip(p)) {
+  if (!f && !c) return '';
   if (!f) return `<div class="tg-film"><div>${c.y || c.g ? `<div class="tg-meta">${esc([c.y, c.g].filter(Boolean).join(' · '))}</div>` : ''}${c.d ? `<div class="tg-ov">${esc(c.d)}</div>` : ''}
     <a class="tg-tmdb" href="https://www.csfd.cz${esc(c.u)}" target="_blank" rel="noopener">ČSFD ↗</a></div></div>`;
   const meta = c ? [f.t && f.t !== p[2] ? esc(f.t) : '', esc(c.y || f.y || ''), esc(c.g)].filter(Boolean).join(' · ')
@@ -1355,9 +1389,14 @@ function closeTV() { document.body.classList.remove('tv-open'); if (quiet) { qui
 function tvWatch(ch) { if (!ch) return; if (quiet) { quiet = false; unlocked = true; } closeTV(); gridOn ? exitGrid(ch.u) : play(ch.id); }   // Watch = that channel full screen, also from multiview
 // ── Recordings (local app only): the Mac records films picked in the guide; see /rec in server.js ──
 let recList = [], recDirName = '';
+// Film details kept with a recording: TMDB entry + ČSFD tip (with its %), taken from the guide when it's scheduled
+const recInfoSent = new Set();
+const recProg = r => { const p = [r.start, r.end, r.title, r.r, r.f]; p.cn = r.n; return p; };
+function recInfoOf(p) { const f = (p[4] && epgSched?.films?.[p[4]]) || null, t = csfdTip(p), c = t ? { ...t, pct: csfdPct(t) } : null; return f || c ? { f, c } : null; }
 async function recLoad() {
   if (!HAS_APP) return;
   try { const j = await (await fetch(APP + '/rec', { cache: 'no-store' })).json(); recList = j.recs || []; recDirName = (j.dir || '').replace(/^\/Users\/[^/]+/, '~'); } catch {}
+  for (const r of recList) if (!r.i && !recInfoSent.has(r.id)) { const i = recInfoOf(recProg(r)); if (i) { recInfoSent.add(r.id); r.i = i; fetch(`${APP}/rec/info?id=${encodeURIComponent(r.id)}`, { method: 'POST', body: JSON.stringify({ i }) }).catch(() => {}); } }
   // REC button in the TV guide header: white when idle, red and pulsing while something is being recorded
   const live = recList.filter(r => r.state === 'recording').length;
   $('tg-rec').classList.toggle('live', !!live); $('tg-rec').textContent = live ? `${LANG === 'cs' ? '● Nahrává' : '● Recording'}${live > 1 ? ' ' + live : ''}` : '⏺ Recordings';   // the recordings list, not a REC action
@@ -1371,7 +1410,7 @@ function recBtn(c, p) {
            : `<button class="tg-act rec" data-rec="${c.id}" data-s="${p[0]}" title="Record on this Mac">${p[0] <= Date.now() / 1000 ? '⏺ REC NOW' : '⏺ REC'}</button>`;
 }
 async function recAdd(c, p) {
-  const r = await fetch(APP + '/rec', { method: 'POST', body: JSON.stringify({ u: c.u, n: c.n, title: p[2], start: p[0], end: p[1], r: p[3] || null, f: p[4] || null }) });
+  const r = await fetch(APP + '/rec', { method: 'POST', body: JSON.stringify({ u: c.u, n: c.n, title: p[2], start: p[0], end: p[1], r: p[3] || null, f: p[4] || null, i: recInfoOf(p) }) });
   if (r.ok) recList = (await r.json()).recs; await recLoad(); if (tvOpen()) renderTV();
 }
 async function recDel(id) {
@@ -1379,14 +1418,72 @@ async function recDel(id) {
   if (r.ok) recList = (await r.json()).recs; await recLoad(); if (tvOpen()) renderTV();
 }
 let recHls = null;
-function recPlay(id) {
+function recPlay(id, at = 0) {
   const r = recList.find(x => x.id === id); if (!r) return;
-  const v = $('recv'); video.pause(); $('recp-t').textContent = `${r.title} · ${r.n}`; $('recp').hidden = false; applyMute();
+  const v = $('recv'), ch = channels.find(c => c.u === r.u); video.pause();
+  $('r-num').textContent = ch ? ch.num : '⏺'; $('r-num').style.background = ch ? grad(ch) : '';
+  $('r-name').textContent = ch ? ch.n : r.n; $('r-title').textContent = r.title || r.n; recCur = r; recInfoOpen = false; recRenderInfo();
+  const d = new Date(r.start * 1000);
+  $('r-chips').innerHTML = (ch ? `<span class="chip">${esc(cats(ch)[0])}</span>` : '') + (r.state === 'recording' ? `<span class="chip reclive">● ${LANG === 'cs' ? 'Nahrává se' : 'Still recording'}</span>` : `<span class="chip">⏺ ${LANG === 'cs' ? 'Nahrávka' : 'Recording'}</span>`);
+  $('r-live').hidden = !ch; $('r-live').title = ch ? `${ch.n} live` : '';
+  $('r-live').onclick = e => { e.stopPropagation(); recClose(); gridOn ? exitGrid(ch.u) : play(ch.id); };
+  recDate = `${d.toLocaleDateString(LANG === 'cs' ? 'cs-CZ' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} ${hhmm(r.start)} – ${hhmm(r.end)}`;
+  v.muted = false; $('recp').hidden = false; applyMute(); recUI(); recWake();
   const src = `${APP}/rec/files/${encodeURIComponent(id)}/index.m3u8`;
-  if (Hls.isSupported()) { recHls = new Hls({ enableWorker: true }); recHls.loadSource(src); recHls.attachMedia(v); recHls.on(Hls.Events.MANIFEST_PARSED, () => v.play().catch(() => {})); }
-  else { v.src = src; v.play().catch(() => {}); }
+  if (Hls.isSupported()) { recHls = new Hls({ enableWorker: true, startPosition: Math.max(0, at) }); recHls.loadSource(src); recHls.attachMedia(v); recHls.on(Hls.Events.MANIFEST_PARSED, () => v.play().catch(() => {})); }
+  else { v.src = src; v.addEventListener('loadedmetadata', () => { if (at > 0) v.currentTime = at; }, { once: true }); v.play().catch(() => {}); }
 }
-function recClose() { if ($('recp').hidden) return false; recHls?.destroy(); recHls = null; $('recv').removeAttribute('src'); $('recv').load(); $('recp').hidden = true; applyMute(); if (!stopped && !gridOn) video.play().catch(() => {}); return true; }
+// Recording player: the same glass bar as live TV — title, channel · date, seekable progress, play / ±s / sound / full screen.
+const recv = $('recv');
+const fmtT = t => { t = Math.max(0, Math.floor(t || 0)); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = String(t % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`; };
+const recDur = () => isFinite(recv.duration) && recv.duration ? recv.duration : (recv.seekable.length ? recv.seekable.end(recv.seekable.length - 1) : 0);
+let recDate = '';
+const recSpan = () => Math.max(recCur ? recCur.end - recCur.start : 0, recDur());
+function recUI() {
+  const T = recSpan(), got = recDur(), on = recCur?.state === 'recording', pc = x => T ? Math.min(100, x / T * 100) : 0;
+  $('r-prog').style.width = pc(on ? got : recv.currentTime) + '%'; $('r-ph').style.left = pc(recv.currentTime) + '%';
+  $('r-times').textContent = `${fmtT(recv.currentTime)} / ${fmtT(T)}`;
+  $('r-next').textContent = `${recDate}${on ? ` · ${LANG === 'cs' ? 'zatím nahráno' : 'recorded so far'} ${fmtT(got)}` : ''}${recCur?.size ? ' · ' + gb(recCur.size) : ''}`;
+  $('r-play').innerHTML = recv.paused ? ICON.play : ICON.pause;
+  $('r-mute').innerHTML = recv.muted ? ICON.muted : ICON.sound;
+}
+['timeupdate', 'durationchange', 'play', 'pause', 'volumechange', 'loadedmetadata'].forEach(ev => recv.addEventListener(ev, recUI));
+recv.addEventListener('pause', () => recWake()); recv.addEventListener('play', () => recWake());
+let recIdleT = null;
+function recWake() { $('recp').classList.remove('idle'); clearTimeout(recIdleT); recIdleT = setTimeout(() => { if (!recv.paused && !recInfoOpen) $('recp').classList.add('idle'); }, 3000); }
+['mousemove', 'pointerdown', 'touchstart'].forEach(ev => $('recp').addEventListener(ev, recWake, { passive: true }));
+const recSeek = s => { const dur = recDur(); recv.currentTime = Math.max(0, Math.min(dur ? dur - 1 : Infinity, recv.currentTime + s)); recWake(); };
+const recToggle = () => { recv.paused ? recv.play().catch(() => {}) : recv.pause(); };
+const recFull = () => document.fullscreenElement ? document.exitFullscreen() : $('recp').requestFullscreen().catch(() => {});
+$('r-play').onclick = recToggle; $('r-back').onclick = () => recSeek(-10); $('r-fwd').onclick = () => recSeek(30);
+$('r-mute').onclick = () => { recv.muted = !recv.muted; }; $('r-full').onclick = recFull;
+recv.onclick = recToggle; recv.ondblclick = recFull;
+$('r-pbar').addEventListener('pointerdown', e => {
+  const bar = $('r-pbar'), to = ev => { const r = bar.getBoundingClientRect(), got = recDur(); if (got) recv.currentTime = Math.min(got - 1, Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * recSpan()); recUI(); };
+  to(e); bar.setPointerCapture(e.pointerId);
+  const up = () => { bar.removeEventListener('pointermove', to); bar.removeEventListener('pointerup', up); };
+  bar.addEventListener('pointermove', to); bar.addEventListener('pointerup', up);
+});
+document.addEventListener('keydown', e => {   // while a recording plays, keys control it — not the live channel behind it
+  if ($('recp').hidden) return;
+  const k = { ' ': recToggle, k: recToggle, ArrowLeft: () => recSeek(-10), ArrowRight: () => recSeek(30), m: () => { recv.muted = !recv.muted; }, f: recFull, i: () => { if (!$('r-info').hidden) $('r-info').click(); } }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (!k) return; e.preventDefault(); e.stopImmediatePropagation(); k(); recWake();
+}, true);
+let recCur = null, recInfoOpen = false;
+function recRenderInfo() {
+  const r = recCur; if (!r) return;
+  const i = r.i || recInfoOf(recProg(r)), c = i?.c, p = recProg(r);
+  $('r-rt').innerHTML = c?.pct != null ? `<span class="csfd-tip${csfdCls(c, c.pct)}" title="ČSFD rating">${c.pct} %</span>` : rt(p);
+  $('r-info').hidden = !i; $('r-info').classList.toggle('on', recInfoOpen && !!i);
+  const box = $('r-up'); box.hidden = !(recInfoOpen && i); if (box.hidden) return;
+  const d = new Date(r.start * 1000);
+  box.innerHTML = `<div class="b-info"><div class="tg-ct">${$('r-rt').innerHTML}${esc(r.title)}</div>
+    <div class="tg-meta">${esc(r.n)} · ${d.toLocaleDateString(LANG === 'cs' ? 'cs-CZ' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} ${hhmm(r.start)} – ${hhmm(r.end)} · ${dur((r.end - r.start) / 60)}</div>
+    ${filmInfo(p, i.f, c)}</div>`;
+}
+$('r-info').onclick = e => { e.stopPropagation(); recInfoOpen = !recInfoOpen; recRenderInfo(); recWake(); };
+$('r-up').onclick = e => e.stopPropagation();
+function recClose() { if ($('recp').hidden) return false; recInfoOpen = false; $('r-up').hidden = true; if (document.fullscreenElement === $('recp')) document.exitFullscreen().catch(() => {}); clearTimeout(recIdleT); $('recp').classList.remove('idle'); recHls?.destroy(); recHls = null; $('recv').removeAttribute('src'); $('recv').load(); $('recp').hidden = true; applyMute(); if (!stopped && !gridOn) video.play().catch(() => {}); return true; }
 $('recp-x').onclick = recClose;
 // info bar under the live picture: ⏺ records what's on now (to its end in the guide; without a guide, the next hour)
 function barProg(ch) { const now = Date.now() / 1000; return schedFor(ch).find(p => p[0] <= now && now < p[1]) || null; }
@@ -1418,10 +1515,12 @@ function fsMode(ch) {
 // Rewindable stream (TV Noe): the bar under the title becomes a scrubber — drag or click to any point of the programme
 // that the broadcaster still keeps; the white dot is where you are, the blue fill is live. "⏭ Live" jumps back.
 function behindLive() { const s = video.seekable; return s.length ? Math.max(0, s.end(s.length - 1) - video.currentTime) : 0; }
+// Recorded on this Mac: the same scrubber — a point before "now" opens the recording there.
+const recSeekable = ch => !ch.dvr && fsMode(ch)?.rec;
 function scrubState() {
-  const ch = channels.find(c => c.id === activeId), p = ch && !gridOn && ch.dvr && spanOf(ch);
+  const ch = channels.find(c => c.id === activeId), p = ch && !gridOn && (ch.dvr || recSeekable(ch)) && spanOf(ch);
   const bar = $('b-pbar'); bar.classList.toggle('seek', !!p); if (!p) return;
-  const now = Date.now() / 1000, at = now - behindLive();
+  const now = Date.now() / 1000, at = ch.dvr ? now - behindLive() : now;
   $('b-ph').style.left = Math.max(0, Math.min(100, (at - p[0]) / (p[1] - p[0]) * 100)) + '%';
   const fs = $('b-fs'); if (fs) fs.textContent = behindLive() > 45 ? '⏭ Live' : fsLabel(ch);
 }
@@ -1433,6 +1532,18 @@ function scrubTo(e) {
 }
 $('b-pbar').addEventListener('pointerdown', e => {
   if (!$('b-pbar').classList.contains('seek')) return;
+  const ch = channels.find(c => c.id === activeId), rid = ch && recSeekable(ch);
+  if (rid) {   // drag shows where; letting go opens the recording at that moment (or stays live at the end)
+    e.stopPropagation(); const bar = $('b-pbar'); bar.setPointerCapture(e.pointerId);
+    const p = spanOf(ch), now = Date.now() / 1000, live = (now - p[0]) / (p[1] - p[0]);
+    const f = ev => { const r = bar.getBoundingClientRect(); return Math.max(0, Math.min(live, (ev.clientX - r.left) / r.width)); };
+    const show = ev => { $('b-ph').style.left = f(ev) * 100 + '%'; };
+    const up = ev => { bar.removeEventListener('pointermove', show); bar.removeEventListener('pointerup', up);
+      const t = p[0] + f(ev) * (p[1] - p[0]), r = recList.find(x => x.id === rid);
+      if (!r || now - t < 30) return scrubState();
+      recPlay(rid, t - r.start); };
+    show(e); bar.addEventListener('pointermove', show); bar.addEventListener('pointerup', up); return;
+  }
   e.stopPropagation(); $('b-pbar').setPointerCapture(e.pointerId); scrubTo(e);
   const mv = ev => scrubTo(ev), up = () => { $('b-pbar').removeEventListener('pointermove', mv); $('b-pbar').removeEventListener('pointerup', up); };
   $('b-pbar').addEventListener('pointermove', mv); $('b-pbar').addEventListener('pointerup', up);
@@ -1460,7 +1571,7 @@ function renderRecs(body, now) {
     ${!L.length ? '<div class="tg-empty">Nothing recorded yet. Pick a film in the guide and press ⏺ Record.</div>' : L.map(r => `<div class="tg-tc"><div class="tg-tt"><span class="mono" style="background:linear-gradient(135deg,#ef4444,#b91c1c)">⏺</span><div style="min-width:0">
       <div class="tg-tn">${r.r ? `<span class="rt">${Math.round(r.r * 10)} %</span> ` : ''}${esc(r.title)}</div>
       <div class="tg-meta">${new Date(r.start * 1000).toLocaleDateString('cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric' })} ${hhmm(r.start)} – ${hhmm(r.end)} · ${esc(r.n)} · ${st(r)}${r.size ? ' · ' + gb(r.size) : ''}</div></div>
-      <div class="tg-tb">${r.size ? `<button class="tg-act go" data-playrec="${esc(r.id)}">▶ Play</button>` : ''}<button class="tg-act" data-unrec="${esc(r.id)}" data-ask="${r.state === 'done' || r.size ? 1 : ''}">${r.state === 'scheduled' ? 'Cancel' : '🗑 Delete'}</button></div></div></div>`).join('')}</div>`;
+      <div class="tg-tb">${r.size ? `<button class="tg-act go" data-playrec="${esc(r.id)}">▶ Play</button>` : ''}${r.state === 'recording' && channels.some(c => c.u === r.u) ? `<button class="tg-act" data-reclive="${esc(r.u)}" title="${esc(r.n)} live">⏭ Live</button>` : ''}<button class="tg-act" data-unrec="${esc(r.id)}" data-ask="${r.state === 'done' || r.size ? 1 : ''}">${r.state === 'scheduled' ? 'Cancel' : '🗑 Delete'}</button></div></div></div>`).join('')}</div>`;
 }
 function bestOf(L, now, until) {
   const seen = new Set(), all = L.flatMap(c => schedFor(c).filter(p => p[3] >= 6.5 && p[4] && !String(p[4]).startsWith('tv') && p[1] > now && p[0] < until).map(p => [c, p]))
@@ -1592,6 +1703,7 @@ $('tvg').addEventListener('click', e => {
   if (t.dataset.rec) { const c = ch(t.dataset.rec), p = schedFor(c).find(q => q[0] === +t.dataset.s); if (p) recAdd(c, p); return; }
   if (t.dataset.unrec) { if (t.dataset.ask && !confirm('Delete this recording from the Mac?')) return; return recDel(t.dataset.unrec); }
   if (t.dataset.playrec) return recPlay(t.dataset.playrec);
+  if (t.dataset.reclive) return tvWatch(channels.find(c => c.u === t.dataset.reclive));
   if (t.dataset.tk) { const box = t.closest('.tg-top'), h = box.querySelector(`.tg-th[data-th="${t.dataset.tk}"]`); return box.scrollTo({ top: h.offsetTop - box.querySelector('.tg-tophd').offsetHeight, behavior: 'smooth' }); }
   if (t.classList.contains('tg-bell') || t.hasAttribute('data-bell')) {
     const c = ch(t.dataset.ch), s = schedFor(c).find(p => p[0] === +t.dataset.s); if (s) scheduleSwitch(c, s[2], hhmm(s[0])); return renderTV();

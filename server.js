@@ -1047,9 +1047,11 @@ function recRoute(req, res, parsed) {
   if (o && !/^http:\/\/(localhost|127\.0\.0\.1):8765$/.test(o) && !/^[a-z]+-extension:\/\/lloieolofdloeibgdgkjmgomdhhcdkef$/.test(o)) { res.writeHead(403); res.end(); return; }
   const json = (code, v) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(v)); };
   const list = () => recs.map(r => ({ ...r, size: recSize(r) }));
+  // film details (TMDB / ČSFD) saved with the recording, so its Info still works after the guide has moved on
+  const info = v => { try { const s = JSON.stringify(v); return v && typeof v === 'object' && s.length < 16000 ? JSON.parse(s) : null; } catch { return null; } };
   if (parsed.pathname === '/rec' && req.method === 'GET') return json(200, { dir: REC_DIR, recs: list() });
   if (parsed.pathname === '/rec' && req.method === 'POST') {
-    let b = ''; req.setEncoding('utf8'); req.on('data', c => { b += c; if (b.length > 8000) req.destroy(); });
+    let b = ''; req.setEncoding('utf8'); req.on('data', c => { b += c; if (b.length > 32000) req.destroy(); });
     req.on('end', () => {
       try {
         const q = JSON.parse(b);
@@ -1057,9 +1059,18 @@ function recRoute(req, res, parsed) {
         if (recs.some(r => r.u === q.u && r.start === q.start)) return json(200, { recs: list() });
         const slug = String(q.title || 'rec').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').slice(0, 40);
         recs.push({ id: `${new Date(q.start * 1000).toISOString().slice(0, 10)}-${slug}-${Date.now().toString(36)}`,
-          u: q.u, n: String(q.n || ''), title: String(q.title || ''), start: +q.start, end: +q.end, r: q.r || null, f: q.f || null, state: 'scheduled' });
+          u: q.u, n: String(q.n || ''), title: String(q.title || ''), start: +q.start, end: +q.end, r: q.r || null, f: q.f || null, i: info(q.i), state: 'scheduled' });
         recSave(); recTick(); json(200, { recs: list() });
       } catch { json(400, { error: 'bad json' }); }
+    });
+    return;
+  }
+  // POST /rec/info?id= {i} — add the film details to a recording made before they were saved with it
+  if (parsed.pathname === '/rec/info' && req.method === 'POST') {
+    let b = ''; req.setEncoding('utf8'); req.on('data', c => { b += c; if (b.length > 32000) req.destroy(); });
+    req.on('end', () => {
+      const r = recs.find(x => x.id === parsed.query.id); if (!r) return json(404, { error: 'not found' });
+      try { const i = info(JSON.parse(b).i); if (i) { r.i = i; recSave(); } json(200, { recs: list() }); } catch { json(400, { error: 'bad json' }); }
     });
     return;
   }

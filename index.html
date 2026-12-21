@@ -1353,7 +1353,7 @@ function renderSched() {
 }
 
 // ── TV GUIDE (EPG page) ─────────────────────────────────────────────────────
-// Full schedule per channel from epg.json ([[startSec, endSec, title], …], ~1 h back to 12 h ahead).
+// Full schedule per channel from epg.json ([[startSec, endSec, title], …], ~1 h back to 24 h ahead).
 // Phone portrait opens on "Now & next"; everything else on the timeline. Tap a channel → its day.
 const tvOpen = () => document.body.classList.contains('tv-open');
 const isPortraitPhone = () => matchMedia('(max-width:700px)').matches;

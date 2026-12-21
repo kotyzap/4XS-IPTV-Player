@@ -18,6 +18,15 @@ const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (
 const COOKIE = 'iptv_me';
 
 export default {
+  // Cron (wrangler.jsonc "triggers"): starts the GitHub EPG build — GitHub's own schedule often skips runs.
+  // Needs the GH_TOKEN secret (fine-grained token, this repo only, Actions: read and write).
+  async scheduled(ev, env, ctx) {
+    if (!env.GH_TOKEN) return console.log('[epg] GH_TOKEN not set');
+    ctx.waitUntil(fetch('https://api.github.com/repos/kotyzap/4XS-IPTV-Player/actions/workflows/epg.yml/dispatches', {
+      method: 'POST', body: JSON.stringify({ ref: 'main' }),
+      headers: { Authorization: 'Bearer ' + env.GH_TOKEN.trim(), Accept: 'application/vnd.github+json', 'User-Agent': 'iptv-4xs-worker' },
+    }).then(async r => console.log('[epg] dispatch ' + r.status + (r.ok ? '' : ' ' + await r.text()))));
+  },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const isOwner = () => {

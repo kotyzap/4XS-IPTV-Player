@@ -13,7 +13,7 @@ const NOT_SHOW_CAT = /zpráv|sport|počasí|soutěž|reality|publicist|nábožen
 const NOT_SHOW = /^(zprávy|události|počasí|sport|branky|studio |hlavní zprávy|interview|teleshopping|hydepark|týden|90'|168 hodin|otázky|nedělní|showtime|noční|ranní|dobré ráno|polední|odpolední|večerní|zpravodaj|regiony|zajímavosti)/i;
 const CACHE_URL = 'https://raw.githubusercontent.com/kotyzap/4XS-IPTV-Player/epg/ratings.json';
 const FEED = 'https://epgshare01.online/epgshare01/epg_ripper_CZ1.xml.gz';
-const BEFORE = 3600, AHEAD = 12 * 3600; // keep programmes overlapping [now-1h, now+12h]
+const BEFORE = 3600, AHEAD = 24 * 3600; // keep programmes overlapping [now-1h, now+24h] (a skipped run still leaves 21 h)
 
 // MUST match epgKey() in index.html
 const key = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()

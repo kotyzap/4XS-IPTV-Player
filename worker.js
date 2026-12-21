@@ -48,7 +48,7 @@ export default {
       }
       const watching = await env.PRIVATE.get('watch:' + new Date().toISOString().slice(0, 10), { type: 'json' }) || { who: {}, ch: {} };
       const pend = hbAgg.get(new Date().toISOString().slice(0, 10));   // this isolate's not-yet-saved minutes
-      if (pend) watching.dev ??= {}; for (const f of ['who', 'ch', 'dev']) for (const [k, v] of Object.entries(pend[f] || {})) watching[f][k] = (watching[f][k] || 0) + v;
+      watching.dev ??= {}; if (pend) for (const f of ['who', 'ch', 'dev']) for (const [k, v] of Object.entries(pend[f] || {})) watching[f][k] = (watching[f][k] || 0) + v;
       return new Response(invitePage(link, label, { ...await listAll(env), watching, cap: +env.MEMBER_DAILY || 30000, usage: await usageToday(env),
         budget: { used: await usedToday(env), max: +env.IPTV_DAILY || 50000 } }), { headers: { ...priv('text/html; charset=utf-8'), 'X-Admin-Via': admin ? 'access' : 'owner' } });
     }

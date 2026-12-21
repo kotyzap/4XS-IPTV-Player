@@ -130,10 +130,11 @@ async function rate(films, shows, cacheFile) {
     const r = await fetch(`https://api.themoviedb.org/3/genre/${kind}/list?language=cs`, { headers: { Authorization: 'Bearer ' + process.env.TMDB_TOKEN } });
     for (const g of (await r.json()).genres || []) into[g.id] = g.name;
   } catch {}
-  // series: one lookup per title ("S|title"), exact name match with 5+ votes, else 30+ votes
+  // series: one lookup per title ("S|title"), exact name match with 5+ votes, else 30+ votes and one name starting
+  // with the other ("Simpsonovi" ~ "Simpsonovi: …") — never just any popular hit ("Fotbal" ≠ All American). v2 = that rule.
   for (const [, title] of shows) {
     const k = 'S|' + title, c = cache[k];
-    if (!c || (c.r == null && today - c.at > 14)) todo.set(k, [title, 0]);
+    if (!c || (c.r == null && today - c.at > 14) || (c.r != null && c.v !== 2)) todo.set(k, [title, 0]);
   }
   const list = [...todo]; let n = 0, hit = 0;
   await Promise.all(Array.from({ length: 6 }, async () => {
@@ -142,8 +143,10 @@ async function rate(films, shows, cacheFile) {
       let best = null;
       if (k.startsWith('S|')) {
         const res = await ask(`query=${encodeURIComponent(title)}`, 'tv'), low = t => (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();   // 'Doblba' = 'Doblba!'
-        best = res.find(f => f.vote_count >= 5 && (low(f.name) === low(title) || low(f.original_name) === low(title))) || res.find(f => f.vote_count >= 30);
-        cache[k] = best ? { r: Math.round(best.vote_average * 10) / 10, at: today, id: 'tv' + best.id, t: best.original_name,
+        const near = (a, b) => (a = low(a), b = low(b), a && b && (a.startsWith(b + ' ') || b.startsWith(a + ' ')));
+        best = res.find(f => f.vote_count >= 5 && (low(f.name) === low(title) || low(f.original_name) === low(title)))
+          || res.find(f => f.vote_count >= 30 && (near(f.name, title) || near(f.original_name, title)));
+        cache[k] = best ? { r: Math.round(best.vote_average * 10) / 10, at: today, v: 2, id: 'tv' + best.id, t: best.original_name,
           y: +(best.first_air_date || '').slice(0, 4) || 0, g: (best.genre_ids || []).map(i => tvGenres[i]).filter(Boolean).slice(0, 3),
           o: (best.overview || '').slice(0, 400), p: best.poster_path || '', s: 1 } : { r: null, at: today };
         if (best) hit++;

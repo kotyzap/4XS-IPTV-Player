@@ -14,7 +14,7 @@ In English and Czech.
 
 [![Watch now](https://img.shields.io/badge/▶%20Watch%20now-iptv.4xs.dev-7c3aed?style=flat-square)](https://iptv.4xs.dev)
 [![Project page](https://img.shields.io/badge/Project%20page-kotyzap.github.io-2563eb?style=flat-square)](https://kotyzap.github.io/4XS-IPTV-Player/)
-![Version](https://img.shields.io/badge/version-5.1-7c3aed?style=flat-square)
+![Version](https://img.shields.io/badge/version-6.0-7c3aed?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-16a34a?style=flat-square)
 
 ![Player with the info banner](docs/screenshots/player.jpg)
@@ -150,6 +150,21 @@ The toolbar button opens a small menu: Watch, TV guide, your favorites with what
 extension plays the same free channels as iptv.4xs.dev (no recording, no HEVC conversion). With the Mac app running on the same
 computer it finds it and plays all its channels through it, recording included. Build it yourself: `node build-extension.js`
 → `dist/4XS-IPTV-Chrome/`.
+
+## Apple Watch (experimental)
+
+<img src="docs/screenshots/apple-watch.jpg" alt="ČT24 playing on an Apple Watch" width="320" align="right">
+
+ČT1, ČT2 and other Czech channels come in HEVC, which the watch can't play — you'd get sound only. The Mac app turns any
+channel into a light H.264 copy (360p, about 450 kbit/s) on demand, so the picture plays on your wrist too.
+
+1. **In the Mac app:** ⚙ Settings → *Download watch.m3u* — your favorites first, then the rest.
+2. **On your iPhone:** open the file in a watch IPTV player such as Cable and sync it to the watch.
+3. **Pick a channel:** the first start takes about 10 seconds. The Mac stops the copy when nobody is watching.
+
+Your Mac has to be on while you watch. How it works: see *Apple Watch* under [Features](#features).
+
+<br clear="right">
 
 ## Quick start
 

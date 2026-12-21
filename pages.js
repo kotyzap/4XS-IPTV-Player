@@ -95,14 +95,22 @@ const dayList=p=>{const all=Object.keys(D).sort();if(p==='all'){const f=all[0]||
 const sum=(L,f)=>{const o={};for(const d of L)for(const[k,v]of Object.entries((D[d]||{})[f]||{}))o[k]=(o[k]||0)+v;return Object.entries(o).sort((a,b)=>b[1]-a[1])};
 const rows=(L,tot,icon,col)=>{const mx=L[0]?.[1]||1;return '<div class="tc">'+L.map(([k,m],i)=>'<div class="tr"><span class="tn">'+(icon?icon(k)+' ':(i+1)+'. ')+esc(k)+'</span><span class="tb"><i style="width:'+(m/mx*100).toFixed(1)+'%'+(col?';background:'+col(k):'')+'"></i></span><span class="tm">'+hm(m)+(tot?' · '+Math.round(m/tot*100)+' %':'')+'</span></div>').join('')+'</div>'};
 // stacked bars per day: segs(day) → [[label, value, colour]]
-const lbl=(k,n)=>{if(k==='early')return '…';if(k.length===10)return k.slice(5).replace('-','/');const t=new Date(k+':00:00Z');return n<=25?String(t.getHours()).padStart(2,'0'):t.toLocaleDateString('en-GB',{weekday:'short'})};
-const tip=k=>k==='early'?'Before hourly counting (time not recorded)':k.length===10?k:new Date(k+':00:00Z').toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const isE=k=>k.startsWith('early');
+const lbl=(k,n)=>{if(isE(k))return '…';if(k.length===10)return k.slice(5).replace('-','/');const t=new Date(k+':00:00Z');return n<=25?String(t.getHours()).padStart(2,'0'):t.toLocaleDateString('en-GB',{weekday:'short'})};
+const tip=k=>isE(k)?new Date(k.slice(6)+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+' · before hourly counting (time not recorded)':k.length===10?new Date(k+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}):new Date(k+':00:00Z').toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const chart=(L,segs,fmt,title,per)=>{const W=640,H=130,pad=18,n=L.length,bw=(W-2)/n,vals=L.map(d=>segs(d).reduce((s,x)=>s+x[1],0)),mx=Math.max(1,...vals);
-  let g='';L.forEach((d,i)=>{let y=H-pad;for(const[l,v,c]of segs(d)){if(!v)continue;const h=v/mx*(H-pad-14);y-=h;g+='<rect x="'+(1+i*bw+bw*.12).toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+(bw*.76).toFixed(1)+'" height="'+h.toFixed(1)+'" fill="'+c+'" rx="'+(n>60?0.5:2)+'"><title>'+tip(d)+' · '+esc(l)+': '+fmt(v)+'</title></rect>'}});
+  let g='',hit='';L.forEach((d,i)=>{let y=H-pad;const sg=segs(d).filter(x=>x[1]>0);for(const[l,v,c]of sg){const h=v/mx*(H-pad-14);y-=h;g+='<rect x="'+(1+i*bw+bw*.12).toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+(bw*.76).toFixed(1)+'" height="'+h.toFixed(1)+'" fill="'+c+'" rx="'+(n>60?0.5:2)+'"/>'}
+    TIPS.push({t:tip(d),rows:sg,fmt});hit+='<rect class="hit" data-k="'+(TIPS.length-1)+'" x="'+(1+i*bw).toFixed(1)+'" y="0" width="'+bw.toFixed(2)+'" height="'+(H-pad)+'"/>'});
   const lab=i=>'<text x="'+(1+i*bw+bw/2).toFixed(1)+'" y="'+(H-4)+'" text-anchor="middle">'+lbl(L[i],n)+'</text>';
-  let x='';if(L[0].length>10||L[0]==='early'){const step=n<=25?3:24;for(let i=0;i<n;i++){const hh=L[i]==='early'?-1:new Date(L[i]+':00:00Z').getHours();if(L[i]==='early'||(n<=25?hh%step===0:hh===12))x+=lab(i)}}else{const step=Math.max(1,Math.ceil(n/10));for(let i=0;i<n;i+=step)x+=lab(i)}
-  return '<div class="ct">'+title+' <small>max '+fmt(mx)+'/'+(per||'day')+'</small></div><svg class="hg" viewBox="0 0 '+W+' '+H+'"><line class="ax" x1="0" x2="'+W+'" y1="'+(H-pad)+'" y2="'+(H-pad)+'"/>'+g+x+'</svg>'};
-const render=p=>{
+  let x='';if(L[0].length>10||isE(L[0])){const step=n<=25?3:24;for(let i=0;i<n;i++){const e=isE(L[i]),hh=e?-1:new Date(L[i]+':00:00Z').getHours();if(e?n<=25:(n<=25?hh%step===0:hh===12))x+=lab(i)}}else{const step=Math.max(1,Math.ceil(n/10));for(let i=0;i<n;i+=step)x+=lab(i)}
+  return '<div class="ct">'+title+' <small>max '+fmt(mx)+'/'+(per||'day')+'</small></div><svg class="hg" viewBox="0 0 '+W+' '+H+'"><line class="ax" x1="0" x2="'+W+'" y1="'+(H-pad)+'" y2="'+(H-pad)+'"/>'+g+x+hit+'</svg>'};
+// hover box: the column's time, each part and the total
+let TIPS=[];const tipEl=document.createElement('div');tipEl.className='stip';tipEl.hidden=true;document.body.appendChild(tipEl);
+$b.addEventListener('mousemove',e=>{const r=e.target.closest&&e.target.closest('.hit');if(!r){tipEl.hidden=true;return}const T0=TIPS[+r.dataset.k];if(!T0)return;
+  const tot=T0.rows.reduce((s,x)=>s+x[1],0);tipEl.innerHTML='<b>'+esc(T0.t)+'</b>'+(T0.rows.length?T0.rows.slice().reverse().map(([l,v,c])=>'<div><i style="background:'+c+'"></i>'+esc(l==='Unknown'?'Device not recorded':l)+'<span>'+T0.fmt(v)+'</span></div>').join('')+(T0.rows.length>1?'<div class="st"><i></i>Total<span>'+T0.fmt(tot)+'</span></div>':''):'<div>Nothing</div>');
+  tipEl.hidden=false;const w=tipEl.offsetWidth,h=tipEl.offsetHeight;tipEl.style.left=Math.min(innerWidth-w-8,e.clientX+14)+'px';tipEl.style.top=(e.clientY+h+20>innerHeight?e.clientY-h-12:e.clientY+16)+'px'});
+$b.addEventListener('mouseleave',()=>tipEl.hidden=true);
+const render=p=>{TIPS=[];
   const L=dayList(p),who=sum(L,'who'),ch=sum(L,'ch'),dev=sum(L,'dev'),tot=who.reduce((s,x)=>s+x[1],0),dtot=dev.reduce((s,x)=>s+x[1],0),cats=[...new Set(DEV.map(x=>x[2]))];
   let h='<p class="sm2">'+(p==1?'Today':L[0]+' – '+L[L.length-1])+' · <b>'+hm(tot)+'</b> watched'+(p!=1&&L.length?' · '+hm(Math.round(tot/L.length))+' a day':'')+'</p>';
   const byCat=o=>cats.map(c=>{let v=0;for(const[k,m]of Object.entries(o||{}))if(kind(k)[2]===c)v+=m;return[c,v,DEV.find(x=>x[2]===c)[3]]});
@@ -110,11 +118,11 @@ const render=p=>{
   const dayDev=d=>{const x=D[d]||{},o={...(x.dev||{})},w=Object.values(x.who||{}).reduce((s,v)=>s+v,0)+(x.dev?.['Apple Watch']||0),k=Object.values(o).reduce((s,v)=>s+v,0);if(w>k)o.Unknown=w-k;return o};
   const hasHr=L.some(d=>Object.keys((D[d]||{}).hr||{}).length),first=Object.keys(D).sort().find(d=>Object.keys(D[d].hr||{}).length);
   if(p==1||p==7){   // hourly: keys "YYYY-MM-DDTHH" (UTC), shown in local time; hours only exist from when hourly counting started
-    const nowH=new Date().toISOString().slice(0,13),HL=[];for(const d of L)for(let i=0;i<24;i++){const k=d+'T'+String(i).padStart(2,'0');if(p==1||k<=nowH)HL.push(k)}   // Today: the whole day, later hours empty
-    // Today: minutes from before hourly counting get one grey-labelled bar in front ("…"), split by device where known
-    const early={};if(p==1){const all=dayDev(T),hr=(D[T]||{}).hr||{};for(const[k,m]of Object.entries(all)){let t=0;for(const o of Object.values(hr))t+=o[k]||0;if(m>t)early[k]=m-t}}
-    if(Object.keys(early).length)HL.unshift('early');
-    h+=chart(HL,k=>byCat(k==='early'?early:((D[k.slice(0,10)]||{}).hr||{})[k.slice(11)]),hm,'Minutes watched per hour','hour');
+    // minutes from before hourly counting: a "…" bar in front of that day's hours, split by device where known
+    const earlyOf=d=>{const o={},all=dayDev(d),hr=(D[d]||{}).hr||{};for(const[k,m]of Object.entries(all)){let t=0;for(const x of Object.values(hr))t+=x[k]||0;if(m>t)o[k]=m-t}return o};
+    const nowH=new Date().toISOString().slice(0,13),HL=[];
+    for(const d of L){if(Object.keys(earlyOf(d)).length)HL.push('early:'+d);for(let i=0;i<24;i++){const k=d+'T'+String(i).padStart(2,'0');if(p==1||k<=nowH)HL.push(k)}}   // Today: the whole day, later hours empty
+    h+=chart(HL,k=>byCat(isE(k)?earlyOf(k.slice(6)):((D[k.slice(0,10)]||{}).hr||{})[k.slice(11)]),hm,'Minutes watched per hour','hour');
     h+='<div class="lg">'+cats.filter(c=>c!=='Unknown'&&dev.some(([k])=>kind(k)[2]===c)).map(c=>'<span><i style="background:'+DEV.find(x=>x[2]===c)[3]+'"></i>'+c+'</span>').join('')+'</div>';
     const fh=first&&Object.keys(D[first].hr).sort()[0];
     h+='<p class="sm2">Hourly counting started '+(first?new Date(first+'T'+fh+':00:00Z').toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'21 Dec')+(hasHr?'':' — nothing watched since')+'; earlier minutes are in the daily totals'+(p==7?' below':'')+'.</p>';
@@ -149,6 +157,10 @@ export const invitePage = (link, label, data) => shell('Invite · 4XS IPTV', `<s
 .dash{display:grid;grid-template-columns:1fr 1fr;gap:0 40px} .dash>div>h2:first-child{margin-top:18px} .dash .full{grid-column:1/-1}
 .ss .hd{margin-top:18px} .ss .hd h2{margin:0} .ss .sw{margin:0} .sm2{color:var(--muted);font-size:.85rem;margin:8px 0 4px} .sm2 b{color:var(--text)}
 .ss h3{font-size:.9rem;margin:18px 0 4px} .sg{display:grid;grid-template-columns:1fr 1fr;gap:0 40px} @media (max-width:820px){.sg{grid-template-columns:1fr}}
+.hg .hit{fill:transparent} .hg .hit:hover{fill:rgba(127,127,127,.12)}
+.stip{position:fixed;z-index:20;min-width:170px;padding:8px 10px;border-radius:10px;background:var(--card);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:.8rem;pointer-events:none}
+.stip[hidden]{display:none} .stip b{display:block;margin-bottom:4px} .stip div{display:flex;align-items:center;gap:6px} .stip i{width:9px;height:9px;border-radius:2px;flex:none}
+.stip span{margin-left:auto;padding-left:14px;font-variant-numeric:tabular-nums} .stip .st{border-top:1px solid var(--line);margin-top:4px;padding-top:4px;font-weight:600}
 .ct{font-size:.85rem;font-weight:600;margin:14px 0 0} .ct small{font-weight:400;color:var(--muted)}
 @media (max-width:820px){.dash{grid-template-columns:1fr}}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}

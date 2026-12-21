@@ -79,7 +79,7 @@ In English and Czech.
   in multiview, browsers that decode HEVC themselves (Chrome / Safari on a Mac) get it directly, so 18 tiles
   don't mean 18 ffmpeg jobs.
 - **Twitch & YouTube live** — add a channel or video URL and it becomes a numbered channel.
-- **Programme guide (EPG)** — now / next for ~80 Czech channels from a free XMLTV feed, rebuilt every 3 hours by a
+- **Programme guide (EPG)** — now / next for ~80 Czech channels from a free XMLTV feed, rebuilt every 12 hours by a
   GitHub Action (`epg-build.js` → `epg.json` on the `epg` branch) and shown in the guide, the info banner and on
   every multiview tile. Works on the hosted site too. Locally you can add any XMLTV feed in `config.json`.
 - **TV guide** — `P` or the button on top of the channel list: a timeline from an hour ago to 12 hours ahead
@@ -235,7 +235,7 @@ Copy `config.example.json` to `config.json`:
 `server.js` serves the page and acts as a local proxy: it adds CORS headers, rewrites HLS playlists,
 starts an ffmpeg transcode for HEVC streams (skipped for multiview tiles when the browser decodes HEVC), and
 can build the EPG from your own XMLTV feeds. The default programme data comes from `epg.json`, which
-`.github/workflows/epg.yml` rebuilds every 3 hours from a free public XMLTV feed. `index.html` is a single file with
+`.github/workflows/epg.yml` rebuilds every 12 hours (two days ahead) from a free public XMLTV feed. `index.html` is a single file with
 no framework — [hls.js](https://github.com/video-dev/hls.js) does the playback. The health checker
 uses the plain pass-through proxy, so checking HEVC channels never starts a transcode.
 

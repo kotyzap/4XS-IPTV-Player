@@ -906,7 +906,8 @@ function progPct(cur) {
 // Schedule built every 12 h by .github/workflows/epg.yml (epg-build.js) from a free XMLTV feed.
 const EPG_URL = 'https://raw.githubusercontent.com/kotyzap/4XS-IPTV-Player/epg/epg.json';
 let epgSched = null, epgSchedTs = 0, csfdTips = [], csfdFilms = {};
-const hhmm = s => new Date(s * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+const hhFmt = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });   // one formatter: the 2-day guide formats ~30 000 times per render
+const hhmm = s => hhFmt.format(s * 1000);
 function epgNow() { // schedule → { key: { current, next } } — same shape as the local server's /epg
   const now = Date.now() / 1000, out = {};
   for (const [k, l0] of Object.entries(epgSched.ch)) {

@@ -20,6 +20,6 @@
   },
   "kv_namespaces": [{ "binding": "PRIVATE", "id": "41dc18280a514769a40d8d3e4085e6ad" }],
   "routes": [{ "pattern": "iptv.4xs.dev", "custom_domain": true }],
-  // Starts the EPG build on GitHub every 3 h at :17 UTC (see scheduled() in worker.js; needs the GH_TOKEN secret)
-  "triggers": { "crons": ["17 */3 * * *"] }
+  // Starts the EPG build on GitHub every 12 h at :17 UTC (see scheduled() in worker.js; needs the GH_TOKEN secret)
+  "triggers": { "crons": ["17 */12 * * *"] }
 }

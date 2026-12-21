@@ -403,14 +403,13 @@ body.settings-open #settings{transform:none}
   .tg-tophd:has(.tg-tks){padding:6px 0;flex-wrap:nowrap} .tg-tophd:has(.tg-tks)>.tg-act,.tg-tophd:has(.tg-tks)>b{display:none}
   .tg-tks{flex:1;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none} .tg-tks::-webkit-scrollbar{display:none} .tg-tks .cat{flex:none;padding:6px 11px}
 }
-/* phone portrait, single channel: picture at the top, the info bar under it (always visible), coming-up / details in the free space below */
+/* phone portrait, single channel: picture at the top, the info bar under it, coming-up / details in the free space below */
 @media (max-width:700px) and (orientation:portrait){
   #player{align-items:flex-start;padding-top:52px}
   #video,#embed,#lastframe{height:auto;aspect-ratio:16/9} #lastframe{top:52px;bottom:auto}
   .zapbtn{top:calc(52px + 28.125vw)}
   #msg{inset:52px 0 auto;height:56.25vw} #msg-icon{font-size:40px}
   #bar{top:calc(60px + 56.25vw);bottom:auto}
-  body.idle #bar{opacity:1;pointer-events:auto;transform:translateX(-50%)}
   #b-up{top:calc(100% + 8px);bottom:auto;max-height:calc(100dvh - 76px - 56.25vw - 100%);overflow-y:auto}
 }
 /* phones: slim channel column, logos only */

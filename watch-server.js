@@ -76,7 +76,7 @@ const SEG_S = 4;   // -hls_time below: each segment fetched by the watch = 4 s w
 http.createServer(async (req, res) => {
   if (req.url === `/${KEY}/usage` && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    const u = dayUse(); return res.end(JSON.stringify({ day: today(), ...u, wdev: Object.fromEntries(Object.entries(u.wseg || {}).map(([d, n]) => [d, Math.round(n * SEG_S / 60)])) }));
+    const u = dayUse(); return res.end(JSON.stringify({ day: today(), ...u, wdev: { 'Apple Watch': Math.round(Object.values(u.wseg || {}).reduce((a, b) => a + b, 0) * SEG_S / 60) } }));
   }
   if (req.url === '/report' && req.method === 'POST') {
     let body = ''; req.setEncoding('utf8'); req.on('data', c => { body += c; if (body.length > 1000) req.destroy(); });
@@ -116,7 +116,8 @@ http.createServer(async (req, res) => {
   const id = crypto.createHash('sha1').update(src).digest('hex').slice(0, 12), file = m[3];
   if (!jobs.has(id)) { if (file !== 'index.m3u8') { res.writeHead(404); return res.end(); } start(id, src); }
   touch(id); const du = dayUse(); du.watch++;
-  if (file !== 'index.m3u8') { const d = devOf(req.headers['user-agent']); du.wseg ??= {}; du.wseg[d] = (du.wseg[d] || 0) + 1; du.ua ??= {}; if (Object.keys(du.ua).length < 10) du.ua[d] = String(req.headers['user-agent'] || '').slice(0, 160); }
+  // only watch.m3u comes here, and watch players (Cable) send a stock iPhone User-Agent — so every segment counts as the watch
+  if (file !== 'index.m3u8') { du.wseg ??= {}; du.wseg['Apple Watch'] = (du.wseg['Apple Watch'] || 0) + 1; du.ua = { 'Apple Watch': String(req.headers['user-agent'] || '').slice(0, 160) }; }
   saveUsage();
   const dir = jobs.get(id).dir;
   if (file === 'index.m3u8' && !(await ready(dir, 25000))) { res.writeHead(503, { 'Retry-After': '3' }); return res.end('starting'); }

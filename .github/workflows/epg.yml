@@ -1,7 +1,7 @@
-# Rebuilds epg.json every 3 h and force-pushes it as the only file on branch "epg" (no history growth).
+# Rebuilds epg.json every 12 h and force-pushes it as the only file on branch "epg" (no history growth).
 name: EPG
 on:
-  schedule: [{ cron: '17 */3 * * *' }]
+  schedule: [{ cron: '17 */12 * * *' }]
   workflow_dispatch:
 permissions: { contents: write }
 jobs:

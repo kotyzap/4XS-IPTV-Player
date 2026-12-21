@@ -903,7 +903,7 @@ function progPct(cur) {
   if (e <= s) { if (now < s) s.setDate(s.getDate() - 1); else e.setDate(e.getDate() + 1); }
   return Math.max(0, Math.min(100, (now - s) / (e - s) * 100));
 }
-// Schedule built every 3 h by .github/workflows/epg.yml (epg-build.js) from a free XMLTV feed.
+// Schedule built every 12 h by .github/workflows/epg.yml (epg-build.js) from a free XMLTV feed.
 const EPG_URL = 'https://raw.githubusercontent.com/kotyzap/4XS-IPTV-Player/epg/epg.json';
 let epgSched = null, epgSchedTs = 0, csfdTips = [], csfdFilms = {};
 const hhmm = s => new Date(s * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -920,8 +920,8 @@ function epgNow() { // schedule → { key: { current, next } } — same shape as
 }
 async function fetchEPG() {
   try {
-    // every 15 min; the ?t= changes every 5 min so GitHub's CDN can't hand out an older copy (it caches ~5 min)
-    if (Date.now() - epgSchedTs > 15 * 60e3) { const r = await fetch(EPG_URL + '?t=' + Math.floor(Date.now() / 300e3), { cache: 'no-cache' }); if (r.ok) { epgSched = await r.json(); epgSchedTs = Date.now(); } }
+    // every hour (the file is rebuilt every 12 h); the ?t= changes every 5 min so GitHub's CDN can't hand out an older copy (it caches ~5 min)
+    if (Date.now() - epgSchedTs > 60 * 60e3) { const r = await fetch(EPG_URL + '?t=' + Math.floor(Date.now() / 300e3), { cache: 'no-cache' }); if (r.ok) { epgSched = await r.json(); epgSchedTs = Date.now(); } }
   } catch {}
   // ČSFD ratings are for the Czech version; in English the guide uses TMDB only
   if (HAS_APP && LANG === 'cs') try { const j = await (await fetch(APP + '/csfd', { cache: 'no-store' })).json(); csfdTips = j.tips || []; csfdFilms = j.films || {}; } catch {}
@@ -1396,7 +1396,7 @@ function renderSched() {
 }
 
 // ── TV GUIDE (EPG page) ─────────────────────────────────────────────────────
-// Full schedule per channel from epg.json ([[startSec, endSec, title], …], ~1 h back to 24 h ahead).
+// Full schedule per channel from epg.json ([[startSec, endSec, title], …], ~1 h back to 48 h ahead).
 // Phone portrait opens on "Now & next"; everything else on the timeline. Tap a channel → its day.
 const tvOpen = () => document.body.classList.contains('tv-open');
 const isPortraitPhone = () => matchMedia('(max-width:700px)').matches;
@@ -1732,9 +1732,9 @@ function renderTV(scrollToNow) {
     }).join('')}</div>`;
   } else {
     const pph = innerHeight <= 500 ? 240 : 200, pps = pph / 3600;
-    const t0 = Math.floor((now - 3600) / 1800) * 1800, t1 = Math.min(now + 12 * 3600, Math.max(...L.flatMap(c => schedFor(c).map(p => p[1]))));
+    const t0 = Math.floor((now - 3600) / 1800) * 1800, t1 = Math.min(now + 48 * 3600, Math.max(...L.flatMap(c => schedFor(c).map(p => p[1]))));
     const W = Math.ceil((t1 - t0) * pps), x = t => ((Math.min(Math.max(t, t0), t1) - t0) * pps).toFixed(1);
-    let ticks = ''; for (let t = t0; t < t1; t += 1800) ticks += `<span class="tg-tick" style="left:${x(t)}px${Math.abs(t - now) * pps < 52 && t <= now ? ';color:transparent' : ''}">${hhmm(t)}</span>`;
+    let ticks = ''; for (let t = t0; t < t1; t += 1800) ticks += `<span class="tg-tick" style="left:${x(t)}px${Math.abs(t - now) * pps < 52 && t <= now ? ';color:transparent' : ''}">${new Date(t * 1000).getHours() + new Date(t * 1000).getMinutes() ? '' : `<b style="color:var(--text);margin-right:4px">${new Date(t * 1000).toLocaleDateString('en-GB', { weekday: 'short' })}</b>`}${hhmm(t)}</span>`;
     const rows = L.map(c => {
       const blocks = schedFor(c).filter(p => p[1] > t0 && p[0] < t1).map(p => {
         const l = +x(p[0]), w = Math.max(3, +x(p[1]) - l - 3), st = p[1] <= now ? 'past' : p[0] <= now ? 'now' : 'fut';
@@ -1773,9 +1773,9 @@ function renderTVDay(ch, now) {
   body.innerHTML = `<div class="tg-dh"><button class="tg-b" id="tg-dback">‹ ${tvView === 'list' ? 'Now &amp; next' : 'Timeline'}</button><span class="mono" style="background:${grad(ch)}">${esc(mono(ch.n))}</span>
     <span style="flex:1;min-width:0"><b>${esc(ch.n)}</b><div class="tg-day">${ch.num} · ${new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</div></span>
     <button class="tg-x" id="tg-dfav" title="Favorite" style="color:#d97706">${favs.has(ch.u) ? '★' : '☆'}</button></div>
-    <div class="tg-list">${items.map(p => {
-      const st = p[1] <= now ? 'past' : p[0] <= now ? 'now' : 'fut', armed = isArmed(ch, p[0]);
-      return `<div class="tg-di ${st}"><time>${hhmm(p[0])}</time><div style="min-width:0"><div class="dt">${rt(p)}${esc(p[2])}</div>${st === 'now' ? `<div class="dl"><span class="tg-live">ON NOW</span><span class="prog"><i style="width:${Math.round((now - p[0]) / (p[1] - p[0]) * 100)}%"></i></span><span>until ${hhmm(p[1])}</span></div>` : ''}</div>
+    <div class="tg-list">${items.map((p, j) => {
+      const st = p[1] <= now ? 'past' : p[0] <= now ? 'now' : 'fut', armed = isArmed(ch, p[0]), d = t => new Date(t * 1000).toDateString();
+      return `${j && d(p[0]) !== d(items[j - 1][0]) ? `<div class="tg-th">${new Date(p[0] * 1000).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })}</div>` : ''}<div class="tg-di ${st}"><time>${hhmm(p[0])}</time><div style="min-width:0"><div class="dt">${rt(p)}${esc(p[2])}</div>${st === 'now' ? `<div class="dl"><span class="tg-live">ON NOW</span><span class="prog"><i style="width:${Math.round((now - p[0]) / (p[1] - p[0]) * 100)}%"></i></span><span>until ${hhmm(p[1])}</span></div>` : ''}</div>
         ${st === 'fut' ? `<button class="tg-bell${armed ? ' on' : ''}" data-ch="${ch.id}" data-s="${p[0]}" title="Switch me to ${esc(ch.n)} at ${hhmm(p[0])}">⏰</button>` : '<span></span>'}</div>`;
     }).join('')}</div><button class="tg-watch" data-watch="${ch.id}">▶ Watch ${esc(ch.n)} live</button>`;
   $('tg-dback').onclick = () => { tvDay = null; renderTV(true); };

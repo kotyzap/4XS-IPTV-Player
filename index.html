@@ -412,6 +412,14 @@ body.settings-open #settings{transform:none}
   #bar{top:calc(60px + 56.25vw);bottom:auto}
   #b-up{top:calc(100% + 8px);bottom:auto;max-height:calc(100dvh - 76px - 56.25vw - 100%);overflow-y:auto}
 }
+/* phones, multiview: slim tile info so the picture stays visible — small number, name + programme; buttons only on the tile with sound */
+@media (max-width:700px), (max-height:500px){
+  .cell .tosd{left:4px;right:4px;bottom:4px;padding:5px 7px;gap:7px;border-radius:11px}
+  .t-num{min-width:26px;height:26px;border-radius:8px;font-size:13px}
+  .t-name{font-size:12px} .t-name .chip{display:none} .t-epg{font-size:10.5px;margin-top:0} .tosd .prog{height:2px;margin-top:3px}
+  .cell:not(.focused) .t-act{display:none} .t-act button{width:26px;height:26px} .t-act svg{width:16px;height:16px}
+}
+@media (max-width:700px){ .cell .tosd{flex-wrap:wrap;row-gap:2px} .t-act{flex-basis:100%;justify-content:space-between} }
 /* phones: slim channel column, logos only */
 @media (max-width:700px), (max-height:500px){
   #tvg{--tg-ch:60px}

@@ -96,13 +96,14 @@ const sum=(L,f)=>{const o={};for(const d of L)for(const[k,v]of Object.entries((D
 const rows=(L,tot,icon,col)=>{const mx=L[0]?.[1]||1;return '<div class="tc">'+L.map(([k,m],i)=>'<div class="tr"><span class="tn">'+(icon?icon(k)+' ':(i+1)+'. ')+esc(k)+'</span><span class="tb"><i style="width:'+(m/mx*100).toFixed(1)+'%'+(col?';background:'+col(k):'')+'"></i></span><span class="tm">'+hm(m)+(tot?' · '+Math.round(m/tot*100)+' %':'')+'</span></div>').join('')+'</div>'};
 // stacked bars per day: segs(day) → [[label, value, colour]]
 const isE=k=>k.startsWith('early');
-const lbl=(k,n)=>{if(isE(k))return '…';if(k.length===10)return k.slice(5).replace('-','/');const t=new Date(k+':00:00Z');return n<=25?String(t.getHours()).padStart(2,'0'):t.toLocaleDateString('en-GB',{weekday:'short'})};
-const tip=k=>isE(k)?new Date(k.slice(6)+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+' · before hourly counting (time not recorded)':k.length===10?new Date(k+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}):new Date(k+':00:00Z').toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const kb=k=>k.split('+')[0];
+const lbl=(k,n)=>{if(isE(k))return '…';if(k.length===10)return k.slice(5).replace('-','/');const t=new Date(kb(k)+':00:00Z');return n<=25?String(t.getHours()).padStart(2,'0'):t.toLocaleDateString('en-GB',{weekday:'short'})};
+const tip=k=>isE(k)?new Date(k.slice(6)+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+' · before hourly counting (time not recorded)':k.length===10?new Date(k+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}):k.includes('+')?(t=>t.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+', '+t.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+'–'+new Date(+t+ +k.split('+')[1]*36e5).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}))(new Date(kb(k)+':00:00Z')):new Date(k+':00:00Z').toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const chart=(L,segs,fmt,title,per)=>{const W=640,H=130,pad=18,n=L.length,bw=(W-2)/n,vals=L.map(d=>segs(d).reduce((s,x)=>s+x[1],0)),mx=Math.max(1,...vals);
   let g='',hit='';L.forEach((d,i)=>{let y=H-pad;const sg=segs(d).filter(x=>x[1]>0);for(const[l,v,c]of sg){const h=v/mx*(H-pad-14);y-=h;g+='<rect x="'+(1+i*bw+bw*.12).toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+(bw*.76).toFixed(1)+'" height="'+h.toFixed(1)+'" fill="'+c+'" rx="'+(n>60?0.5:2)+'"/>'}
     TIPS.push({t:tip(d),rows:sg,fmt});hit+='<rect class="hit" data-k="'+(TIPS.length-1)+'" x="'+(1+i*bw).toFixed(1)+'" y="0" width="'+bw.toFixed(2)+'" height="'+(H-pad)+'"/>'});
   const lab=i=>'<text x="'+(1+i*bw+bw/2).toFixed(1)+'" y="'+(H-4)+'" text-anchor="middle">'+lbl(L[i],n)+'</text>';
-  let x='';if(L[0].length>10||isE(L[0])){const step=n<=25?3:24;for(let i=0;i<n;i++){const e=isE(L[i]),hh=e?-1:new Date(L[i]+':00:00Z').getHours();if(e?n<=25:(n<=25?hh%step===0:hh===12))x+=lab(i)}}else{const step=Math.max(1,Math.ceil(n/10));for(let i=0;i<n;i+=step)x+=lab(i)}
+  let x='';if(L[0].length>10||isE(L[0])){const step=n<=25?3:24;for(let i=0;i<n;i++){const e=isE(L[i]),hh=e?-1:new Date(kb(L[i])+':00:00Z').getHours();if(e?n<=25:(n<=25?hh%step===0:hh===12))x+=lab(i)}}else{const step=Math.max(1,Math.ceil(n/10));for(let i=0;i<n;i+=step)x+=lab(i)}
   return '<div class="ct">'+title+' <small>max '+fmt(mx)+'/'+(per||'day')+'</small></div><svg class="hg" viewBox="0 0 '+W+' '+H+'"><line class="ax" x1="0" x2="'+W+'" y1="'+(H-pad)+'" y2="'+(H-pad)+'"/>'+g+x+hit+'</svg>'};
 // hover box: the column's time, each part and the total
 let TIPS=[];const tipEl=document.createElement('div');tipEl.className='stip';tipEl.hidden=true;document.body.appendChild(tipEl);
@@ -122,7 +123,14 @@ const render=p=>{TIPS=[];
     const earlyOf=d=>{const o={},all=dayDev(d),hr=(D[d]||{}).hr||{};for(const[k,m]of Object.entries(all)){let t=0;for(const x of Object.values(hr))t+=x[k]||0;if(m>t)o[k]=m-t}return o};
     const nowH=new Date().toISOString().slice(0,13),HL=[];
     for(const d of L){if(Object.keys(earlyOf(d)).length)HL.push('early:'+d);for(let i=0;i<24;i++){const k=d+'T'+String(i).padStart(2,'0');if(p==1||k<=nowH)HL.push(k)}}   // Today: the whole day, later hours empty
-    h+=chart(HL,k=>byCat(isE(k)?earlyOf(k.slice(6)):((D[k.slice(0,10)]||{}).hr||{})[k.slice(11)]),hm,'Minutes watched per hour','hour');
+    const hrOf=k=>((D[k.slice(0,10)]||{}).hr||{})[k.slice(11)]||{};
+    let keys=HL,segOf=k=>isE(k)?earlyOf(k.slice(6)):hrOf(k);
+    if(p==7){   // a week of single hours is too thin: 3-hour blocks of local time (00–03, 03–06, …)
+      const B=[];let cur=null;for(const k of HL){if(isE(k)){B.push(k);cur=null;continue}const lh=new Date(k+':00:00Z').getHours();if(!cur||lh%3===0){cur=[k];B.push(cur)}else cur.push(k)}
+      const span={};keys=B.map(x=>{if(typeof x==='string')return x;const key=x[0]+'+'+x.length;span[key]=x;return key});
+      segOf=k=>{if(isE(k))return earlyOf(k.slice(6));const o={};for(const hk of span[k])for(const[d,m]of Object.entries(hrOf(hk)))o[d]=(o[d]||0)+m;return o};
+    }
+    h+=chart(keys,k=>byCat(segOf(k)),hm,p==7?'Minutes watched per 3 hours':'Minutes watched per hour',p==7?'3 h':'hour');
     h+='<div class="lg">'+cats.filter(c=>c!=='Unknown'&&dev.some(([k])=>kind(k)[2]===c)).map(c=>'<span><i style="background:'+DEV.find(x=>x[2]===c)[3]+'"></i>'+c+'</span>').join('')+'</div>';
     const fh=first&&Object.keys(D[first].hr).sort()[0];
     h+='<p class="sm2">Hourly counting started '+(first?new Date(first+'T'+fh+':00:00Z').toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'21 Dec')+(hasHr?'':' — nothing watched since')+'; earlier minutes are in the daily totals'+(p==7?' below':'')+'.</p>';

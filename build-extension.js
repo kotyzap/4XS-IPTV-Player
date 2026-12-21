@@ -47,17 +47,12 @@ const OUT = path.join(__dirname, 'dist', '4XS-IPTV-Chrome');
   // toolbar popup: Watch · TV guide · ★ favorites with what's on now (extension/)
   for (const f of ['popup.html', 'popup.js', 'csfd-grab.js', 'background.js']) fs.copyFileSync(path.join(__dirname, 'extension', f), path.join(OUT, f));
 
-  // icons: 📺 on the 4XS red tile
+  // icons: the 4XS IPTV logo (extension/icon-512.png)
   execSync(`python3 - <<'PY'
-from PIL import Image, ImageDraw
+from PIL import Image
+src = Image.open('${path.join(__dirname, 'extension', 'icon-512.png')}').convert('RGBA')
 for s in (16, 32, 48, 128):
-    im = Image.new('RGBA', (s, s), (0, 0, 0, 0)); d = ImageDraw.Draw(im); r = max(2, s // 5)
-    d.rounded_rectangle([0, 0, s - 1, s - 1], r, fill=(186, 3, 5, 255))
-    w = s * 0.62; h = w * 0.62; x0 = (s - w) / 2; y0 = s * 0.30
-    d.rounded_rectangle([x0, y0, x0 + w, y0 + h], max(1, s // 16), fill=(255, 255, 255, 255))
-    d.line([(s * .38, y0), (s * .5, s * .16)], fill=(255, 255, 255, 255), width=max(1, s // 20))
-    d.line([(s * .62, y0), (s * .5, s * .16)], fill=(255, 255, 255, 255), width=max(1, s // 20))
-    im.save('${OUT}/icon-%d.png' % s)
+    src.resize((s, s), Image.LANCZOS).save('${OUT}/icon-%d.png' % s)
 PY`);
   const icons = Object.fromEntries([16, 32, 48, 128].map(s => [s, `icon-${s}.png`]));
 

@@ -10,7 +10,8 @@
 <meta property="og:image" content="https://kotyzap.github.io/4XS-IPTV-Player/screenshots/player.jpg">
 <link rel="alternate" hreflang="en" href="https://kotyzap.github.io/4XS-IPTV-Player/">
 <link rel="alternate" hreflang="cs" href="https://kotyzap.github.io/4XS-IPTV-Player/cs/">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 :root{--bg:#f6f7fb;--card:#fff;--text:#0f172a;--text2:#475569;--line:#e2e8f0;--accent:#2563eb;--accent2:#7c3aed;--code:#0f172a;--codetext:#e2e8f0}
 [data-theme="dark"]{--bg:#0b0e16;--card:#131826;--text:#f1f5f9;--text2:#a3adc2;--line:#232a3d;--accent:#60a5fa;--accent2:#a78bfa;--code:#0a0d14}
@@ -80,11 +81,12 @@ nav a.l,.logo,.btn{white-space:nowrap}
 </head>
 <body>
 <nav><div class="wrap">
-  <span class="logo">📺 4XS IPTV Player<span class="ver">v5.0</span></span>
+  <span class="logo"><img src="favicon.png" alt="" width="26" height="26" style="vertical-align:-7px;margin-right:8px;border-radius:7px">4XS IPTV Player<span class="ver">v5.0</span></span>
   <span class="sp"></span>
   <a class="l" href="#features">Features</a>
   <a class="l opt" href="#bigscreen">Big screen</a>
   <a class="l opt" href="#tour">Tour</a>
+  <a class="l opt" href="#applewatch">Apple Watch</a>
   <a class="l opt" href="#streamdeck">Stream Deck</a>
   <a class="l opt" href="#mobile">Mobile</a>
   <a class="l" href="#install">Install</a>
@@ -180,6 +182,21 @@ nav a.l,.logo,.btn{white-space:nowrap}
   </div>
   <div class="phone-l"><img src="screenshots/phone-landscape.jpg" alt="2×2 multiview on a phone in landscape" width="1688" height="780" loading="lazy"></div>
   <p class="cap phone-cap">Turn the phone sideways for four channels in full width.</p>
+</div></section>
+
+<section id="applewatch"><div class="wrap">
+  <h2>Live TV on your Apple Watch <span class="ver" style="font-size:13px;vertical-align:6px">experimental</span></h2>
+  <p class="cap">ČT1, ČT2 and other Czech channels come in HEVC, which the watch can't play — you'd get sound only. The Mac app turns any channel into a light H.264 copy (360p, about 450 kbit/s) on demand, so the picture plays on your wrist too.</p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:36px;align-items:center;margin-top:28px">
+    <div class="shot"><img src="screenshots/apple-watch.jpg" alt="ČT24 playing on an Apple Watch, mountains in the background" width="1200" height="1246" loading="lazy"></div>
+    <div>
+      <p><b>1 · In the Mac app</b><br>⚙ Settings → <i>Download watch.m3u</i> — your favorites first, then the rest.</p>
+      <p style="margin-top:16px"><b>2 · On your iPhone</b><br>Open the file in a watch IPTV player such as Cable and sync it to the watch.</p>
+      <p style="margin-top:16px"><b>3 · Pick a channel</b><br>The first start takes about 10 seconds. The Mac stops the copy when nobody is watching.</p>
+      <p style="margin-top:16px;color:var(--text2)">Your Mac has to be on while you watch.</p>
+    </div>
+  </div>
+  <p class="cap" style="margin-top:14px">Illustration.</p>
 </div></section>
 
 <section id="streamdeck"><div class="wrap">

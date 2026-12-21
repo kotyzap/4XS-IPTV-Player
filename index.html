@@ -607,7 +607,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '6.7';
+const VERSION = '6.8';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -2144,12 +2144,14 @@ function pagerLbl() {
 }
 const pageNext = () => fillGrid(gridPage + 1), pagePrev = () => fillGrid(gridPage < 0 ? -1 : gridPage - 1);
 // Fill the tiles with the guide's current filter (★ / flags / genres), one page of tiles at a time.
-function fillGrid(page) {
+// first = channel that must be on tile 1 (the one that was playing), the rest of its page follows.
+function fillGrid(page, first) {
   if (!gridOn) return;
   const L = gridList(), n = nCells(), pages = Math.max(1, Math.ceil(L.length / n));
   if (!L.length) return toast('No working channels in this filter');
   gridPage = ((page % pages) + pages) % pages;
-  const pick = L.slice(gridPage * n, gridPage * n + n);
+  let pick = L.slice(gridPage * n, gridPage * n + n);
+  if (first) pick = [first, ...pick.filter(c => c !== first)].slice(0, n);
   for (let i = 0; i < n; i++) { if (pick[i]) loadCell(i, pick[i], false); else { clearCell(i); gridCells[i] = null; } }
   LS.set('iptv-grid', gridCells); focusCell(0); pagerLbl();
   toast(`⊞ ${[...catSel].join(' + ') || 'All'} · ${gridPage + 1}/${pages}${pages > 1 ? '  ( [ ] next page )' : ''}`);
@@ -2235,25 +2237,37 @@ function loadCell(i, ch, save = true) {
   gridHls[i] = h;
 }
 function loadIntoFocused(ch) {
+  ownCells = null;   // hand-picked: these are your own tiles now
   loadCell(gridFocus, ch);
   const N = nCells(); for (let k = 1; k <= N; k++) { const n = (gridFocus + k) % N; if (!gridCells[n]) { focusCell(n); break; } }
 }
 let quietGrid = false;
+let ownCells = null;   // your own tiles, kept while multiview shows the playing channel's page instead
 function enterGrid() {
+  // the channel you're watching goes on with you: tile 1, with sound (not at start-up, when stopped or offline)
+  const cur = !quietGrid && !stopped && channels.find(c => c.id === activeId && c.status !== 'dead') || null;
+  const pageOf = ch => Math.max(0, Math.floor(gridList().indexOf(ch) / nCells()));
   preGridId = activeId; gridOn = true; stopped = false; $('lastframe').hidden = true; stopPlayback(); hideMsg(); closeGuide();   // the sidebar closes so the tiles are visible
   player.style.display = 'none'; $('grid').classList.add('on'); $('grid-btn').classList.add('on'); $('bar').classList.add('empty');
   $('layout-btn').hidden = false; applyLayout();
   // a category / country filter is on: fill the tiles from that filter, not from the saved tiles
-  if (catSel.size && gridList().length) { gridPage = -1; fillGrid(0); focusCell(0); return; }
+  if (catSel.size && gridList().length) { gridPage = -1; fillGrid(cur ? pageOf(cur) : 0, cur); return; }
   const n = nCells(), saved = gridCells.some(u => u && channels.some(c => c.u === u && c.status !== 'dead'));
   const urls = saved ? [...gridCells] : gridDefaults();
   if (saved) { const extra = gridDefaults().filter(u => !urls.includes(u)); for (let i = 0; i < n; i++) if (!urls[i]) urls[i] = extra.shift() || null; }
+  if (cur) {
+    const k = urls.slice(0, n).indexOf(cur.u);
+    if (k >= 0) urls.unshift(...urls.splice(k, 1));   // one of your tiles: move it to the front
+    else if (gridList().length) { ownCells = [...gridCells]; fillGrid(pageOf(cur), cur); return; }   // else its page of channels
+  }
   for (let i = 0; i < n; i++) { const u = urls[i], ch = u && channels.find(c => c.u === u); if (ch) loadCell(i, ch, false); else gridCells[i] = null; }
   gridPage = -1; pagerLbl();
   focusCell(0); if (!quietGrid) toast('⊞ Multiview — pick channels from the guide, double-click a tile to go full');
 }
 function exitGrid(openUrl) {
-  gridOn = false; for (let i = 0; i < MAXC; i++) clearCell(i); $('layout-btn').hidden = true; pagerLbl();
+  gridOn = false; for (let i = 0; i < MAXC; i++) clearCell(i);
+  if (ownCells) { ownCells.forEach((u, i) => { gridCells[i] = u; }); ownCells = null; LS.set('iptv-grid', gridCells); }
+  $('layout-btn').hidden = true; pagerLbl();
   player.style.display = ''; $('grid').classList.remove('on'); $('grid-btn').classList.remove('on');
   const ch = openUrl ? channels.find(c => c.u === openUrl) : channels.find(c => c.id === preGridId);
   if (ch) play(ch.id); else { activeId = null; updateBar(); msg('📺', 'Press <b>G</b> for the channel guide'); }

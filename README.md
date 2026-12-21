@@ -14,7 +14,7 @@ In English and Czech.
 
 [![Watch now](https://img.shields.io/badge/▶%20Watch%20now-iptv.4xs.dev-7c3aed?style=flat-square)](https://iptv.4xs.dev)
 [![Project page](https://img.shields.io/badge/Project%20page-kotyzap.github.io-2563eb?style=flat-square)](https://kotyzap.github.io/4XS-IPTV-Player/)
-![Version](https://img.shields.io/badge/version-6.7-7c3aed?style=flat-square)
+![Version](https://img.shields.io/badge/version-6.8-7c3aed?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-16a34a?style=flat-square)
 
 ![Player with the info banner](docs/screenshots/player.jpg)
@@ -69,6 +69,8 @@ In English and Czech.
   **Pages:** `‹ 2/20 ›` in the top bar (or `[` `]`, or swipe on a phone) flips through the channels of the
   current guide filter one page of tiles at a time, so you can preview them before picking. While the tiles are your own
   (favorites or hand-picked) the pager shows `★`; `›` starts at page 1.
+  Opened while you watch a channel, multiview keeps it playing on the first tile with sound: among your own tiles if it's
+  one of them, otherwise on its page of channels (your own tiles come back next time).
 - **Apple Watch** — Settings → *Download watch.m3u*. In the local app every channel then plays through
   `watch.4xs.dev`: `watch-server.js` on the Mac makes an H.264 360p (~450 kbit/s) copy with ffmpeg on demand
   (the watch can't show HEVC or keep up with 2–5 Mbit/s), published by a Cloudflare Tunnel. Both run as launch

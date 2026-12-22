@@ -342,6 +342,10 @@ html[lang=cs] .tg-tonow[data-side=l]::before{content:'‹ Teď'} html[lang=cs] .
 #still .box{border-radius:20px;padding:26px 30px;text-align:center;display:grid;gap:8px;max-width:320px}
 #still .box div{font-size:40px} #still small{opacity:.75}
 #still button{margin-top:8px;padding:12px 18px;border:0;border-radius:12px;background:var(--accent);color:#fff;font:600 15px/1.2 inherit;cursor:pointer}
+/* public web version on a computer: "get the app" banner */
+#getapp{position:absolute;top:70px;left:50%;transform:translateX(-50%);z-index:19;border-radius:999px;padding:6px 8px 6px 18px;display:flex;align-items:center;gap:12px;font-size:13px;white-space:nowrap;max-width:calc(100% - 32px);background:var(--glass-strong)} #getapp[hidden]{display:none}
+#getapp span{overflow:hidden;text-overflow:ellipsis} #getapp a{flex:none;padding:8px 14px;border-radius:999px;background:var(--accent);color:#fff;font-weight:700;text-decoration:none}
+#getapp button{flex:none;width:28px;height:28px;border-radius:50%} #getapp button:hover{background:var(--hover)}
 #hint{position:absolute;right:16px;bottom:16px;border-radius:18px;padding:14px 16px;font-size:12px;z-index:25;display:none;line-height:1.9}
 #hint.on{display:block}
 kbd{display:inline-block;min-width:22px;text-align:center;padding:0 6px;border-radius:6px;background:var(--muted);font:600 11px/20px ui-monospace,monospace;margin-right:6px}
@@ -612,6 +616,7 @@ body.settings-open #settings{transform:none}
   <div id="numpad" class="glass"></div>
   <div id="toast" class="glass"></div>
   <div id="still" hidden><div class="box glass"><div>😴</div><b>Are you still watching?</b><small>Paused to save data</small><button id="still-yes">Yes, keep watching</button></div></div>
+  <div id="getapp" class="glass osd" hidden><span id="ga-txt"></span><a id="ga-dl" target="_blank" rel="noopener"></a><button id="ga-x" title="Close">✕</button></div>
   <div id="hint" class="glass osd"><kbd>G</kbd>guide &nbsp; <kbd>↑↓</kbd>zap &nbsp; <kbd>0-9</kbd>number &nbsp; <kbd>S</kbd>settings</div>
 </div>
 <script src="channels.example.js"></script>
@@ -2002,6 +2007,20 @@ $('still').onclick = () => {
   } else if (asleep === 'single' && activeId !== null) play(activeId);
   asleep = false;
 };
+
+// ── GET THE APP ─────────────────────────────────────────────────────────────
+// Public web version on a computer (the app can't be installed on a phone or tablet): a banner offers the free app.
+// Invited people (/me/), the local app and the extension never see it. ✕ hides it until the tab is closed.
+if (location.hostname === 'iptv.4xs.dev' && !RELAY && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  const cs = LANG === 'cs', ua = navigator.userAgent, os = /Windows/.test(ua) ? 'Windows' : /Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+  $('ga-txt').textContent = cs ? 'Aplikace zdarma: 125 kanálů včetně českých, multiview až 6×3 a nahrávání.'
+    : 'Like it? The free app has 125 channels including Czech TV, multiview up to 6×3 and recording.';
+  $('ga-dl').textContent = (cs ? '⬇︎ Stáhnout' : '⬇︎ Download') + (os ? (cs ? ' pro ' : ' for ') + os : '');
+  $('ga-dl').href = 'https://kotyzap.github.io/4XS-IPTV-Player/' + (cs ? 'cs/' : '') + '#install';   // downloads for every system, with the steps
+  let shut = false; try { shut = !!sessionStorage.getItem('iptv-getapp-x'); } catch {}
+  $('getapp').hidden = shut;
+  $('ga-x').onclick = () => { $('getapp').hidden = true; try { sessionStorage.setItem('iptv-getapp-x', '1'); } catch {} };
+}
 
 // ── NUMBER ENTRY ────────────────────────────────────────────────────────────
 let numBuf = '', numT = null;

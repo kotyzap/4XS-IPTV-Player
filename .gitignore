@@ -20,3 +20,5 @@ dist/
 runtime/
 .report-id
 .usage-today.json
+epg-site/public/data/
+epg-site/_to_delete/

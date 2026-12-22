@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>4XS TV Guide</title>
+<meta name="description" content="TV guide for Czech, Slovak and world channels: timeline, what's on now, rated films, reminders. / TV program českých, slovenských a světových stanic.">
+<meta name="author" content="Pavel Kotyza">
+<meta name="theme-color" content="#0b1220">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script>try{document.documentElement.dataset.theme=JSON.parse(localStorage['epg-theme']||'"light"')}catch{}</script>
+<style>
+/* Look taken over from the 4XS IPTV app (index.html, "TV guide") */
+:root{
+  --glass:rgba(255,255,255,.66);--glass-strong:rgba(255,255,255,.88);--edge:rgba(255,255,255,.65);
+  --text:#0f172a;--text2:#475569;--muted:rgba(15,23,42,.08);--hover:rgba(15,23,42,.06);
+  --accent:#2563eb;--accent2:#7c3aed;--dead:#dc2626;--pen:#d6119b;--shadow:0 10px 40px rgba(0,0,0,.28);
+  --tg-ch:208px;--tg-row:58px;--tg-solid:#eef1f6;--best:116px;color-scheme:light}
+[data-theme=dark]{
+  --glass:rgba(14,17,27,.58);--glass-strong:rgba(14,17,27,.9);--edge:rgba(255,255,255,.10);
+  --text:#f1f5f9;--text2:#a3adc2;--muted:rgba(255,255,255,.08);--hover:rgba(255,255,255,.07);
+  --accent:#60a5fa;--accent2:#a78bfa;--dead:#ef4444;--pen:#ff4fc3;--tg-solid:#151a26;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#000;color:var(--text);font:14px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+body{background:radial-gradient(ellipse at 30% 20%,#1e293b 0,#000 70%)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:inherit}
+input{font:inherit;color:var(--text)} a{color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.glass{background:var(--glass);border:1px solid var(--edge);box-shadow:var(--shadow);-webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%)}
+#top{position:absolute;top:max(16px,env(safe-area-inset-top));left:16px;right:16px;display:flex;gap:10px;align-items:center;z-index:20}
+.pill{height:42px;border-radius:999px;display:flex;align-items:center;gap:8px;padding:0 16px;white-space:nowrap}
+.brand{font-size:16px;letter-spacing:-.2px;font-weight:700;text-decoration:none} .brand img{border-radius:5px}
+.search{flex:0 1 440px;min-width:0;margin:0 auto;padding:0 6px 0 16px;color:var(--text2)} .search input{flex:1;min-width:0;height:40px;border:0;background:none;outline:0;font-size:16px} .search input::placeholder{color:var(--text2)} .search:focus-within{outline:2px solid var(--accent)}
+.iconbar{padding:0 6px;gap:2px} .iconbar button{height:34px;min-width:36px;border-radius:999px;text-align:center;font-weight:700;font-size:13px} .iconbar button:hover{background:var(--hover)}
+#clock{font-size:20px;font-weight:300;letter-spacing:.5px;font-variant-numeric:tabular-nums}
+#tvg{position:absolute;top:calc(max(16px,env(safe-area-inset-top)) + 58px);left:16px;right:16px;bottom:16px;border-radius:24px;display:flex;flex-direction:column;overflow:hidden;background:var(--glass-strong)}
+.tg-head{display:flex;align-items:center;gap:10px;padding:12px 14px 8px} .tg-head>*{flex:none}
+.tg-title{font-size:20px;font-weight:700;letter-spacing:-.3px} .tg-day{font-size:13px;color:var(--text2);font-weight:600;margin-right:auto}
+.seg{display:flex;background:var(--muted);border-radius:12px;padding:3px} .seg button{padding:7px 16px;border-radius:9px;font-size:13px;font-weight:600;color:var(--text2);white-space:nowrap;text-align:center}
+.seg button.on{background:var(--glass-strong);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.15)} [data-theme=dark] .seg button.on{background:rgba(255,255,255,.16)}
+.tg-nowbtn{height:36px;padding:0 14px;border-radius:999px;background:var(--accent);color:#fff;font-weight:700;font-size:13px} [data-theme=dark] .tg-nowbtn,[data-theme=dark] .cat.on{color:#0b1220}
+.tg-cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 14px 10px;align-items:center;flex:none} .tg-cats::-webkit-scrollbar{display:none}
+.cat{flex:none;font-size:12px;font-weight:600;padding:7px 12px;border-radius:999px;background:var(--muted);color:var(--text2);white-space:nowrap} .cat.on{background:var(--accent);color:#fff} .cat:hover:not(.on){color:var(--text)}
+.sep{flex:none;width:1px;height:18px;background:var(--muted);margin:0 4px}
+#view{flex:1;min-height:0;overflow:auto;position:relative;scrollbar-width:thin;scrollbar-color:var(--muted) transparent;outline:0;overscroll-behavior:contain}
+.tg-empty{padding:60px 16px;text-align:center;color:var(--text2)} .tg-empty b{display:block;color:var(--text);font-size:16px;margin-bottom:4px}
+/* timeline */
+.tg-inner{position:relative}
+.tg-ruler{position:sticky;top:0;z-index:5;height:30px;background:var(--tg-solid);border-bottom:1px solid var(--muted)}
+.tg-corner{position:sticky;left:0;z-index:4;width:var(--tg-ch);height:29px;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 18px;background:var(--tg-solid);font-size:11px;font-weight:700;letter-spacing:.6px;color:var(--text2);text-transform:uppercase} .tg-corner button{width:26px;height:26px;border-radius:50%;text-align:center;font-size:16px;line-height:1} .tg-corner button:hover{background:var(--hover)}
+.tg-tick{position:absolute;top:0;height:29px;border-left:1px solid var(--muted);padding-left:6px;font-size:12px;font-weight:600;color:var(--text2);display:flex;align-items:center;font-variant-numeric:tabular-nums;white-space:nowrap} .tg-tick b{color:var(--text);margin-right:4px}
+.tg-pill{position:absolute;top:4px;transform:translateX(-50%);height:22px;padding:0 8px;border-radius:999px;background:var(--dead);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;z-index:1}
+.tg-line{position:absolute;top:30px;bottom:0;width:2px;margin-left:-1px;background:var(--dead);z-index:1;pointer-events:none}
+.tg-tonow{position:absolute;top:55%;z-index:6;height:44px;padding:0 14px;border-radius:999px;background:var(--dead);color:#fff;font-weight:700;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.25);display:none}
+.tg-tonow[data-side=l]{display:block;left:calc(var(--tg-ch) + 26px)} .tg-tonow[data-side=r]{display:block;right:26px}
+.tg-row{position:absolute;left:0;height:var(--tg-row)}
+.tg-ch{position:sticky;left:0;z-index:2;width:var(--tg-ch);height:100%;display:flex;align-items:center;background:var(--tg-solid)}
+.tg-ch .open{flex:1;min-width:0;height:100%;display:grid;grid-template-columns:24px 40px 1fr;gap:10px;align-items:center;padding-left:6px} .tg-ch .open:hover .tg-cn{color:var(--accent)}
+.r-num{font-size:12px;color:var(--text2);text-align:right;font-variant-numeric:tabular-nums}
+.mono{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#fff;letter-spacing:-.3px;flex:none}
+.tg-cn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .tg-cs{font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .tg-cs.fav{color:#d97706}
+.star{flex:none;width:28px;height:40px;text-align:center;color:var(--text2);opacity:.6;font-size:15px} .star:hover{opacity:1} .star[aria-pressed=true]{color:#d97706;opacity:1}
+.tg-p{position:absolute;top:5px;bottom:5px;border-radius:10px;overflow:hidden;background:var(--muted);transition:filter .15s}
+.tg-p>span{position:relative;display:flex;flex-direction:column;justify-content:center;height:100%;padding:6px 9px}
+.tg-p:hover{filter:brightness(.95)} [data-theme=dark] .tg-p:hover{filter:brightness(1.25)}
+.tg-p.past{color:var(--text2)} .tg-p.now{background:rgba(37,99,235,.13)} [data-theme=dark] .tg-p.now{background:rgba(96,165,250,.17)}
+.tg-p.now::before{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--p);background:rgba(37,99,235,.15)}
+.tg-p.sel{box-shadow:inset 0 0 0 3px var(--accent),0 6px 16px rgba(0,0,0,.25)} .tg-p.dim{opacity:.3}
+.tg-p b,.tg-p small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .tg-p b{font-size:13px;font-weight:600} .tg-p.now b{font-weight:700} .tg-p small{font-size:11px;opacity:.8;font-variant-numeric:tabular-nums}
+.csfd-tip{display:inline-block;font-size:9.5px;font-weight:700;line-height:1;padding:2px 4px;margin-right:4px;border-radius:4px;vertical-align:1px;letter-spacing:.02em;box-shadow:inset 0 0 0 1.5px currentColor;color:var(--text2)} .csfd-tip.red{color:#ba0305} .csfd-tip.blue{color:#4a77a3} [data-theme=dark] .csfd-tip.red{color:#ff7b7c} [data-theme=dark] .csfd-tip.blue{color:#8db3d8}
+.tg-bestrow{position:sticky;top:30px;z-index:4;height:var(--best);background:var(--tg-solid);border-bottom:1px solid var(--muted)} .tg-bestrow .tg-ch{z-index:3}
+.tg-bs{position:absolute;border-radius:5px;font-weight:600;font-size:11px;line-height:1;color:#fff;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .tg-bs em{font-style:normal;font-weight:800} .tg-bs:hover{filter:brightness(1.12)} .tg-bs.sel{box-shadow:0 0 0 2px var(--accent)}
+.tg-bs.fill{background:color-mix(in srgb,#e5a01a 20%,var(--tg-solid))!important;color:#92400e;box-shadow:inset 0 0 0 1px color-mix(in srgb,#e5a01a 70%,transparent)} [data-theme=dark] .tg-bs.fill{color:#fbbf24}
+.tg-bnow{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--dead);z-index:2;pointer-events:none}
+.tg-flash{animation:tgflash 1.6s} @keyframes tgflash{0%,60%{background:color-mix(in srgb,#f59e0b 26%,transparent)}100%{background:none}}
+#tg-tip{position:fixed;z-index:51;max-width:320px;padding:8px 11px;border-radius:10px;background:var(--tg-solid);box-shadow:0 8px 24px rgba(0,0,0,.22);border:1px solid var(--muted);pointer-events:none;display:flex;flex-direction:column;gap:2px} #tg-tip b{font-size:13px} #tg-tip span{font-size:11px;opacity:.75} #tg-tip i{font-size:11px;font-style:normal;opacity:.85;margin-top:3px;line-height:1.35} #tg-tip .csfd-tip{opacity:1;font-size:9.5px}
+/* circled, like with a pen in a paper TV guide: the chosen airing pulses, other airings of the same title get a thin still ring */
+.pen{border-radius:999px!important} .pen::after{content:"";position:absolute;inset:0;border-radius:inherit;border:3px solid var(--pen);box-shadow:inset 0 0 10px color-mix(in srgb,var(--pen) 55%,transparent);pointer-events:none;animation:pen 2.2s ease-in-out infinite}
+@keyframes pen{50%{opacity:.35}}
+.tg-p.pen>span{padding:6px 20px} .tg-p.pen{background:color-mix(in srgb,var(--pen) 13%,var(--tg-solid))} .tg-p.pen.past::after{animation:none;opacity:.4}
+.tg-bs.pen{padding:0 11px;z-index:1} .tg-bs.pen{background:#d6119b!important;color:#fff;box-shadow:none} .tg-bs.pen::after{border:2px solid #fff;box-shadow:none}
+.tg-p.pen2::after,.tg-tc.pen2::after{content:"";position:absolute;inset:0;border-radius:inherit;border:1.5px solid var(--pen);opacity:.7;pointer-events:none}
+.tg-tc{position:relative} .tg-tc.pen{border-radius:34px!important;padding-left:18px;padding-right:20px}
+.cm{display:inline-block;width:11px;height:11px;border-radius:50%;border:2.5px solid var(--pen);margin-right:5px;vertical-align:-1px}
+#fol[aria-pressed=true]{background:var(--pen);color:#fff} [data-theme=dark] #fol[aria-pressed=true]{color:#2a001d}
+#set{position:absolute;top:calc(max(16px,env(safe-area-inset-top)) + 50px);right:16px;z-index:30;width:min(340px,calc(100% - 16px));padding:16px;border-radius:20px;background:var(--glass-strong)} #set b{display:block;font-size:14px;margin-bottom:2px} #set p{font-size:12px;color:var(--text2);margin-bottom:10px} #set .seg button{flex:1}
+/* card */
+#det{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(940px,calc(100% - 32px));max-height:calc(100% - 90px);overflow:auto;border-radius:22px;background:var(--glass-strong);z-index:7;scrollbar-width:thin}
+.tg-card{padding:14px 48px 14px 16px;display:flex;gap:14px;align-items:center} .tg-card>.open .mono{width:56px;height:56px;border-radius:16px;font-size:14px}
+.tg-cm{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.tg-ct{font-size:18px;font-weight:700} .tg-ct small{font-size:13px;font-weight:500;color:var(--text2);margin-left:6px}
+.tg-meta{font-size:13px;color:var(--text2);font-variant-numeric:tabular-nums}
+.tg-badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--muted);margin-left:8px} .tg-badge.live{background:var(--dead);color:#fff}
+.tg-film{display:flex;gap:10px;margin-top:4px;align-items:flex-start} .tg-film img{width:46px;border-radius:6px;flex:none} .tg-film img.still{width:96px} .big .tg-film img{width:92px} .big .tg-film img.still{width:200px} .tg-film>div{min-width:0}
+.tg-ov{font-size:12.5px;line-height:1.45;opacity:.9;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden} .big .tg-card{align-items:flex-start} .big .tg-ov{display:block;font-size:14px}
+.tg-acts{display:grid;grid-template-columns:auto auto;gap:8px;flex:none}
+.tg-act{height:40px;padding:0 15px;border-radius:999px;background:var(--muted);font-weight:700;font-size:13px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;text-decoration:none} .tg-act:hover{background:var(--hover)}
+.tg-act[aria-pressed=true]{background:var(--accent);color:#fff} [data-theme=dark] .tg-act[aria-pressed=true]{color:#0b1220} .tg-act.go{background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff}
+.tg-cx{position:absolute;top:8px;right:8px;width:32px;height:32px;border-radius:50%;background:var(--muted);text-align:center;z-index:2}
+.prog{height:4px;border-radius:4px;background:var(--muted);overflow:hidden} .prog i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:4px}
+.tg-more{padding:0 18px 18px 86px} .tg-more dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px} .tg-more dt{color:var(--text2)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 28px}
+.tg-th{font-weight:700;font-size:13px;color:#b45309;padding:14px 4px 6px} [data-theme=dark] .tg-th{color:#fbbf24}
+.ln{display:grid;grid-template-columns:auto 1fr auto;gap:10px;width:100%;padding:7px 4px;border-bottom:1px solid var(--muted);font-size:13px} .ln time{color:var(--text2);font-weight:600;font-variant-numeric:tabular-nums} .ln span:nth-child(2){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .ln:hover{background:var(--hover)}
+/* lists */
+.tg-list{padding:0 10px 130px}
+.tg-nnw{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:0 14px}
+.tg-nn{display:grid;grid-template-columns:44px 1fr 28px;gap:11px;align-items:start;padding:10px 8px;border-bottom:1px solid var(--muted);min-width:0} .tg-nn .mono{width:44px;height:44px} .tg-nn:hover{background:var(--hover);border-radius:12px}
+.tg-nh{display:flex;gap:6px;font-size:12px;color:var(--text2);font-weight:600} .tg-nh em{font-style:normal;margin-left:auto;font-variant-numeric:tabular-nums}
+.tg-nt,.tg-nx{display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .tg-nt{font-size:15px;font-weight:700;margin:2px 0} .tg-nx{font-size:12px;color:var(--text2);margin-top:3px} .tg-nt:hover,.tg-nx:hover{color:var(--accent)}
+.tg-nl{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text2);font-variant-numeric:tabular-nums} .tg-nl .prog{flex:1}
+.tg-tcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:8px}
+.tg-tc{padding:10px 12px;border-radius:12px;background:var(--muted);display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;width:100%;min-width:0} .tg-tc:hover{background:var(--hover)} .tg-tc>span:nth-child(2){min-width:0} .tg-tc img{width:46px;height:69px;object-fit:cover;border-radius:6px}
+.tg-tn{display:block;font-weight:700;font-size:15px} .tg-tc .tg-meta{display:block} .tg-tc .tg-meta b{color:#b45309} [data-theme=dark] .tg-tc .tg-meta b{color:#fbbf24}
+.wrap{max-width:940px;margin:0 auto}
+.tg-dh{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:6px 4px 10px;background:var(--tg-solid)} .tg-dh>b{font-size:19px;flex:1;min-width:0}
+.tg-di{display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center;padding:8px 10px;min-height:46px;border-radius:14px;margin-bottom:2px;width:100%} .tg-di:hover{background:var(--hover)} .tg-di.past{color:var(--text2)} .tg-di.now{background:rgba(37,99,235,.12);box-shadow:inset 0 0 0 1px var(--accent)} .tg-di time{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums} .tg-di b{font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+footer{color:var(--text2);font-size:12px;margin:26px 6px 0;max-width:760px}
+#toast{position:fixed;left:50%;top:80px;transform:translateX(-50%);background:var(--text);color:var(--tg-solid);padding:11px 18px;border-radius:999px;font-weight:600;z-index:60;max-width:92vw}
+@media (max-width:760px),(max-height:500px){
+  :root{--tg-ch:60px}
+  #top{left:8px;right:8px;top:max(8px,env(safe-area-inset-top));gap:6px} .brand{padding:0 12px} .brand span,#clock{display:none} .search{flex:1;padding:0 4px 0 12px;margin:0} .pill{height:40px}
+  #tvg{top:calc(max(8px,env(safe-area-inset-top)) + 46px);left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));border-radius:20px}
+  .tg-head{padding:8px 8px 6px} .tg-title,.tg-day,.tg-nowbtn{display:none} .seg{flex:1} .seg button{flex:1;padding:9px 2px;font-size:12px}
+  .tg-cats{padding:2px 8px 8px} .cat{padding:9px 13px}
+  .tg-ch .open{grid-template-columns:1fr;justify-items:center;padding:0} .tg-ch .r-num,.tg-ch .tg-cm2,.tg-ch .star,.tg-corner span{display:none} .tg-ch .mono{width:40px;height:36px;font-size:11px} .tg-corner{padding:0 2px}
+  .tg-nnw,.tg-tcs{grid-template-columns:1fr}
+  #det{bottom:8px;width:calc(100% - 16px);border-radius:18px} .tg-card{flex-wrap:wrap;padding:12px;gap:10px;align-items:flex-start} .tg-card>.open .mono{width:40px;height:40px;border-radius:12px;font-size:11px} .tg-cm{flex-basis:calc(100% - 50px)} .tg-cm>.tg-meta:first-child{padding-right:34px} .tg-ct{font-size:16px} .tg-acts{display:flex;flex-wrap:wrap;width:100%} .tg-act{flex:1;padding:0 11px;font-size:12px} .tg-more{padding:0 14px 16px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="top">
+  <a class="pill glass brand" href="https://iptv.4xs.dev" title="iptv.4xs.dev"><img src="favicon.png" alt="4XS IPTV" width="22" height="22"><span>4XS IPTV</span></a>
+  <label class="pill glass search">⌕<input id="q" type="search" autocomplete="off" enterkeyhint="search"></label>
+  <div class="pill glass iconbar"><button id="lang"></button><button id="theme">◐</button><button id="gear" aria-expanded="false">⚙</button></div>
+  <div class="pill glass" id="clock"></div>
+</div>
+<section id="tvg" class="glass">
+  <button class="tg-tonow" id="tonow" data-go="now" data-side=""></button>
+  <div class="tg-head"><b class="tg-title" id="ttl"></b><span class="tg-day" id="cday"></span><div class="seg" id="nav"></div><button class="tg-nowbtn" id="nowb"></button></div>
+  <div class="tg-cats" id="tools"></div>
+  <div id="view" tabindex="-1"></div>
+  <aside id="det" class="glass" hidden></aside>
+</section>
+<div id="set" class="glass" hidden></div>
+<div id="tg-tip" hidden></div>
+<div id="toast" role="status" hidden></div>
+<script>
+'use strict';
+// 4XS TV Guide — Pavel Kotyza <kotyza@gmail.com>. Data: data/ — built and published every 6 h by the Mac (epg-site/update-mac.sh).
+// Mac off for a day or more → fresh times come from the IPTV app's epg.json, which GitHub rebuilds every 12 h (48 h ahead).
+const BACKUP = 'https://raw.githubusercontent.com/kotyzap/4XS-IPTV-Player/epg/epg.json';
+const LS = { get(k, d) { try { return JSON.parse(localStorage['epg-' + k]) ?? d; } catch { return d; } }, set(k, v) { try { localStorage['epg-' + k] = JSON.stringify(v); } catch {} } };
+const T = {
+  en: { title: 'TV guide', nowOn: 'On now', ended: 'Ended', inn: s => 'in ' + s, then: 'Then', moreB: 'More ⌄', less: 'Less ⌃', allFilms: n => `All ${n} films`, nch: n => n + ' channels', search: 'Search programmes, actors, channels', now: 'Now & next', grid: 'Timeline', films: 'Top films', mine: 'My guide', all: 'All', fav: 'Favorites', cz: 'Czech', film: 'Movie channels', sport: 'Sport', doc: 'Documentary', kids: 'Kids', music: 'Music', news: 'World news', sk: 'Slovak', pl: 'Polish', de: 'German', uk: 'British', us: 'US & Australia',
+    kf: 'Films', ks: 'Series', kn: 'News', kp: 'Sport', kd: 'Documentaries', kk: 'Kids', km: 'Music', today: 'Today', tomorrow: 'Tomorrow', nowBtn: 'Now', left: m => m + ' min left', starts: m => 'in ' + m + ' min', theme: 'Light / dark theme', lang: 'Přepnout do češtiny',
+    follow: 'Circle it', following: 'Circled', remind: 'Remind me', reminding: 'Reminder set', cal: 'Calendar', share: 'Share', watch: 'Watch', close: 'Close', cast: 'Cast', director: 'Director', country: 'Country', genre: 'Genre', orig: 'Original title', also: 'Other airings', nextOn: n => 'Next on ' + n,
+    settings: 'Settings', bestSet: 'Best rated row', bestSetT: 'How many top films to show at the same time above the timeline.', best: 'Best rated', sortR: 'Best rated', sortT: 'By time', more: n => `+ ${n} more airing${n > 1 ? 's' : ''}`, noFilms: 'No more films this day', noFilmsT: 'Try another day or a different channel group.', noFav: 'No favorite channels yet', noFavT: 'Tap the star next to a channel. Favorites go to the top of the timeline and get their own tab.',
+    noRes: q => `Nothing found for “${q}”`, noResT: 'The guide covers two to three days ahead. Try a shorter word.', results: (n, q) => `${n} upcoming for “${q}”`, rem: 'Reminders', fol: 'Followed programmes', noMine: 'Nothing saved yet', noMineT: 'Open any programme and choose Circle it: it stands out in the guide and all its airings are listed here, or Remind me for a notification 5 minutes before it starts.', noAir: 'No airing in the next days', unfollow: 'Remove circle',
+    allCal: 'Add all to calendar', copySet: 'Copy my setup to another device', copied: 'Link copied', setupIn: 'Favorites, circled programmes and reminders imported', loading: 'Loading the guide…', fail: 'The guide could not be loaded', failT: 'Check the connection and reload the page.', remOn: 'I’ll remind you 5 minutes before, while this page is open. For a closed page, use Calendar.', soon: 'Starts in 5 minutes', nowAt: 'At',
+    backup: d => `Backup data from GitHub: the Mac last updated the guide ${d}, so newer programmes have fewer details.`, zin: 'Zoom in', zout: 'Zoom out', stars: 'Add to favorites', about: (g, n) => `${n} channels, updated ${g}. Times are in your device’s time zone. Ratings and posters come from TMDB; this product uses the TMDB API but is not endorsed or certified by TMDB. Keys: 1–4 switch pages, arrows move, Enter opens, N now, T theme, / search.`, series: 'series rating', film1: 'TMDB rating' },
+  cs: { title: 'TV program', nowOn: 'Právě běží', ended: 'Skončilo', inn: s => 'za ' + s, then: 'Pak', moreB: 'Více ⌄', less: 'Méně ⌃', allFilms: n => `Všech ${n} filmů`, nch: n => n + ' stanic', search: 'Hledat pořady, herce, stanice', now: 'Teď a dál', grid: 'Časová osa', films: 'Top filmy', mine: 'Můj program', all: 'Vše', fav: 'Oblíbené', cz: 'České', film: 'Filmové', sport: 'Sport', doc: 'Dokumenty', kids: 'Dětské', music: 'Hudba', news: 'Světové zprávy', sk: 'Slovenské', pl: 'Polské', de: 'Německé', uk: 'Britské', us: 'USA a Austrálie',
+    kf: 'Filmy', ks: 'Seriály', kn: 'Zprávy', kp: 'Sport', kd: 'Dokumenty', kk: 'Pro děti', km: 'Hudba', today: 'Dnes', tomorrow: 'Zítra', nowBtn: 'Teď', left: m => 'ještě ' + m + ' min', starts: m => 'za ' + m + ' min', theme: 'Světlý / tmavý vzhled', lang: 'Switch to English',
+    follow: 'Zakroužkovat', following: 'Zakroužkováno', remind: 'Připomenout', reminding: 'Připomenu', cal: 'Kalendář', share: 'Sdílet', watch: 'Pustit', close: 'Zavřít', cast: 'Hrají', director: 'Režie', country: 'Země', genre: 'Žánr', orig: 'Původní název', also: 'Další vysílání', nextOn: n => 'Dále na ' + n,
+    settings: 'Nastavení', bestSet: 'Řádek Nejlepší', bestSetT: 'Kolik nejlepších filmů ukázat najednou nad časovou osou.', best: 'Nejlepší', sortR: 'Nejlépe hodnocené', sortT: 'Podle času', more: n => `+ ${n} další vysílání`, noFilms: 'Tento den už žádné filmy nejsou', noFilmsT: 'Zkus jiný den nebo jinou skupinu stanic.', noFav: 'Zatím žádné oblíbené stanice', noFavT: 'Klepni na hvězdičku u stanice. Oblíbené budou v programu nahoře a mají vlastní záložku.',
+    noRes: q => `Pro „${q}“ nic není`, noResT: 'Program sahá dva až tři dny dopředu. Zkus kratší slovo.', results: (n, q) => `„${q}“: nalezeno ${n}`, rem: 'Připomenutí', fol: 'Sledované pořady', noMine: 'Zatím nic uloženého', noMineT: 'Otevři pořad a zvol Zakroužkovat: v programu bude svítit a tady uvidíš všechna jeho vysílání. Připomenout pošle upozornění 5 minut před začátkem.', noAir: 'V příštích dnech se nevysílá', unfollow: 'Zrušit kroužek',
+    allCal: 'Přidat vše do kalendáře', copySet: 'Přenést nastavení na jiné zařízení', copied: 'Odkaz zkopírován', setupIn: 'Oblíbené, zakroužkované pořady a připomenutí načteny', loading: 'Načítám program…', fail: 'Program se nepodařilo načíst', failT: 'Zkontroluj připojení a načti stránku znovu.', remOn: 'Připomenu 5 minut předem, dokud je stránka otevřená. Pro zavřenou stránku použij Kalendář.', soon: 'Začíná za 5 minut', nowAt: 'V',
+    backup: d => `Záložní data z GitHubu: Mac naposledy aktualizoval ${d}, novější pořady mají méně podrobností.`, zin: 'Přiblížit', zout: 'Oddálit', stars: 'Přidat k oblíbeným', about: (g, n) => `${n} stanic, aktualizováno ${g}. Časy jsou v časovém pásmu tvého zařízení. Hodnocení a plakáty: TMDB; produkt používá TMDB API, ale TMDB ho neschvaluje ani necertifikuje. Klávesy: 1–4 přepínají stránky, šipky posouvají, Enter otevře, N teď, T vzhled, / hledání.`, series: 'hodnocení seriálu', film1: 'hodnocení TMDB' },
+};
+const $ = id => document.getElementById(id), view = $('view'), det = $('det');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const phone = () => innerWidth <= 760, nowM = () => Date.now() / 60000;
+let lang = LS.get('lang', /^(cs|sk)/.test(navigator.language) ? 'cs' : 'en'), t = T[lang];
+let G = null, loadedAt = 0, tab = LS.get('view', phone() ? 'now' : 'grid'), grp = LS.get('grp', 'all'), genre = '', q = '';
+let favs = new Set(LS.get('favs', [])), follow = LS.get('follow', {}), rems = LS.get('rems', []), circ = LS.get('circ', []);   // follow: { normTitle: title }, rems: [{ k, s, t, n, done }], circ: circled airings [{ k, s, t: normTitle }]
+let ppm = LS.get('ppm', 10 / 3), t0 = 0, t1 = 0, rows = [], sel = null, at = null, filmDay = 0, bestN = LS.get('best', 10), filmSort = LS.get('fsort', 'r'), gridX = null;
+const byK = new Map(), D = {};   // D: day details, loaded when needed
+
+// ── time ──
+let fT, fD, fDs;
+const fmts = () => { const L = lang === 'cs' ? 'cs-CZ' : 'en-GB'; fT = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }); fD = new Intl.DateTimeFormat(L, { weekday: 'long', day: 'numeric', month: 'long' }); fDs = new Intl.DateTimeFormat(L, { weekday: 'short', day: 'numeric', month: 'numeric' }); };
+const hm = m => fT.format(m * 60000);
+const day0 = (m, add = 0) => { const d = new Date(m * 60000); d.setHours(0, 0, 0, 0); if (add) d.setDate(d.getDate() + add); return d.getTime() / 60000; };
+const atHour = (d, h) => { const x = new Date(d * 60000); x.setHours(h, 0, 0, 0); return x.getTime() / 60000; };
+const dayName = (m, long) => { const d = day0(m), n = nowM(); return d === day0(n) ? t.today : d === day0(n, 1) ? t.tomorrow : (long ? fD : fDs).format(m * 60000); };
+const daysAhead = () => { const o = []; for (let i = 0, d; i < 8 && (d = day0(nowM(), i)) < t1 - 240; i++) o.push(d); return o; };
+
+// ── data ──
+// Old guide + fresh epg.json: the fresh times win; a programme the old guide already knew keeps its details.
+async function backup(g) {
+  const b = await (await fetch(BACKUP + '?t=' + Math.floor(Date.now() / 300e3))).json(); if (!(b.generated > g.generated)) return;
+  for (const c of g.ch) {
+    const old = g.pr[c.k], fresh = b.ch[c.x]; if (!fresh?.length) continue;
+    const l = fresh.map(([s, e, title, r, id], i) => {
+      s = Math.round(s / 60); e = Math.round(Math.min(e, fresh[i + 1]?.[0] || e) / 60); if (e - s > 480) e = s + 60;   // same fixes as build.js
+      const o = old.find(p => p[2] === title && Math.abs(p[0] - s) < 20), f = b.films?.[id];
+      const p = [s, e - s, title, o ? o[3] : id ? String(id).startsWith('tv') ? 's' : 'f' : { sport: 'p', news: 'n', us: 'n', kids: 'k', doc: 'd', music: 'm' }[c.g] || '', r ? Math.round(r * 10) : 0, id || 0, o?.[6] || '', o?.[7] || '', o?.[8] || (f && !f.s ? f.y : 0)];
+      if (o) p.o = o[0]; else p.x = f ? [f.o || '', '', '', '', (f.g || []).join(', ')] : [];
+      if (f) g.films[id] ??= { t: f.t, p: f.p };
+      return p;
+    }).filter(p => p[1] > 0);
+    if (!l.length) continue;
+    const a = l[0][0], z = l.at(-1)[0] + l.at(-1)[1];
+    g.pr[c.k] = [...old.filter(p => p[0] + p[1] <= a), ...l, ...old.filter(p => p[0] >= z)];
+  }
+  g.mac = g.generated; g.generated = b.generated;
+}
+async function load() {
+  try {
+    const g = await (await fetch('data/guide.json?t=' + Math.floor(Date.now() / 300e3))).json(); if (!g.ch?.length) return false;
+    if (Date.now() / 1000 - g.generated > 24 * 3600) await backup(g).catch(() => {});
+    G = g; loadedAt = Date.now(); for (const k in D) delete D[k];
+    byK.clear(); const ends = [];
+    for (const [i, c] of G.ch.entries()) { c.num = i + 1; byK.set(c.k, c); for (const p of G.pr[c.k]) { p.k = c.k; p.e = p[0] + p[1]; } ends.push(G.pr[c.k].at(-1)?.e || 0); }
+    const e = ends.sort((a, b) => a - b)[Math.floor(ends.length * .8)];   // the guide ends where most channels end
+    t0 = Math.floor((nowM() - 120) / 30) * 30; t1 = Math.min(e, t0 + 8 * 1440);
+    return true;
+  } catch {}
+  return false;
+}
+const dayOf = p => Math.floor((p.o ?? p[0]) / 1440);
+const loadDay = d => D[d] ??= fetch(`data/d-${d}.json?t=${G.mac || G.generated}`).then(r => r.ok ? r.json() : {}).then(j => D[d] = j).catch(() => (delete D[d], {}));
+const details = p => { if (p.x) return p.x; const j = D[dayOf(p)]; return j && !j.then ? j[p.k]?.[p.o ?? p[0]] || [] : null; };
+const byRef = r => { const i = r.lastIndexOf('|'); return find(r.slice(0, i), r.slice(i + 1)); };
+const find = (k, s) => G.pr[k]?.find(p => p[0] === +s);
+const chans = () => { const l = grp === 'all' ? G.ch : grp === 'fav' ? G.ch.filter(c => favs.has(c.k)) : G.ch.filter(c => c.g === grp); return grp === 'all' ? [...l.filter(c => favs.has(c.k)), ...l.filter(c => !favs.has(c.k))] : l; };
+const okG = p => !genre || p[3] === genre;
+const isRem = p => rems.some(r => r.k === p.k && r.s === p[0]), isFol = p => norm(p[2]) in follow;
+// the start may move a few minutes in a newer guide
+const isC = p => circ.some(c => c.k === p.k && Math.abs(c.s - p[0]) < 20 && c.t === norm(p[2]));
+const penCls = p => isC(p) ? ' pen' : isFol(p) ? ' pen2' : '';
+
+// ── pieces ──
+const PAL = { ct: ['#2563eb', '#1e40af'], news: ['#dc2626', '#9f1239'], cz: ['#db2777', '#7c3aed'], film: ['#7c3aed', '#312e81'], sport: ['#16a34a', '#065f46'], doc: ['#d97706', '#92400e'], kids: ['#f59e0b', '#ec4899'], music: ['#ec4899', '#8b5cf6'], sk: ['#0891b2', '#155e75'], us: ['#dc2626', '#9f1239'], x: ['#64748b', '#334155'] };
+const mono = c => { const w = c.n.replace(/[^\p{L}\p{N} +:]/gu, '').trim().split(/\s+/), s = w.length === 1 ? w[0].slice(0, w[0].length <= 4 ? 4 : 3) : w[0].slice(0, 2) + (w[1][0] || ''); const p = PAL[/^ČT/.test(c.n) ? 'ct' : /News|Seznam|DVTV/.test(c.n) ? 'news' : c.g] || PAL.x; return `<span class="mono" style="background:linear-gradient(135deg,${p[0]},${p[1]})">${esc(s.toUpperCase())}</span>`; };
+const rate = p => p[4] ? `<span class="csfd-tip ${p[4] >= 70 ? 'red' : p[4] >= 30 ? 'blue' : ''}" title="TMDB">${p[4]} %</span>` : '';
+const star = c => `<button class="star" data-fav="${esc(c.k)}" aria-pressed="${favs.has(c.k)}" title="${t.stars}" aria-label="${t.stars}: ${esc(c.n)}">${favs.has(c.k) ? '★' : '☆'}</button>`;
+const ref = p => `data-p="${esc(p.k)}|${p[0]}"`;
+const line2 = p => [p[6], p[7]].filter(Boolean).join(' · ');
+const mark = p => (isRem(p) ? '⏰ ' : '') + (isFol(p) ? '<i class="cm"></i>' : '');
+const dur = m => (m = Math.round(m)) < 90 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '');
+const empty = (b, s) => `<div class="tg-empty"><b>${esc(b)}</b>${esc(s)}</div>`;
+const about = () => `<footer>${esc(t.about(`${dayName(G.generated / 60).toLowerCase()} ${hm(G.generated / 60)}`, G.ch.length))}${G.mac ? ' ' + esc(t.backup(dayName(G.mac / 60).toLowerCase())) : ''}</footer>`;
+const span = p => `${hm(p[0])} – ${hm(p.e)}`;
+const card = (p, more, day) => { const c = byK.get(p.k), f = G.films[p[5]], n = nowM(), on = p[0] <= n; return `<button class="tg-tc${penCls(p)}" ${ref(p)}>${mono(c)}<span><span class="tg-tn">${mark(p)}${rate(p)}${esc(p[2])}</span><span class="tg-meta">${day && !on ? esc(dayName(p[0])) + ' ' : ''}${span(p)} · ${esc(c.n)}${on ? ` · <b>${t.left(Math.ceil(p.e - n))}</b>` : ''}</span><span class="tg-meta">${esc([p[8], f && f.t !== p[2] ? f.t : '', line2(p)].filter(Boolean).join(' · '))}${more ? ` · ${t.more(more)}` : ''}</span></span>${f?.p ? `<img src="https://image.tmdb.org/t/p/w92${esc(f.p)}" alt="" loading="lazy" onerror="this.remove()">` : '<span></span>'}</button>`; };
+
+// ── chrome ──
+function chrome() {
+  document.documentElement.lang = lang; document.title = '4XS ' + t.title; $('ttl').textContent = t.title;
+  $('q').placeholder = t.search; $('q').setAttribute('aria-label', t.search);
+  $('lang').textContent = lang === 'cs' ? 'EN' : 'CZ'; for (const [i, s] of [['lang', t.lang], ['theme', t.theme], ['gear', t.settings]]) { $(i).title = s; $(i).setAttribute('aria-label', s); }
+  $('nav').innerHTML = ['now', 'grid', 'films', 'mine'].map(v => `<button data-v="${v}" class="${v === tab && !q ? 'on' : ''}" ${v === tab && !q ? 'aria-current="page"' : ''}>${v === 'films' ? '★ ' : ''}${t[v]}</button>`).join('');
+  $('nowb').textContent = '◷ ' + t.nowBtn; $('nowb').hidden = tab !== 'grid' || !!q; $('tonow').dataset.side = ''; $('cday').textContent = dayName(nowM()) + ' · ' + fDs.format(Date.now());
+  $('set').innerHTML = `<b>${t.bestSet}</b><p>${t.bestSetT}</p><div class="seg">${[3, 5, 10].map(n => `<button data-best-n="${n}" class="${n === bestN ? 'on' : ''}" aria-pressed="${n === bestN}">Top ${n}</button>`).join('')}</div>`;
+  tick();
+  if (!G) return;
+  const chip = (a, on, txt) => `<button class="cat${on ? ' on' : ''}" ${a} aria-pressed="${on}">${txt}</button>`, sep = '<span class="sep"></span>';
+  let h = '';
+  if (tab === 'grid' && !q && !chDay) h += (phone() ? chip('data-go="now"', false, t.nowBtn) : '') + chip('data-go="20"', false, '20:00') + chip('data-go="22"', false, '22:00') + daysAhead().slice(1).map(d => chip(`data-day="${d}"`, false, dayName(d))).join('') + sep;
+  if (tab === 'now' && !q && !chDay) h += chip('data-at=""', at == null, t.nowBtn) + ['18', '20', '21', '22'].filter(x => atHour(nowM(), +x) > nowM()).map(x => chip(`data-at="${x}"`, at === x, x + ':00')).join('') + sep;
+  if (tab === 'films' && !q && !chDay) h += daysAhead().map((d, i) => chip(`data-fd="${i}"`, filmDay === i, dayName(d))).join('') + sep + chip('data-fs="r"', filmSort === 'r', t.sortR) + chip('data-fs="t"', filmSort === 't', t.sortT) + sep;
+  if (!chDay && (tab !== 'mine' || q)) h += ['all', 'fav', ...new Set(G.ch.map(c => c.g))].map(g => chip(`data-g="${g}"`, grp === g, (g === 'fav' ? '★ ' : '') + t[g])).join('');
+  if (!chDay && (q || tab === 'grid' || tab === 'now')) h += sep + [...'fspndkm'].map(k => chip(`data-k="${k}"`, genre === k, t['k' + k])).join('');
+  const el = $('tools'), x = el.scrollLeft; el.innerHTML = h; el.scrollLeft = x; el.hidden = !h;
+}
+function tick() { $('clock').textContent = hm(nowM()); }
+let chDay = null;   // channel whose whole schedule is open
+function render() {
+  chrome(); $('tg-tip').hidden = true;
+  if (!G) return;
+  if (tab !== 'grid' || q || chDay) { view.onscroll = null; rows = []; }
+  if (q) return renderSearch();
+  if (chDay) return renderDay();
+  ({ now: renderNow, grid: renderGrid, films: renderFilms, mine: renderMine })[tab]();
+}
+function go(v) { if (q) { q = ''; $('q').value = ''; } const was = chDay; chDay = null; if (tab === v && v === 'grid' && !was) return toTime(nowM() - 45); tab = v; LS.set('view', v); view.scrollTop = 0; render(); }
+
+// ── Now & next ──
+function renderNow() {
+  const T0 = at == null ? nowM() : atHour(nowM(), +at), L = chans();
+  if (!L.length) return view.innerHTML = empty(t.noFav, t.noFavT);
+  view.innerHTML = '<div class="tg-list"><div class="tg-nnw">' + L.map(c => {
+    const l = G.pr[c.k], i = l.findIndex(p => p.e > T0); if (i < 0) return '';
+    const a = l[i], b = l[i + 1]; if (genre && a[3] !== genre) return '';
+    const on = a[0] <= T0;
+    return `<div class="tg-nn"><button data-ch="${esc(c.k)}" aria-label="${esc(c.n)}">${mono(c)}</button><div style="min-width:0"><button class="tg-nh" style="width:100%" data-ch="${esc(c.k)}"><span>${c.num}</span><span>${esc(c.n)}</span><em>${at == null ? on ? t.left(Math.ceil(a.e - T0)) : t.starts(Math.ceil(a[0] - T0)) : ''}</em></button>
+      <button class="tg-nt" ${ref(a)}>${mark(a)}${rate(a)}${esc(a[2])}</button><div class="tg-nl"><span>${span(a)}</span><span class="prog"><i style="width:${on ? (T0 - a[0]) / a[1] * 100 : 0}%"></i></span></div>
+      ${b ? `<button class="tg-nx" ${ref(b)}><b>${hm(b[0])}</b> ${rate(b)}${esc(b[2])}</button>` : ''}</div>${star(c)}</div>`;
+  }).join('') + '</div>' + about() + '</div>';
+}
+
+// ── Best rated (as in the app): films 65 %+ in up to bestN lanes (Settings: Top 3 / 5 / 10), the higher rating first; gaps filled with series and
+// documentaries 70 %+ and films 58–64 % in a paler colour. With "All" only channels in Czech / Slovak compete.
+let bestMemo = {};
+function bestOf(L) {
+  const n = nowM(), key = [grp, lang, favs.size, G.generated, Math.floor(n / 5), bestN, innerHeight <= 500, JSON.stringify(circ)].join(); if (bestMemo.key === key) return bestMemo;
+  const mine = L.flatMap(c => G.pr[c.k].filter(p => p.e > n && p[0] < t1 && isC(p)));   // circled airings always get a stripe
+  if (grp === 'all') L = L.filter(c => !/^(pl|de|uk|us)$/.test(c.g));
+  const N = innerHeight <= 500 ? Math.min(3, bestN) : bestN, seen = new Set(), uniq = l => l.filter(p => !seen.has(p[2] + p[0]) && seen.add(p[2] + p[0])).sort((a, b) => b[4] - a[4]);
+  const P = L.filter(c => c.g !== 'kids').flatMap(c => G.pr[c.k].filter(p => p[4] && p.e > n && p[0] < t1)), lanes = Array.from({ length: N }, () => []), out = [];
+  const fit = (p, k) => lanes.findIndex((l, i) => i < k && !l.some(q => p[0] < q.e && q[0] < p.e));
+  for (const p of uniq(mine)) { const i = fit(p, N); if (i >= 0) { lanes[i].push(p); out.push([p, i]); } }
+  const top = P.filter(p => p[3] === 'f' && p[4] >= 65), all = uniq(top);
+  for (const p of all) { const i = fit(p, N); if (i >= 0) { lanes[i].push(p); out.push([p, i]); } }
+  const used = lanes.filter(l => l.length).length, titles = new Set();
+  for (const p of uniq(P.filter(p => p[1] >= 20 && (p[3] === 'f' ? p[4] >= 58 && p[4] < 65 : p[4] >= 70)))) { if (titles.has(p[2])) continue; const i = fit(p, used); if (i >= 0) { lanes[i].push(p); out.push([p, i, 1]); titles.add(p[2]); } }
+  return bestMemo = { key, all: new Set(top.map(p => p[2] + p[0])).size, out, n: used };
+}
+
+// ── Timeline (only the visible rows and hours are in the page) ──
+const cs = v => parseInt(getComputedStyle(document.documentElement).getPropertyValue(v));
+let CW = 208, RH = 58, TOP = 30, drawn = '';
+const X = m => CW + (m - t0) * ppm;
+function renderGrid() {
+  const L = chans();
+  if (!L.length) { rows = []; view.onscroll = null; return view.innerHTML = empty(t.noFav, t.noFavT); }
+  const keep = rows.length ? view.scrollTop : 0, first = gridX == null, B = bestOf(L), bh = B.n ? B.n * 21 + 10 : 0;
+  CW = cs('--tg-ch'); RH = cs('--tg-row'); rows = L; drawn = ''; TOP = 30 + (bh && Math.max(bh, 52)); const BH = TOP - 30, lh = (BH - 8) / (B.n || 1);
+  const best = !bh ? '' : `<div class="tg-bestrow" style="height:${BH}px"><div class="tg-ch"><button class="open" data-v="films"><span class="r-num"></span><span class="mono" style="background:linear-gradient(135deg,#f59e0b,#d97706)">★</span><span class="tg-cm2" style="min-width:0"><div class="tg-cn">${t.best}</div><div class="tg-cs">${t.allFilms(B.all)} ›</div></span></button></div>${B.out.map(([p, i, fill]) => { const s = Math.max(p[0], t0), w = Math.max(3, (p.e - s) * ppm - 2); return `<button class="tg-bs${fill ? ' fill' : ''}${isC(p) ? ' pen' : ''}" tabindex="-1" data-best ${ref(p)} style="left:${X(s)}px;width:${w}px;top:${4 + i * lh}px;height:${lh - 3}px;background:${p[4] >= 80 ? '#c2410c' : p[4] >= 72 ? '#b45f06' : '#a8700a'}">${w > 60 ? `${p[4] ? `<em>${p[4]} %</em> ` : ''}${esc(p[2])}` : ''}</button>`; }).join('')}<i class="tg-bnow" id="bn"></i></div>`;
+  view.innerHTML = `<div class="tg-inner" style="width:${X(t1)}px;height:${TOP + L.length * RH + 120}px"><div class="tg-ruler"><div class="tg-corner"><span>${t.nch(L.length)}</span><div><button data-z="-1" title="${t.zout}" aria-label="${t.zout}">−</button><button data-z="1" title="${t.zin}" aria-label="${t.zin}">+</button></div></div><div id="ticks"></div></div>${best}<div id="rows"></div><div class="tg-line" id="nl"></div></div>`;
+  view.scrollTop = keep; view.scrollLeft = ((first ? nowM() - 45 : gridX) - t0) * ppm;
+  view.onscroll = draw; draw();
+}
+function draw() {
+  if (!rows.length) return;
+  const w = view.clientWidth, h = view.clientHeight, a = t0 + view.scrollLeft / ppm, b = a + w / ppm, n = nowM(); gridX = a;
+  $('cday').textContent = dayName(a + 30) + ' · ' + fDs.format((a + 30) * 60000);
+  $('tonow').dataset.side = n < a ? 'l' : X(n) > view.scrollLeft + w ? 'r' : ''; $('tonow').textContent = n < a ? '‹ ' + t.nowBtn : t.nowBtn + ' ›';
+  const r0 = Math.max(0, Math.floor(view.scrollTop / RH / 4) * 4 - 4), r1 = Math.min(rows.length, r0 + Math.ceil(h / RH) + 12), q0 = Math.floor(a / 120) * 120 - 120, q1 = Math.ceil(b / 120) * 120 + 120;
+  const sig = [r0, r1, q0, q1, Math.floor(n), sel && sel.k + sel[0]].join(); if (sig === drawn) return edge(); drawn = sig;
+  let h1 = '';
+  for (let m = Math.max(t0, q0); m < Math.min(t1, q1); m += ppm < 3 ? 60 : 30) h1 += `<div class="tg-tick" style="left:${X(m)}px">${hm(m) === '00:00' ? `<b>${dayName(m)}</b>` : ''}${hm(m)}</div>`;
+  $('ticks').innerHTML = h1 + `<div class="tg-pill" style="left:${X(n)}px">${hm(n)}</div>`;
+  $('nl').style.left = X(n) + 'px'; if ($('bn')) $('bn').style.left = X(n) + 'px';
+  let out = '';
+  for (let i = r0; i < r1; i++) {
+    const c = rows[i], fv = favs.has(c.k);
+    out += `<div class="tg-row" data-row="${i}" style="top:${TOP + i * RH}px;width:${X(t1)}px"><div class="tg-ch"><button class="open" data-ch="${esc(c.k)}"><span class="r-num">${c.num}</span>${mono(c)}<span class="tg-cm2" style="min-width:0"><div class="tg-cn">${esc(c.n)}</div><div class="tg-cs${fv ? ' fav' : ''}">${fv ? t.fav : t[c.g]}</div></span></button>${star(c)}</div>`;
+    for (const p of G.pr[c.k]) {
+      if (p.e <= Math.max(q0, t0)) continue; if (p[0] >= Math.min(q1, t1)) break;
+      const s = Math.max(p[0], t0), wd = Math.max(3, (Math.min(p.e, t1) - s) * ppm - 3), on = p[0] <= n && p.e > n;
+      out += `<button class="tg-p${on ? ' now' : p.e <= n ? ' past' : ''}${okG(p) ? '' : ' dim'}${sel === p ? ' sel' : ''}${penCls(p)}" tabindex="-1" ${ref(p)} aria-label="${esc(hm(p[0]) + ' ' + p[2])}" style="left:${X(s)}px;width:${wd}px${on ? `;--p:${(n - s) / (p.e - s) * 100}%` : ''}">${wd >= 40 ? `<span><b>${isRem(p) ? '⏰ ' : ''}${rate(p)}${esc(p[2])}</b><small>${span(p)}${p[6] ? ' · ' + esc(p[6]) : ''}</small></span>` : ''}</button>`;
+    }
+    out += '</div>';
+  }
+  $('rows').innerHTML = out; edge();
+}
+function edge() {   // a programme cut by the left edge keeps its title readable in the part that is visible
+  const x = view.scrollLeft + CW;
+  for (const el of $('rows').querySelectorAll('.tg-p')) { const sp = el.firstElementChild; if (!sp) continue; el.l ??= parseFloat(el.style.left); el.w ??= parseFloat(el.style.width);
+    const cut = el.l < x && el.l + el.w > x ? Math.max(0, Math.min(x - el.l, el.w - 44)) : 0; if (el.cut !== cut) { el.cut = cut; sp.style.marginLeft = cut + 'px'; } }
+  for (const el of view.querySelectorAll('.tg-bs')) { el.l ??= parseFloat(el.style.left); el.w ??= parseFloat(el.style.width); const cut = el.l < x && el.l + el.w > x + 50 ? x - el.l : 0; if (el.cut !== cut) { el.cut = cut; el.style.paddingLeft = (el.classList.contains('pen') ? 11 : 6) + cut + 'px'; } }
+}
+const smooth = far => far || matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth';
+const toTime = m => view.scrollTo({ left: (Math.max(t0, m) - t0) * ppm, behavior: smooth(Math.abs(m - gridX) > 360) });
+function reveal(p) {   // from the Best rated row: scroll to the film in its channel row and flash it
+  const i = rows.findIndex(c => c.k === p.k); if (i < 0) return;
+  view.scrollTo({ top: Math.max(0, i * RH - 8), left: Math.max(0, (p[0] - 30 - t0) * ppm) }); draw();
+  document.querySelector(`[data-row="${i}"]`)?.classList.add('tg-flash');
+}
+const ZOOM = [2, 10 / 3, 5, 7.5];
+function zoom(d) { const z = ZOOM[ZOOM.findIndex(x => Math.abs(x - ppm) < .01) + d]; if (!z) return; ppm = z; LS.set('ppm', ppm); renderGrid(); }
+function move(dx, dy) {   // arrow keys
+  let i = sel ? rows.findIndex(c => c.k === sel.k) : -1;
+  if (i < 0) { i = Math.floor(view.scrollTop / RH); dx = dy = 0; }
+  const l = G.pr[rows[i].k], m = sel && sel.k === rows[i].k ? Math.max(sel[0], Math.min(nowM(), sel.e - 1)) : nowM(); let p;
+  if (dx) p = l[l.indexOf(sel) + dx]; else { const c = rows[i + dy]; if (!c) return; p = G.pr[c.k].find(x => x.e > m); i += dy; }
+  if (!p || p.e <= t0) return; sel = p;
+  const y = i * RH, x = (Math.max(p[0], t0) - t0) * ppm, vis = view.clientWidth - CW, vh = view.clientHeight - TOP - (det.hidden ? 0 : det.offsetHeight + 20);
+  if (y < view.scrollTop) view.scrollTop = y; else if (y + RH > view.scrollTop + vh) view.scrollTop = y + RH - vh;
+  if (x < view.scrollLeft && (dx || (p.e - t0) * ppm < view.scrollLeft + 80)) view.scrollLeft = x - 20; else if (x + 120 > view.scrollLeft + vis) view.scrollLeft = x - vis / 3;
+  draw(); if (!det.hidden) openP(p);
+}
+view.addEventListener('wheel', e => { if (!e.target.closest('.tg-bestrow') || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; e.preventDefault(); view.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 40 : 1); }, { passive: false });
+$('tools').addEventListener('wheel', e => { const el = e.currentTarget; if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) { el.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+view.addEventListener('mouseover', e => {   // full title, time and a line of the plot
+  const b = e.target.closest('.tg-p,.tg-bs'), tip = $('tg-tip'); if (!b || !matchMedia('(hover:hover)').matches) { tip.hidden = true; return; }
+  const p = byRef(b.dataset.p); if (!p) return; const d = details(p), r = b.getBoundingClientRect(), o = view.getBoundingClientRect();
+  tip.innerHTML = `<b>${rate(p)}${esc(p[2])}</b><span>${span(p)} · ${dur(p[1])} · ${esc(byK.get(p.k).n)}</span>${line2(p) || p[8] ? `<span>${esc([p[8], line2(p)].filter(Boolean).join(' · '))}</span>` : ''}${d?.[0] ? `<i>${esc(d[0].length > 140 ? d[0].slice(0, 140) + '…' : d[0])}</i>` : ''}`; if (!d) loadDay(dayOf(p));
+  tip.hidden = false; tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, Math.max(o.left + CW, r.left)) + 'px'; tip.style.top = (r.bottom + 6 + tip.offsetHeight > innerHeight ? r.top - tip.offsetHeight - 6 : r.bottom + 6) + 'px';
+});
+view.addEventListener('mouseleave', () => $('tg-tip').hidden = true);
+
+// ── Top films ──
+function renderFilms() {
+  const ds = daysAhead(); if (filmDay >= ds.length) filmDay = 0;
+  const n = nowM(), a = filmDay ? ds[filmDay] + 300 : n, b = day0(ds[filmDay], 1) + 300;   // a TV day ends at 5 in the morning
+  const L = chans().filter(c => grp !== 'all' || !/^(pl|de|uk|us)$/.test(c.g)), l = L.flatMap(c => G.pr[c.k].filter(p => p[3] === 'f' && p.e > n + 20 && p[0] < b && (p[0] >= a || !filmDay)));
+  if (!l.length) return view.innerHTML = grp === 'fav' && !favs.size ? empty(t.noFav, t.noFavT) : empty(t.noFilms, t.noFilmsT);
+  l.sort((x, y) => x[0] - y[0]); let h = '';
+  if (filmSort === 'r') {
+    const m = new Map(); for (const p of l) { const k = p[5] || norm(p[2]) + p[8]; m.has(k) ? m.get(k).push(p) : m.set(k, [p]); }
+    h = '<div class="tg-tcs">' + [...m.values()].filter(x => x[0][4]).sort((x, y) => y[0][4] - x[0][4]).slice(0, 120).map(x => card(x[0], x.length - 1)).join('') + '</div>';
+  } else {
+    const by = new Map(); for (const p of l) { const k = p[0] <= n ? t.nowOn : `${hm(Math.floor(p[0] / 60) * 60)} – ${hm(Math.floor(p[0] / 60) * 60 + 60)}`; (by.get(k) || by.set(k, []).get(k)).push(p); }
+    for (const [k, v] of by) h += `<div class="tg-th">${k}</div><div class="tg-tcs">${v.sort((x, y) => (y[4] || 0) - (x[4] || 0)).map(p => card(p)).join('')}</div>`;
+  }
+  view.innerHTML = `<div class="tg-list">${h}${about()}</div>`;
+}
+
+// ── My guide ──
+function renderMine() {
+  const n = nowM(), R = rems.map(r => find(r.k, r.s)).filter(p => p && p.e > n).sort((a, b) => a[0] - b[0]);
+  const F = Object.keys(follow).map(k => [k, G.ch.flatMap(c => G.pr[c.k].filter(p => p.e > n && norm(p[2]) === k)).sort((a, b) => a[0] - b[0])]).sort((a, b) => (a[1][0]?.[0] || 9e9) - (b[1][0]?.[0] || 9e9));
+  let h = '';
+  if (R.length) h += `<div class="tg-th">⏰ ${t.rem}</div><div class="tg-tcs">${R.map(p => card(p, 0, 1)).join('')}</div><div class="row"><button class="tg-act" id="icsall">${t.allCal}</button></div>`;
+  for (const [k, l] of F) h += `<div class="row" style="justify-content:space-between"><span class="tg-th" style="padding:0 4px"><i class="cm"></i>${esc(follow[k])}</span><button class="cat" data-unf="${esc(k)}">${t.unfollow}</button></div>${l.length ? `<div class="tg-tcs" style="margin-top:6px">${l.slice(0, 12).map(p => card(p, 0, 1)).join('')}</div>` : `<div class="tg-meta" style="padding:0 4px">${t.noAir}</div>`}`;
+  if (!h) h = empty(t.noMine, t.noMineT);
+  if (favs.size || R.length || F.length) h += `<div class="row" style="margin-top:28px"><button class="tg-act" id="setup">${t.copySet}</button></div>`;
+  view.innerHTML = `<div class="tg-list wrap">${h}${about()}</div>`;
+}
+
+// ── Search: titles at once, cast and descriptions when the details have loaded ──
+function renderSearch() {
+  const s = norm(q), n = nowM(), hits = [], wait = G.days.filter(d => !D[d] || D[d].then);
+  for (const c of chans()) { const cn = norm(c.n).includes(s); for (const p of G.pr[c.k]) {
+    if (p.e <= n || !okG(p)) continue;
+    const a = norm(p[2]); let sc = a.startsWith(s) ? 0 : a.includes(s) ? 1 : norm(p[7] || '').includes(s) ? 2 : cn ? 3 : 9;
+    if (sc === 9) { const f = G.films[p[5]]; if (f && norm(f.t).includes(s)) sc = 1; }
+    if (sc === 9 && s.length > 2) { const d = details(p); if (d && norm((d[1] || '') + ' ' + (d[2] || '')).includes(s)) sc = 3; else if (d && norm(d[0] || '').includes(s)) sc = 5; }
+    if (sc < 9) hits.push([sc, p]);
+  } }
+  hits.sort((a, b) => a[0] - b[0] || a[1][0] - b[1][0]);
+  view.innerHTML = '<div class="tg-list wrap">' + (hits.length ? `<div class="tg-th">${esc(t.results(hits.length, q))}</div><div class="tg-tcs">${hits.slice(0, 150).map(x => card(x[1], 0, 1)).join('')}</div>` : wait.length ? empty(t.loading, '') : empty(t.noRes(q), t.noResT)) + '</div>';
+  if (wait.length && s.length > 2) { const was = q; Promise.all(wait.map(loadDay)).then(() => { if (q === was && q) renderSearch(); }); }
+}
+
+// ── Card ──
+let shown = null, big = false;
+function openP(p) {
+  if (shown !== p) big = false; shown = p; sel = p; $('tg-tip').hidden = true;
+  const c = byK.get(p.k), d = details(p), f = G.films[p[5]], n = nowM(), on = p[0] <= n && p.e > n, past = p.e <= n, L = G.pr[p.k], i = L.indexOf(p), nx = L[i + 1], [desc, cast, dir, ctry, gen, img] = d || [], tm = String(p[5] || '');
+  const pic = f?.p ? `<img src="https://image.tmdb.org/t/p/w185${esc(f.p)}" alt="" onerror="this.remove()">` : img ? `<img class="still" src="${esc(img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
+  const meta = [f && f.t !== p[2] ? f.t : '', p[8], gen, ctry].filter(Boolean).join(' · '), dd = (a, b) => b ? `<dt>${a}</dt><dd>${esc(b)}</dd>` : '';
+  let more = '';
+  if (big) {
+    const same = G.ch.flatMap(x => G.pr[x.k].filter(y => y !== p && y.e > n && y[2] === p[2] && (!p[8] || !y[8] || Math.abs(p[8] - y[8]) < 2 || p[3] !== 'f'))).sort((a, b) => a[0] - b[0]).slice(0, 8);
+    more = `<div class="tg-more"><dl>${dd(t.director, dir)}${dd(t.cast, cast)}</dl><div class="row"><button class="tg-act" id="ics">${t.cal}</button><button class="tg-act" id="shr">${t.share}</button><a class="tg-act" href="https://www.csfd.cz/hledat/?q=${encodeURIComponent(p[2])}" target="_blank" rel="noopener">ČSFD ↗</a>${tm ? `<a class="tg-act" href="https://www.themoviedb.org/${tm.startsWith('tv') ? 'tv/' + tm.slice(2) : 'movie/' + tm}" target="_blank" rel="noopener">TMDB ↗</a>` : ''}</div>
+      <div class="cols">${same.length ? `<div><div class="tg-th">${t.also}</div>${same.map(y => `<button class="ln" ${ref(y)}><time>${esc(dayName(y[0]))} ${hm(y[0])}</time><span>${esc([byK.get(y.k).n, line2(y)].filter(Boolean).join(' · '))}</span></button>`).join('')}</div>` : ''}<div><div class="tg-th">${esc(t.nextOn(c.n))}</div>${L.slice(i + 1, i + 6).map(y => `<button class="ln" ${ref(y)}><time>${hm(y[0])}</time><span>${esc(y[2])}</span>${rate(y)}</button>`).join('')}</div></div></div>`;
+  }
+  det.className = 'glass' + (big ? ' big' : '');
+  det.innerHTML = `<button class="tg-cx" id="dx" aria-label="${t.close}">✕</button><div class="tg-card"><button class="open" data-ch="${esc(c.k)}" aria-label="${esc(c.n)}">${mono(c)}</button><div class="tg-cm">
+    <div class="tg-meta" style="font-size:12px;font-weight:600">${c.num}&nbsp; ${esc(c.n)}<span class="tg-badge${on ? ' live' : ''}">${on ? t.nowOn + ' · ' + t.left(Math.ceil(p.e - n)) : past ? t.ended : t.inn(dur(p[0] - n))}</span></div>
+    <div class="tg-ct">${rate(p)}${esc(p[2])}${line2(p) ? `<small>${esc(line2(p))}</small>` : ''}</div>
+    ${pic || desc || meta || !d ? `<div class="tg-film">${pic}<div>${meta ? `<div class="tg-meta">${esc(meta)}</div>` : ''}<div class="tg-ov">${d ? esc(desc || '') : t.loading}</div></div></div>` : ''}
+    <div class="tg-meta">${esc(dayName(p[0]))} ${span(p)} · ${dur(p[1])}${nx ? ` · ${t.then} ${hm(nx[0])} ${esc(nx[2])}` : ''}</div>${on ? `<div class="prog" style="max-width:420px;margin-top:4px"><i style="width:${(n - p[0]) / p[1] * 100}%"></i></div>` : ''}</div>
+    <div class="tg-acts">${on && c.w ? `<a class="tg-act go" href="${watchUrl(c)}" target="_blank" rel="noopener">▶ ${t.watch}</a>` : ''}${p[0] > n ? `<button class="tg-act" id="rem" aria-pressed="${isRem(p)}">⏰ ${isRem(p) ? t.reminding : t.remind}</button>` : ''}<button class="tg-act" id="fol" aria-pressed="${isC(p)}">◯ ${isC(p) ? t.following : t.follow}</button><button class="tg-act" id="more" aria-expanded="${big}">${big ? t.less : t.moreB}</button></div></div>${more}`;
+  det.hidden = false; history.replaceState(null, '', `#p=${encodeURIComponent(p.k)}.${p[0]}`);
+  if (rows.length) draw();
+  if (!d) Promise.resolve(loadDay(dayOf(p))).then(() => { if (shown === p) openP(p); });
+}
+const watchUrl = c => 'https://iptv.4xs.dev/?ch=' + encodeURIComponent(c.w);
+function openCh(k) { chDay = k; if (q) { q = ''; $('q').value = ''; } closeD(); view.scrollTop = 0; render(); }
+function renderDay() {   // the channel's whole schedule
+  const c = byK.get(chDay), n = nowM(); let h = '', last = 0;
+  for (const p of G.pr[chDay]) { if (p.e < n - 90) continue; const d = day0(p[0]); if (d !== last) { h += `<div class="tg-th">${esc(dayName(p[0]))} · ${esc(fD.format(p[0] * 60000))}</div>`; last = d; } const on = p[0] <= n && p.e > n; h += `<button class="tg-di ${on ? 'now' : p.e <= n ? 'past' : ''}" ${ref(p)}><time>${hm(p[0])}</time><span style="min-width:0"><b>${mark(p)}${rate(p)}${esc(p[2])}</b>${line2(p) ? `<span class="tg-meta"> ${esc(line2(p))}</span>` : ''}${on ? `<div class="prog" style="margin-top:5px"><i style="width:${(n - p[0]) / p[1] * 100}%"></i></div>` : ''}</span><span class="tg-meta">${on ? t.left(Math.ceil(p.e - n)) : ''}</span></button>`; }
+  view.innerHTML = `<div class="tg-list wrap"><div class="tg-dh"><button class="tg-act" id="back">‹ ${t[tab]}</button>${mono(c)}<b>${esc(c.n)}</b>${c.w ? `<a class="tg-act go" href="${watchUrl(c)}" target="_blank" rel="noopener">▶ ${t.watch}</a>` : ''}${star(c)}</div>${h}</div>`;
+}
+function closeD() { det.hidden = true; shown = sel = null; history.replaceState(null, '', location.pathname); if (rows.length) draw(); }
+
+// ── actions ──
+let toastT; const toast = s => { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, 5000); };
+const copy = async s => { try { await navigator.clipboard.writeText(s); toast(t.copied); } catch { prompt('', s); } };
+function ics(list) {
+  const z = m => new Date(m * 60000).toISOString().replace(/[-:]|\.\d+/g, ''), e = s => String(s || '').replace(/([\\;,])/g, '\\$1').replace(/\n/g, '\\n');
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//4xs.dev//TV Guide//EN'];
+  for (const p of list) L.push('BEGIN:VEVENT', `UID:${encodeURIComponent(p.k)}-${p[0]}@epg.4xs.dev`, 'DTSTAMP:' + z(nowM()), 'DTSTART:' + z(p[0]), 'DTEND:' + z(p.e), 'SUMMARY:' + e(p[2]), 'LOCATION:' + e(byK.get(p.k).n), 'DESCRIPTION:' + e([line2(p), details(p)?.[0]].filter(Boolean).join('\n')), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + e(p[2]), 'TRIGGER:-PT5M', 'END:VALARM', 'END:VEVENT');
+  L.push('END:VCALENDAR');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([L.join('\r\n')], { type: 'text/calendar' })); a.download = 'tv.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function notify(title, body) {
+  toast(title + ' — ' + body);
+  if (window.Notification?.permission !== 'granted') return;
+  const reg = await navigator.serviceWorker?.getRegistration(); reg ? reg.showNotification(title, { body, icon: 'icon-512.png' }) : new Notification(title, { body, icon: 'icon-512.png' });
+}
+function checkRems() {
+  const n = nowM(); let ch = false;
+  for (const r of rems) if (!r.done && r.s - n <= 5) { r.done = ch = true; if (r.s > n - 2) notify(r.t, `${r.n} ${hm(r.s)}`); }
+  const keep = rems.filter(r => r.s > n - 300); if (ch || keep.length !== rems.length) LS.set('rems', rems = keep);
+}
+const setOpen = v => { $('set').hidden = !v; $('gear').setAttribute('aria-expanded', v); };
+document.addEventListener('click', async e => {
+  if (!$('set').hidden && !e.target.closest('#set,#gear')) setOpen(false);
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.p) { const p = byRef(d.p); if (!p) return; openP(p); if ('best' in d) reveal(p); return; }
+  if (b.id === 'gear') return setOpen($('set').hidden);
+  if (d.bestN) { bestN = +d.bestN; LS.set('best', bestN); return render(); }
+  if (d.fav) { favs.has(d.fav) ? favs.delete(d.fav) : favs.add(d.fav); LS.set('favs', [...favs]); return render(); }
+  if (d.ch) return openCh(d.ch);
+  if (d.v) return go(d.v);
+  if (d.g) { grp = d.g; LS.set('grp', grp); view.scrollTop = 0; return render(); }
+  if (d.k) { genre = genre === d.k ? '' : d.k; return render(); }
+  if (d.go) return toTime(d.go === 'now' ? nowM() - 45 : (() => { const day = day0(gridX + 30), m = atHour(day, +d.go); return (m < nowM() - 120 ? atHour(day0(day, 1), +d.go) : m) - 10; })());
+  if (d.day) { const x = +d.day, h = new Date((gridX + 20) * 60000); const m = new Date(x * 60000); m.setHours(h.getHours(), h.getMinutes()); return toTime(x === day0(nowM()) ? Math.max(nowM(), m / 60000) - 20 : m / 60000 - 20); }
+  if (d.at != null) { at = d.at || null; view.scrollTop = 0; return render(); }
+  if (d.fd) { filmDay = +d.fd; view.scrollTop = 0; return render(); }
+  if (d.fs) { filmSort = d.fs; LS.set('fsort', filmSort); return render(); }
+  if (d.z) return zoom(+d.z);
+  if (d.unf) { delete follow[d.unf]; LS.set('circ', circ = circ.filter(c => c.t !== d.unf)); LS.set('follow', follow); return render(); }
+  const p = shown;
+  switch (b.id) {
+    case 'nowb': return toTime(nowM() - 45);
+    case 'back': chDay = null; return render();
+    case 'more': big = !big; return openP(p);
+    case 'dx': return closeD();
+    case 'theme': { const v = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = v; LS.set('theme', v); return; }
+    case 'lang': lang = lang === 'cs' ? 'en' : 'cs'; t = T[lang]; LS.set('lang', lang); fmts(); if (p) openP(p); return render();
+    case 'fol': { const k = norm(p[2]);
+      if (isC(p)) { circ = circ.filter(c => !(c.k === p.k && c.t === k && Math.abs(c.s - p[0]) < 20)); if (!circ.some(c => c.t === k)) delete follow[k]; }
+      else { circ.push({ k: p.k, s: p[0], t: k }); follow[k] = p[2]; }
+      LS.set('circ', circ); LS.set('follow', follow); if (rows.length) render(); break; }
+    case 'rem': if (isRem(p)) rems = rems.filter(r => !(r.k === p.k && r.s === p[0]));
+      else { rems.push({ k: p.k, s: p[0], t: p[2], n: byK.get(p.k).n }); toast(t.remOn); if (window.Notification?.permission === 'default') Notification.requestPermission(); }
+      LS.set('rems', rems); break;
+    case 'ics': return ics([p]);
+    case 'icsall': return ics(rems.map(r => find(r.k, r.s)).filter(x => x && x[0] > nowM()));
+    case 'shr': { const url = `${location.origin}/#p=${encodeURIComponent(p.k)}.${p[0]}`, text = `${p[2]} — ${byK.get(p.k).n}, ${dayName(p[0], 1)} ${hm(p[0])}`; if (navigator.share && matchMedia('(pointer:coarse)').matches) return navigator.share({ title: p[2], text, url }).catch(() => {}); return copy(text + ' ' + url); }
+    case 'setup': return copy(`${location.origin}/#set=${encodeURIComponent(JSON.stringify({ favs: [...favs], follow, rems, circ }))}`);
+    default: return;
+  }
+  const y = det.scrollTop, v = view.scrollTop; openP(p); det.scrollTop = y; if (rows.length) { drawn = ''; draw(); } else { render(); view.scrollTop = v; }
+});
+let qT; $('q').addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { q = $('q').value.trim(); if (norm(q).length < 2) q = ''; view.scrollTop = 0; render(); }, 150); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (!$('set').hidden) return setOpen(false); if (!det.hidden) return closeD(); if (chDay) { chDay = null; return render(); } if (q || document.activeElement === $('q')) { $('q').value = q = ''; $('q').blur(); render(); } return; }
+  if (e.target.matches('input') || e.metaKey || e.ctrlKey || e.altKey || !G) return;
+  const k = e.key.toLowerCase(), v = { 1: 'now', 2: 'grid', 3: 'films', 4: 'mine' }[k];
+  if (v) return go(v);
+  if (k === '/') { e.preventDefault(); return $('q').focus(); }
+  if (k === 't') return $('theme').click();
+  if (!rows.length) return;
+  if (k === 'n') return toTime(nowM() - 45);
+  if (k === '+' || k === '=') return zoom(1); if (k === '-') return zoom(-1);
+  const a = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
+  if (a) { e.preventDefault(); if (document.activeElement !== view) view.focus({ preventScroll: true }); return move(...a); }
+  if (k === 'enter' && sel && !e.target.closest('button')) openP(sel);
+});
+addEventListener('resize', () => { if (rows.length) { if (cs('--tg-ch') !== CW) render(); else { drawn = ''; draw(); } } });
+
+function hash() {
+  const h = location.hash;
+  if (h.startsWith('#set=')) { try { const j = JSON.parse(decodeURIComponent(h.slice(5))); for (const k of j.favs || []) favs.add(String(k)); for (const [k, v] of Object.entries(j.follow || {})) follow[k] = String(v); for (const r of j.rems || []) if (r && r.k && +r.s && !rems.some(x => x.k === r.k && x.s === r.s)) rems.push({ k: String(r.k), s: +r.s, t: String(r.t), n: String(r.n) }); for (const c of j.circ || []) if (c && c.k && +c.s && !circ.some(x => x.k === c.k && x.s === +c.s)) circ.push({ k: String(c.k), s: +c.s, t: String(c.t) }); LS.set('circ', circ); LS.set('favs', [...favs]); LS.set('follow', follow); LS.set('rems', rems); toast(t.setupIn); } catch {} history.replaceState(null, '', location.pathname); return render(); }
+  const m = h.match(/^#p=(.+)\.(\d+)$/); if (m) { const p = find(decodeURIComponent(m[1]), m[2]); if (p) { gridX = Math.max(t0, p[0] - 30); openP(p); if (rows.length) reveal(p); } }
+}
+addEventListener('hashchange', () => G && hash());
+async function refresh() { if (Date.now() - loadedAt < 3600e3) return; const keepT = gridX, s = sel && [sel.k, sel[0]]; if (await load()) { gridX = keepT; const p = s && find(...s); sel = p || null; if (shown) shown = p; render(); } }
+setInterval(() => { tick(); checkRems(); if (!G) return; if (rows.length) draw(); else if (!q && !chDay && tab === 'now' && at == null && !document.hidden) renderNow(); refresh(); }, 30e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); if (G) { refresh(); if (rows.length) draw(); } } });
+(async () => {
+  fmts(); chrome(); view.innerHTML = empty(t.loading, '');
+  if (!await load()) return view.innerHTML = empty(t.fail, t.failT);
+  render(); hash(); checkRems();
+  (window.requestIdleCallback || setTimeout)(() => loadDay(Math.floor(nowM() / 1440)));
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>

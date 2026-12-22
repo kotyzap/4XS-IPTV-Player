@@ -9,6 +9,7 @@ In English and Czech.
 | Where | What you get |
 |---|---|
 | **[iptv.4xs.dev](https://iptv.4xs.dev)** | Nothing to install. Streams that allow browser playback (https + CORS). |
+| **[epg.4xs.dev](https://epg.4xs.dev)** | The TV guide on its own: timeline, on now, rated films, search, reminders (`epg-site/`). |
 | **[Mac app](#install-on-a-mac-easiest)** (or `node server.js` anywhere) | Everything: any playlist, HEVC, recording, 6×3 multiview, Stream Deck, Apple Watch. |
 | **[Chrome extension](#chrome-extension)** | The player in Chrome / Edge / Brave, no server. Finds the Mac app on the same computer and uses it. |
 

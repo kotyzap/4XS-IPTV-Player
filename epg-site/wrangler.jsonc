@@ -1,0 +1,10 @@
+// https://epg.4xs.dev — TV guide only, static files (static asset requests don't count against the Workers limit).
+// Deploy: epg-site/install-mac.sh — copies this folder to the Mac's update service (which redeploys every 6 h) and publishes.
+// Don't deploy from here directly: the service would put its older copy of the page back.
+{
+  "name": "epg-4xs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "assets": { "directory": "./public" },
+  "routes": [{ "pattern": "epg.4xs.dev", "custom_domain": true }]
+}

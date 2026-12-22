@@ -47,7 +47,7 @@ try {
   console.log(`   ${ver}`);
   console.log(`   HEVC live transcoding: ENABLED (${HW_ENCODER || 'libx264 software'})\n`);
 } catch {
-  console.warn(`   ffmpeg not found — HEVC streams will show black video\n   Fix: ${WIN ? 'run Install.cmd' : 'brew install ffmpeg'}\n`);
+  console.warn(`   ffmpeg not found — HEVC streams will show black video\n   Fix: ${WIN ? 'run Install.cmd' : process.platform === 'darwin' ? 'brew install ffmpeg' : 'run Install.sh (or sudo apt install ffmpeg)'}\n`);
 }
 
 // ── Fetch helper ────────────────────────────────────────────────────────────
@@ -1021,9 +1021,9 @@ server.listen(PORT, '127.0.0.1', () => {
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  RECORDINGS — films picked in the TV guide, recorded by this Mac as HLS (H.264) for the local app.
-//  Folder: config.json "recordDir" (e.g. a QNAP share mounted on the Mac), default ~/Movies/4XS IPTV Recordings.
+//  Folder: config.json "recordDir" (e.g. a QNAP share mounted on the Mac), default ~/Movies/4XS IPTV Recordings (~/Videos on Windows and Linux).
 // ══════════════════════════════════════════════════════════════════════════════
-const REC_DIR = CFG.recordDir || path.join(os.homedir(), WIN ? 'Videos' : 'Movies', '4XS IPTV Recordings');
+const REC_DIR = CFG.recordDir || path.join(os.homedir(), process.platform === 'darwin' ? 'Movies' : 'Videos', '4XS IPTV Recordings');
 // Stop a recording so ffmpeg finishes its last segment: SIGINT on Mac; on Windows a signal kills it outright, 'q' ends it cleanly
 const recStop = ff => { if (WIN) { try { ff.stdin.write('q'); } catch {} } else ff.kill('SIGINT'); };
 const REC_DB = path.join(REC_DIR, 'recordings.json');

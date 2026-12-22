@@ -1,0 +1,18 @@
+4XS IPTV for Linux (Ubuntu, Debian, Mint, Fedora, ... - 64-bit Intel/AMD or ARM)
+==============================================================================
+
+1. Extract the downloaded .tar.gz and run  Install.sh  (once):
+     - in Files: right-click Install.sh -> Run as a Program
+     - or in a terminal:  ./Install.sh
+   It downloads Node.js (and ffmpeg, if your system has none) - no sudo, installs the TV into
+   ~/.local/share/4xs-iptv, adds "4XS IPTV" to your applications menu and asks whether the TV
+   should start by itself when you log in - answer Y and you're done for good.
+
+2. Watch: open "4XS IPTV" from the applications menu (or http://localhost:8765 in Chrome or Firefox).
+   If you answered N, the menu entry starts the TV in a terminal first - close it to stop the TV.
+
+Everything plays on this computer, straight from the TV stations. After installing you can delete the downloaded folder.
+Recordings go to ~/Videos/4XS IPTV Recordings.
+Log (auto-start):  journalctl --user -u 4xs-iptv
+Uninstall:  systemctl --user disable --now 4xs-iptv
+            rm -rf ~/.local/share/4xs-iptv ~/.local/share/applications/4xs-iptv.desktop ~/.config/systemd/user/4xs-iptv.service

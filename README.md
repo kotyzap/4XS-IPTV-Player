@@ -146,6 +146,21 @@ double-click **Install.cmd** (Windows warns because it isn't signed: *More info 
 and can start the TV when you sign in. Recordings go to `Videos\4XS IPTV Recordings`. No Stream Deck plugin in this zip.
 Build it yourself: `./make-windows-zip.sh` → `dist/4XS-IPTV-Windows.zip`.
 
+## Install on Linux (Ubuntu, Debian, Mint, Fedora…)
+
+**[⬇︎ Download 4XS IPTV for Linux](https://github.com/kotyzap/4XS-IPTV-Player/releases/latest/download/4XS-IPTV-Linux.tar.gz)** — extract it, then right-click
+**Install.sh** → *Run as a Program*, or in a terminal:
+
+```sh
+wget -qO- https://github.com/kotyzap/4XS-IPTV-Player/releases/latest/download/4XS-IPTV-Linux.tar.gz | tar xz && ./4XS-IPTV/Install.sh
+```
+
+It copies the app to `~/.local/share/4xs-iptv`, fetches Node.js there (and ffmpeg, if the system has none) without sudo, adds
+**4XS IPTV** to the applications menu and can start the TV when you log in (a systemd user service). 64-bit Intel/AMD or ARM.
+HEVC channels are converted on your computer by ffmpeg (software x264) — nothing goes through Cloudflare. Recordings go to
+`~/Videos/4XS IPTV Recordings`. No Stream Deck plugin in this archive.
+Build it yourself: `./make-linux-tar.sh` → `dist/4XS-IPTV-Linux.tar.gz`.
+
 ## Chrome extension
 
 **[⬇︎ Download the Chrome extension](https://github.com/kotyzap/4XS-IPTV-Player/releases/latest/download/4XS-IPTV-Chrome.zip)** — for Chrome,

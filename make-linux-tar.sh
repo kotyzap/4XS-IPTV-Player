@@ -14,4 +14,6 @@ chmod +x dist/4XS-IPTV/Install.sh dist/4XS-IPTV/StartTV.sh
 # COPYFILE_DISABLE: no macOS "._" files in the archive
 ( cd dist && rm -f 4XS-IPTV-Linux.tar.gz && COPYFILE_DISABLE=1 tar -czf 4XS-IPTV-Linux.tar.gz 4XS-IPTV )
 rm -rf dist/4XS-IPTV
-echo "dist/4XS-IPTV-Linux.tar.gz"
+# the website downloads it from docs/download (GitHub Pages) — commit and push that copy to publish
+mkdir -p docs/download && cp dist/4XS-IPTV-Linux.tar.gz docs/download/
+echo "dist/4XS-IPTV-Linux.tar.gz (+ docs/download)"

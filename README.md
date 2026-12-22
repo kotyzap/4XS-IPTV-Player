@@ -148,11 +148,11 @@ Build it yourself: `./make-windows-zip.sh` → `dist/4XS-IPTV-Windows.zip`.
 
 ## Install on Linux (Ubuntu, Debian, Mint, Fedora…)
 
-**[⬇︎ Download 4XS IPTV for Linux](https://github.com/kotyzap/4XS-IPTV-Player/releases/latest/download/4XS-IPTV-Linux.tar.gz)** — extract it, then right-click
+**[⬇︎ Download 4XS IPTV for Linux](https://kotyzap.github.io/4XS-IPTV-Player/download/4XS-IPTV-Linux.tar.gz)** — extract it, then right-click
 **Install.sh** → *Run as a Program*, or in a terminal:
 
 ```sh
-wget -qO- https://github.com/kotyzap/4XS-IPTV-Player/releases/latest/download/4XS-IPTV-Linux.tar.gz | tar xz && ./4XS-IPTV/Install.sh
+wget -qO- https://kotyzap.github.io/4XS-IPTV-Player/download/4XS-IPTV-Linux.tar.gz | tar xz && ./4XS-IPTV/Install.sh
 ```
 
 It copies the app to `~/.local/share/4xs-iptv`, fetches Node.js there (and ffmpeg, if the system has none) without sudo, adds

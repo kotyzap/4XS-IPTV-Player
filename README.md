@@ -34,6 +34,10 @@ In English and Czech.
 |---|---|
 | ![TV guide](docs/screenshots/tvguide.jpg) | <img src="docs/screenshots/phone-tvguide.jpg" alt="TV guide on a phone" width="260"> |
 
+**Circle** what you want to see, like in a paper TV guide:
+
+![TV guide with circled films](docs/screenshots/circle.jpg)
+
 | Settings & stream health | Dark theme |
 |---|---|
 | ![Settings](docs/screenshots/settings.jpg) | ![Dark theme](docs/screenshots/dark.jpg) |
@@ -96,6 +100,8 @@ In English and Czech.
   everything starting then, click a film to scroll to it in its channel row and open its card; the mouse wheel there scrolls the
   timeline sideways). Gaps are filled with paler stripes: series and documentaries rated 70 %+ and films at 58–64 %. Ranked by
   ČSFD where known (Czech), otherwise TMDB. *Top films* lists every rated film of the next 12 hours, hour by hour.
+- **Circle it** — mark programmes like with a pen in a paper TV guide: a pulsing magenta ring on the timeline, first in
+  *Best rated*, on top in *Now & next* and *Top films*; other airings of the title get a thin ring. Kept in the browser.
 - **Recordings (local app)** — ⏺ REC on a film, the next programme or what's on now; your computer records it as HLS
   (15 min early, 5 min over) to `~/Movies/4XS IPTV Recordings` (or `"recordDir"` in config.json). **REC (n)** in the top bar opens
   the list. A recording plays in the same glass bar as live TV — the programme timeline, seek, ±10 / 30 s, sound, full screen

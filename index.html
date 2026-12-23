@@ -637,7 +637,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '6.14';
+const VERSION = '6.16';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -1453,7 +1453,14 @@ function circToggle(c, p, all) {
   if (all) circ = circ.filter(q => q.t !== t);
   else if (isC(p, t)) { circ = circ.filter(q => !(q.t === t && Math.abs(q.s - p[0]) < 1200 && (!p.cn || q.k === chKey(p.cn)))); circ = circ.filter(q => q.t !== t || q.s > old); }
   else circ.push({ k: chKey(c.n), s: p[0], t });
-  LS.set('iptv-circ', circ); renderTV();
+  LS.set('iptv-circ', circ); deckState(true); renderTV();
+}
+// local app: the Stream Deck shows the same circles and the same light / dark look. On load an empty list isn't sent,
+// so a second browser without circles doesn't clear them on the deck.
+function deckState(changed) {
+  if (!HAS_APP) return;
+  const c = circ.filter(q => q.s > Date.now() / 1000 - 86400);
+  fetch(APP + '/deck/state', { method: 'POST', body: JSON.stringify({ dark: document.documentElement.dataset.theme === 'dark', ...(changed || c.length ? { circ: c } : {}) }) }).catch(() => {});
 }
 const circDay = p => new Date(p[0] * 1000).toDateString() === new Date().toDateString() ? '' : new Date(p[0] * 1000).toLocaleDateString(LANG === 'cs' ? 'cs-CZ' : 'en-GB', { weekday: 'short' }) + ' ';
 const circled = (L, now) => !circ.length ? [] : L.flatMap(c => schedFor(c).filter(p => p[1] > now && isC(p)).map(p => [c, p])).sort((a, b) => a[1][0] - b[1][0]);
@@ -2006,6 +2013,18 @@ function reportNow(ch) {
   if (!HAS_APP || !ch || ch.kind) return;
   fetch(APP + '/now', { method: 'POST', body: JSON.stringify({ u: ch.u }) }).catch(() => {});
 }
+// …and the other way: a channel name pressed on the deck switches the TV here. The deck posts it to /now marked "#deck";
+// switching reports the plain address back, so only one open window takes it. v changes when the deck records something.
+let deckV;
+if (HAS_APP) setInterval(async () => {
+  let j; try { j = await (await fetch(APP + '/deck/now', { cache: 'no-store' })).json(); } catch { return; }
+  if (j.v !== deckV) { const first = deckV === undefined; deckV = j.v; if (!first) recLoad().then(() => { updateBar(); if (tvOpen()) renderTV(); }); }
+  if (!j.u?.endsWith('#deck') || Date.now() - j.at > 90e3) return;
+  const ch = channels.find(c => c.u === j.u.slice(0, -5)); if (!ch) return;
+  reportNow(ch); recClose();
+  if (tvOpen()) { if (quiet) { quiet = false; unlocked = true; } closeTV(); }
+  if (gridOn) loadIntoFocused(ch); else if (activeId !== ch.id || stopped) play(ch.id);   // multiview: the tile with the sound
+}, 1000);
 function toast(t, ms = 2200) { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), ms); }
 ['mousemove', 'mousedown', 'touchstart', 'wheel', 'keydown'].forEach(ev => document.addEventListener(ev, wake, { passive: true }));
 document.addEventListener('pointerdown', unlock);
@@ -2128,7 +2147,7 @@ document.addEventListener('keydown', e => {
 // ── FULLSCREEN / THEME / SETTINGS ───────────────────────────────────────────
 function toggleFS() { document.fullscreenElement ? document.exitFullscreen() : $('stage').requestFullscreen().catch(() => {}); }
 $('fs-btn').onclick = toggleFS;
-function setTheme(t) { document.documentElement.dataset.theme = t; LS.set('iptv-theme', t); }
+function setTheme(t) { document.documentElement.dataset.theme = t; LS.set('iptv-theme', t); deckState(); }
 function toggleTheme() { setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); }
 setTheme(LS.get('iptv-theme', 'light'));
 $('theme-btn').onclick = toggleTheme;

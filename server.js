@@ -778,8 +778,22 @@ const server = http.createServer(async (req, res) => {
     req.on('end', () => { try { const j = JSON.parse(b); if (/^https?:\/\//.test(j.u)) nowWatching = { u: j.u, at: Date.now() }; } catch {} res.writeHead(204); res.end(); });
     return;
   }
+  // circled programmes + light / dark, sent by the page (they live in the browser) → the deck shows the same
+  if (parsed.pathname === '/deck/state' && req.method === 'POST') {
+    let b = ''; req.setEncoding('utf8'); req.on('data', c => { b += c; if (b.length > 100000) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const j = JSON.parse(b);
+        if (typeof j.dark === 'boolean') deckState.dark = j.dark;
+        if (Array.isArray(j.circ)) deckState.circ = j.circ.filter(q => q && q.k && q.t && q.s > 0).slice(-500).map(q => ({ k: String(q.k), s: +q.s, t: String(q.t) }));
+        deckState.v = Date.now(); fs.writeFileSync(DECK_STATE, JSON.stringify(deckState));
+      } catch {}
+      res.writeHead(204); res.end();
+    });
+    return;
+  }
   if (parsed.pathname === '/deck/now') {
-    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(nowWatching)); return;
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify({ ...nowWatching, dark: deckState.dark, v: deckState.v })); return;
   }
   if (parsed.pathname === '/deck/guide') {
     const ch = deckChannels()[(+parsed.query.num || 1) - 1];
@@ -1066,11 +1080,20 @@ function recStart(r) {
     recSave(); console.log(`[rec] ${r.title}: ${r.state} (ffmpeg ${code})`);
   });
   if (!r.from) r.from = Math.round(now);              // when the file really begins — the player seeks from here, not from the guide's start
-  recProcs.set(r.id, ff); r.state = 'recording'; recSave();
+  ff.since = Date.now(); recProcs.set(r.id, ff); r.state = 'recording'; recSave();
   console.log(`[rec] recording ${r.title} (${r.n}) for ${secs}s → ${recDir(r)}`);
+}
+// ffmpeg can hang on a dead connection without ending: the playlist grows every few seconds, so a minute without a change = stuck
+function recStuck(r, ff) {
+  let t = ff.since; try { t = Math.max(t, fs.statSync(path.join(recDir(r), 'index.m3u8')).mtimeMs); } catch {}
+  return Date.now() - t > 60e3;
 }
 function recTick() {
   const now = Date.now() / 1000;
+  for (const r of recs) {   // stuck → kill; its 'close' puts it back to scheduled and the next tick carries on in the same recording
+    const ff = recProcs.get(r.id);
+    if (ff && recStuck(r, ff)) { console.log(`[rec] ${r.title}: nothing saved for a minute — restarting it`); ff.kill('SIGKILL'); }
+  }
   for (const r of recs) {
     if (recProcs.has(r.id) || r.state === 'done' || r.state === 'failed' || r.stopped) continue;
     if (now >= r.end + POST - 30) { r.state = fs.existsSync(path.join(recDir(r), 'index.m3u8')) ? 'done' : 'missed'; recSave(); continue; }
@@ -1140,12 +1163,17 @@ function recRoute(req, res, parsed) {
 }
 
 // ── Stream Deck guide: the same schedule the page uses (epg branch on GitHub, ratings included), cached 15 min ──
+const DECK_STATE = path.join(__dirname, '.deck-state.json');
+let deckState = { dark: false, circ: [], v: 0 };
+try { deckState = { ...deckState, ...JSON.parse(fs.readFileSync(DECK_STATE, 'utf8')) }; } catch {}
 let nowWatching = null, deckEpg = null, deckEpgAt = 0, deckEpgLoad = null;
 // One programme for the deck: times, title, rating, REC state, and film details (year, genres, Czech overview) when known
 function deckProg(ch, p) {
   const r = recs.find(x => x.u === ch.u && x.start === p[0]), f = p[4] && deckEpg && deckEpg.films ? deckEpg.films[p[4]] : null;
   const c = csfdFor(p, ch);   // ČSFD (from the bookmark) wins over TMDB, like in the player
+  const t = csfdNorm(p[2]) || String(p[2]), k = csfdNorm(ch.n).replace(/ /g, '');   // circled: same rule as isC() in index.html
   return { s: p[0], e: p[1], t: p[2], r: p[3] || null, rec: r ? r.state : null, id: r ? r.id : null,
+    ...(deckState.circ.some(q => q.t === t && q.k === k && Math.abs(q.s - p[0]) < 1200) ? { circ: true } : {}),
     ...(f ? { y: f.y || null, g: f.g || [], o: f.o || '' } : {}),
     ...(c ? { c: c.pct, ...(c.tip.d ? { o: c.tip.d } : {}), ...(c.tip.y ? { y: +c.tip.y || null } : {}) } : {}) };
 }

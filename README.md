@@ -210,9 +210,9 @@ opens your browser. Optional but recommended: `brew install ffmpeg` (needed for 
 
 **Stream Deck (15 keys):** with the local app running, double-click **`streamdeck/4XS IPTV Deck.streamDeckPlugin`** —
 the Stream Deck app installs the plugin and a *4XS IPTV Deck* profile. The deck follows the channel you watch in the browser and
-works as a TV guide with four pages: an info card for the programme (rating, story, previous / next programme, REC), channel rows
-with now / next, tonight's best-rated films, and the live picture across all keys with the sound on the Mac. Tap a programme to
-flip now ⇄ next, hold it to record. Needs ffmpeg (`brew install ffmpeg`). Build the Mac zip yourself: `./make-mac-zip.sh` → `dist/4XS-IPTV-Mac.zip`.
+works as a TV guide with four pages: channel rows with now / next (the home page), tonight's best-rated films,
+the live picture across all keys with the sound on the Mac, and an info card (rating, story, previous / next programme, REC) when you press a title. Press a channel to
+switch the TV in the browser to it. Tap NOW to flip now ⇄ next, hold it to record. Needs ffmpeg (`brew install ffmpeg`). Build the Mac zip yourself: `./make-mac-zip.sh` → `dist/4XS-IPTV-Mac.zip`.
 
 No `npm install`, no build step, no account: `server.js` uses only Node's standard library.
 

@@ -195,6 +195,14 @@ body.guide-open #guide{transform:none}
 .r-side{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 .r-side .chip{font-size:10px;padding:2px 7px}
 .r-fav{font-size:14px;opacity:0;color:var(--text2)} .row:hover .r-fav{opacity:.6} .r-fav.on{opacity:1!important;color:#f59e0b}
+/* round icons for the programme on now: ◯ circle, ⏺ record (red = recording, ▶ = recorded, click to watch) */
+.r-ics{display:flex;align-items:center;gap:5px}
+.r-ic{--c:#d6119b;width:24px;height:24px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--muted);color:var(--c)} [data-theme="dark"] .r-ic{--c:#ff4fc3}
+.r-ic::before{content:"";width:9px;height:9px;border-radius:50%;border:2px solid currentColor} .r-ic:hover{box-shadow:inset 0 0 0 1.5px var(--c)}
+.r-ic.on{background:var(--c);color:#fff} [data-theme="dark"] .r-ic[data-lcirc].on{color:#2a001d}
+.r-ic.rec,[data-theme="dark"] .r-ic.rec{--c:#dc2626} .r-ic.rec::before{background:currentColor}
+.r-ic.rec.on{animation:recpulse 1.6s ease-in-out infinite} .r-ic.rec.on::before{border-radius:2px;width:8px;height:8px;border:0}
+.r-ic.rec.play::before{width:0;height:0;border-radius:0;background:none;border:solid transparent;border-width:5px 0 5px 8px;border-left-color:currentColor;margin-left:2px}
 .empty-list{padding:30px 10px;text-align:center;color:var(--text2)}
 /* ── TV guide (EPG) ── */
 #tvg{position:absolute;top:74px;left:16px;right:16px;bottom:16px;border-radius:24px;z-index:32;display:flex;flex-direction:column;overflow:hidden;
@@ -421,6 +429,7 @@ body.settings-open #settings{transform:none}
 @media (hover:none) and (pointer:coarse){
   #guide-close{width:40px;height:40px;margin-right:-12px;font-size:16px}
   .r-fav{opacity:.45;font-size:18px;line-height:1;padding:2px 4px;margin:-2px -4px 0 0}
+  .r-ics{gap:8px} .r-ic{width:32px;height:32px}
   .cat{padding:9px 13px}
 }
 /* phone portrait, Top films: just one swipeable row of hour chips (the tab above already says where you are) */
@@ -633,7 +642,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '6.12';
+const VERSION = '6.13';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -751,7 +760,7 @@ const CS = {
   'Nothing recorded yet. Pick a film in the guide and press ⏺ Record.': 'Zatím nic nenahráno. Vyberte film v programu a stiskněte ⏺ Nahrát.',
   '⏺ Record': '⏺ Nahrát', '▶ Play': '▶ Přehrát', '🗑 Delete': '🗑 Smazat', 'On now': 'Teď běží', '★ Top films · next 12 h': '★ Nejlepší filmy · příštích 12 h',
   'No rated films in the next 12 hours.': 'V příštích 12 hodinách žádné hodnocené filmy.', 'All rated films, hour by hour': 'Všechny hodnocené filmy, hodinu po hodině',
-  '◯ Circle it': '◯ Zakroužkovat', '◯ Circled': '◯ Zakroužkováno', 'Circle it': 'Zakroužkovat', 'Remove circle': 'Zrušit kroužek',
+  '◯ Circle it': '◯ Zakroužkovat', '◯ Circled': '◯ Zakroužkováno', 'Circle it': 'Zakroužkovat', 'Remove circle': 'Zrušit kroužek', 'Watch the recording': 'Přehrát nahrávku',
   'Best rated': 'Nejlépe hodnocené', 'Favorite': 'Oblíbený', '★ Favorite': '★ Oblíbený', 'TMDB rating — open on ČSFD': 'Hodnocení TMDB — otevřít na ČSFD', 'Details': 'Info', 'More about this programme': 'Více o tomto pořadu', 'No details for this programme.': 'K tomuto pořadu nejsou podrobnosti.', 'No description for this programme. ': 'Pořad nemá popis. ', 'Search ČSFD ↗': 'Hledat na ČSFD ↗',
   '▶ Watch': '▶ Sledovat', 'ENDED': 'SKONČILO', 'Delete this recording from the Mac?': 'Smazat tuto nahrávku z Macu?', 'No rated film here': 'Tady žádný hodnocený film',
   'Not now': 'Teď ne', 'Watching today': 'Dnes sledováno', 'No such channel': 'Takový kanál není', 'ℹ Tile info always on': 'ℹ Info na dlaždicích vždy',
@@ -1136,11 +1145,34 @@ function renderList() {
       <span class="r-num">${c.num}</span>
       <span class="mono" style="background:${grad(c)}">${esc(mono(c.n))}<i class="dot ${c.status}"></i></span>
       <span class="r-main"><div class="r-name">${esc(c.n)}</div>${e?.current ? `<div class="r-epg">${fsMode(c) ? `<button class="r-fs" data-fromstart="${c.id}" title="Watch from the start">⏮</button>` : ''}${rtNow(c, e.current.title)}${esc(e.current.title)}</div>${p != null ? `<div class="prog"><i style="width:${p}%"></i></div>` : ''}` : `<div class="r-epg">${esc(cats(c)[0])}</div>`}</span>
-      <span class="r-side"><button class="r-fav${favs.has(c.u) ? ' on' : ''}" data-fav="${c.id}">${favs.has(c.u) ? '★' : '☆'}</button>${side}</span>
+      <span class="r-side"><span class="r-ics">${rowIcons(c)}<button class="r-fav${favs.has(c.u) ? ' on' : ''}" data-fav="${c.id}">${favs.has(c.u) ? '★' : '☆'}</button></span>${side}</span>
     </div>`;
   }).join('');
 }
+// ◯ / ⏺ in a channel row, for the programme on now (a click elsewhere in the row watches the channel)
+const rowRec = (c, p) => p ? recOf(c, p) : recList.find(x => x.u === c.u && x.state === 'recording');
+const rowRecState = r => !r ? '' : !r.stopped && (r.state === 'recording' || r.state === 'scheduled') ? 'on' : r.size ? 'play' : '';
+function rowIcons(c) {
+  const p = barProg(c), on = p && penCls(p) === ' pen';
+  let h = p ? `<button class="r-ic${on ? ' on' : ''}" data-lcirc="${c.id}" aria-pressed="${on}" title="${on ? 'Remove circle' : 'Circle it'}"></button>` : '';
+  if (HAS_APP && !c.kind && c.status !== 'dead') {
+    const st = rowRecState(rowRec(c, p));
+    h += `<button class="r-ic rec ${st}" data-lrec="${c.id}" title="${st === 'on' ? "Stop and keep what's recorded" : st ? 'Watch the recording' : 'Record on this Mac'}"></button>`;
+  }
+  return h;
+}
+async function rowRecClick(b, c) {
+  const r = rowRec(c, barProg(c)), st = rowRecState(r);
+  if (st === 'play') return recPlay(r.id);
+  b.disabled = true;   // no double start while the Mac answers
+  try {
+    if (r && !st) await recDel(r.id);   // missed / failed with nothing in it: start again
+    await barRecClick(c);
+  } finally { b.disabled = false; renderList(); setTimeout(recLoad, 3000); }   // the recorder needs a moment to start or finish
+}
 $('list').onclick = e => {
+  const ci = e.target.closest('[data-lcirc]'); if (ci) { const c = channels.find(x => x.id === +ci.dataset.lcirc), p = barProg(c); if (p) { circToggle(c, p); renderList(); } return; }
+  const rb = e.target.closest('[data-lrec]'); if (rb) { rowRecClick(rb, channels.find(c => c.id === +rb.dataset.lrec)); return; }
   const fs = e.target.closest('[data-fromstart]'); if (fs) { e.stopPropagation(); fromStart(channels.find(c => c.id === +fs.dataset.fromstart)); return; }
   const f = e.target.closest('[data-fav]'); if (f) { e.stopPropagation(); toggleFav(channels.find(c => c.id === +f.dataset.fav)); return; }
   const r = e.target.closest('.row'); if (!r) return;
@@ -1443,7 +1475,7 @@ function circToggle(c, p, all) {
   if (all) circ = circ.filter(q => q.t !== t);
   else if (isC(p, t)) { circ = circ.filter(q => !(q.t === t && Math.abs(q.s - p[0]) < 1200 && (!p.cn || q.k === chKey(p.cn)))); circ = circ.filter(q => q.t !== t || q.s > old); }
   else circ.push({ k: chKey(c.n), s: p[0], t });
-  LS.set('iptv-circ', circ); renderTV();
+  LS.set('iptv-circ', circ); if (tvOpen()) renderTV();
 }
 const circDay = p => new Date(p[0] * 1000).toDateString() === new Date().toDateString() ? '' : new Date(p[0] * 1000).toLocaleDateString(LANG === 'cs' ? 'cs-CZ' : 'en-GB', { weekday: 'short' }) + ' ';
 const circled = (L, now) => !circ.length ? [] : L.flatMap(c => schedFor(c).filter(p => p[1] > now && isC(p)).map(p => [c, p])).sort((a, b) => a[1][0] - b[1][0]);
@@ -1529,6 +1561,7 @@ async function recLoad() {
   if (!HAS_APP) return;
   try { const j = await (await fetch(APP + '/rec', { cache: 'no-store' })).json(); recList = j.recs || []; recDirName = (j.dir || '').replace(/^\/Users\/[^/]+/, '~'); } catch {}
   for (const r of recList) if (!r.i && !recInfoSent.has(r.id)) { const i = recInfoOf(recProg(r)); if (i) { recInfoSent.add(r.id); r.i = i; fetch(`${APP}/rec/info?id=${encodeURIComponent(r.id)}`, { method: 'POST', body: JSON.stringify({ i }) }).catch(() => {}); } }
+  renderListSoon();   // ⏺ icons in the channel list
   // REC button in the TV guide header: white when idle, red and pulsing while something is being recorded
   const live = recList.filter(r => r.state === 'recording').length;
   $('rec-btn').hidden = false; $('rec-btn').textContent = `${live ? '●' : '⏺'} REC (${recList.length})`; $('rec-btn').classList.toggle('live', !!live);

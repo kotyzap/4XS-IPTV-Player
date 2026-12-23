@@ -15,7 +15,7 @@ In English and Czech.
 
 [![Watch now](https://img.shields.io/badge/▶%20Watch%20now-iptv.4xs.dev-7c3aed?style=flat-square)](https://iptv.4xs.dev)
 [![Project page](https://img.shields.io/badge/Project%20page-kotyzap.github.io-2563eb?style=flat-square)](https://kotyzap.github.io/4XS-IPTV-Player/)
-![Version](https://img.shields.io/badge/version-6.13-7c3aed?style=flat-square)
+![Version](https://img.shields.io/badge/version-6.14-7c3aed?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-16a34a?style=flat-square)
 
 ![Player with the info banner](docs/screenshots/player.jpg)
@@ -54,7 +54,7 @@ In English and Czech.
 - **Channel guide** — search, favorites, colour-coded channel tiles, live status dots, programme progress,
   sort by **number / A–Z / fastest / category**. Filter chips in two rows — countries (flags) and
   genres — combine: e.g. 🇺🇸 + 🇦🇺 + News. The mouse wheel scrolls a chip row sideways.
-  Round icons in each row act on what's on now: ◯ circles it, ⏺ records it (local app; red = recording, click to stop; ▶ = watch the recording).
+  A row shows ◯ while a circled programme is on and a pulsing red dot while it's being recorded (local app).
 - **iptv-org lists** — add a country in ⚙ Settings, or pick a **category** next to it (News, Business,
   Weather, Sports…) to add just that country's channels from iptv-org's category list — e.g. 🇺🇸 × News = 112
   channels instead of ~1,200 of everything.

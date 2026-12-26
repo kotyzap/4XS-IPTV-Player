@@ -1,0 +1,12 @@
+[Unit]
+Description=4XS IPTV
+
+[Service]
+Environment=IPTV_DATA=%h/.local/share/4xs-iptv
+Environment=PATH=/usr/lib/4xs-iptv/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/lib/4xs-iptv/bin/node /usr/lib/4xs-iptv/server.js
+Restart=always
+RestartSec=20
+
+[Install]
+WantedBy=default.target

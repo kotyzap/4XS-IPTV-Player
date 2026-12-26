@@ -1,0 +1,25 @@
+[Desktop Entry]
+Type=Application
+Name=4XS IPTV
+Comment=Free public IPTV, watched like real TV
+Comment[cs]=Veřejná IPTV zdarma, jako opravdová televize
+Exec=4xs-iptv
+Icon=4xs-iptv
+Terminal=false
+Categories=AudioVideo;Video;TV;
+Actions=login;nologin;stop;
+
+[Desktop Action login]
+Name=Start the TV when I log in
+Name[cs]=Spouštět televizi po přihlášení
+Exec=systemctl --user enable --now 4xs-iptv
+
+[Desktop Action nologin]
+Name=Don't start it when I log in
+Name[cs]=Nespouštět po přihlášení
+Exec=systemctl --user disable 4xs-iptv
+
+[Desktop Action stop]
+Name=Stop the TV
+Name[cs]=Vypnout televizi
+Exec=systemctl --user stop 4xs-iptv

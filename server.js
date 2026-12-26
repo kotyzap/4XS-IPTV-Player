@@ -21,9 +21,13 @@ const { execSync, execFileSync, spawn } = require('child_process');
 const PORT       = 8765;
 const PROXY_BASE = `http://localhost:${PORT}/proxy?url=`;
 
+// Where config.json and everything the app saves live: next to server.js, or IPTV_DATA (the .deb / .rpm install the app read-only)
+const DATA = process.env.IPTV_DATA || __dirname;
+fs.mkdirSync(DATA, { recursive: true });
+
 // ── Config ────────────────────────────────────────────────────────────────────
 function loadConfig() {
-  try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8')); }
+  try { return JSON.parse(fs.readFileSync(path.join(DATA, 'config.json'), 'utf8')); }
   catch { return {}; }
 }
 const CFG = loadConfig();
@@ -47,7 +51,7 @@ try {
   console.log(`   ${ver}`);
   console.log(`   HEVC live transcoding: ENABLED (${HW_ENCODER || 'libx264 software'})\n`);
 } catch {
-  console.warn(`   ffmpeg not found — HEVC streams will show black video\n   Fix: ${WIN ? 'run Install.cmd' : process.platform === 'darwin' ? 'brew install ffmpeg' : 'run Install.sh (or sudo apt install ffmpeg)'}\n`);
+  console.warn(`   ffmpeg not found — HEVC streams will show black video\n   Fix: ${WIN ? 'run Install.cmd' : process.platform === 'darwin' ? 'brew install ffmpeg' : 'sudo apt install ffmpeg'}\n`);
 }
 
 // ── Fetch helper ────────────────────────────────────────────────────────────
@@ -411,7 +415,7 @@ async function getXMLTV() {
 
   // (a) Local XMLTV file (e.g. epg.xml from sledovanitv.mjs) — most reliable.
   if (XMLTV_FILE) {
-    const lp = path.join(__dirname, XMLTV_FILE);
+    const lp = path.join(DATA, XMLTV_FILE);
     if (fs.existsSync(lp)) {
       try {
         const xml = decodeXml(fs.readFileSync(lp), '');
@@ -687,7 +691,7 @@ const server = http.createServer(async (req, res) => {
   if (parsed.pathname === '/csfd') {
     const fromCsfd = req.headers.origin === 'https://www.csfd.cz' || req.headers.origin === `http://localhost:${PORT}`;   // localhost: csfd-bookmark.html fallback
     const h = fromCsfd ? { 'Access-Control-Allow-Origin': req.headers.origin, 'Access-Control-Allow-Private-Network': 'true', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type' } : {};
-    const f = path.join(__dirname, 'csfd.json');
+    const f = path.join(DATA, 'csfd.json');
     if (req.method === 'OPTIONS') { res.writeHead(204, h); res.end(); return; }
     if (req.method === 'POST') {
       if (!fromCsfd) { res.writeHead(403); res.end(); return; }
@@ -719,7 +723,7 @@ const server = http.createServer(async (req, res) => {
   if (parsed.pathname === '/watch.m3u' && req.method === 'PUT') {
     let body = ''; req.setEncoding('utf8');
     req.on('data', c => { body += c; if (body.length > 2e6) req.destroy(); });
-    req.on('end', () => { fs.writeFileSync(path.join(__dirname, 'watch.m3u'), body); res.writeHead(204, CORS); res.end(); });
+    req.on('end', () => { fs.writeFileSync(path.join(DATA, 'watch.m3u'), body); res.writeHead(204, CORS); res.end(); });
     return;
   }
 
@@ -997,8 +1001,8 @@ let HOST = process.platform === 'win32' ? 'Windows PC' : process.platform === 'd
 if (process.platform === 'darwin') require('child_process').execFile('system_profiler', ['SPHardwareDataType', '-json'], { timeout: 15000 }, (e, out) => {
   try { const h = JSON.parse(out).SPHardwareDataType[0]; HOST = [h.machine_name, h.chip_type || h.cpu_type].filter(Boolean).join(' · ') || HOST; } catch {}
 });
-// today's counters survive a restart / update (kept next to server.js; a new day starts from zero)
-const USE_FILE = path.join(__dirname, '.usage-today.json');
+// today's counters survive a restart / update (kept in DATA; a new day starts from zero)
+const USE_FILE = path.join(DATA, '.usage-today.json');
 try { const u = JSON.parse(fs.readFileSync(USE_FILE, 'utf8')); if (u.day === new Date().toISOString().slice(0, 10)) Object.assign(use, u); } catch {}
 let useSaveT = null;
 const saveUse = () => { if (!useSaveT) useSaveT = setTimeout(() => { useSaveT = null; fs.writeFile(USE_FILE, JSON.stringify(use), () => {}); }, 10000); };
@@ -1012,7 +1016,7 @@ function countWatch(ch, dev) {
 }
 // No "reportAs" → automatic: this computer's model (the city is added on Pavel's side from Cloudflare) and a random
 // install id so two identical laptops stay apart. "reportAs": false switches reporting off; a name replaces the model.
-const REPORT_ID = (() => { const f = path.join(__dirname, '.report-id');
+const REPORT_ID = (() => { const f = path.join(DATA, '.report-id');
   try { return fs.readFileSync(f, 'utf8').trim(); } catch {}
   const id = require('crypto').randomBytes(6).toString('hex'); try { fs.writeFileSync(f, id); } catch {} return id; })();
 function reportUse() {
@@ -1163,7 +1167,7 @@ function recRoute(req, res, parsed) {
 }
 
 // ── Stream Deck guide: the same schedule the page uses (epg branch on GitHub, ratings included), cached 15 min ──
-const DECK_STATE = path.join(__dirname, '.deck-state.json');
+const DECK_STATE = path.join(DATA, '.deck-state.json');
 let deckState = { dark: false, circ: [], v: 0 };
 try { deckState = { ...deckState, ...JSON.parse(fs.readFileSync(DECK_STATE, 'utf8')) }; } catch {}
 let nowWatching = null, deckEpg = null, deckEpgAt = 0, deckEpgLoad = null;
@@ -1181,7 +1185,7 @@ function deckProg(ch, p) {
 let csfdCache = null, csfdAt = 0;
 const csfdNorm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 function csfdFor(p, ch) {
-  if (Date.now() - csfdAt > 60e3) { csfdAt = Date.now(); try { csfdCache = JSON.parse(fs.readFileSync(path.join(__dirname, 'csfd.json'), 'utf8')); } catch { csfdCache = null; } }
+  if (Date.now() - csfdAt > 60e3) { csfdAt = Date.now(); try { csfdCache = JSON.parse(fs.readFileSync(path.join(DATA, 'csfd.json'), 'utf8')); } catch { csfdCache = null; } }
   const ck = n => csfdNorm(n).replace(/ /g, '');   // same title within 20 min — or same channel within 5 min (ČSFD in English has English titles)
   const tip = csfdCache?.tips?.find(t => Math.abs(t.s - p[0]) < 1200 && csfdNorm(t.t) === csfdNorm(p[2]))
     || (ch && csfdCache?.tips?.find(t => t.c && Math.abs(t.s - p[0]) <= 300 && ck(t.c) === ck(ch.n)));

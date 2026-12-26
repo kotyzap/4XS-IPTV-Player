@@ -154,20 +154,34 @@ double-click **Install.cmd** (Windows warns because it isn't signed: *More info 
 and can start the TV when you sign in. Recordings go to `Videos\4XS IPTV Recordings`. No Stream Deck plugin in this zip.
 Build it yourself: `./make-windows-zip.sh` → `dist/4XS-IPTV-Windows.zip`.
 
-## Install on Linux (Ubuntu, Debian, Mint, Fedora…)
+## Install on Linux (Ubuntu, Debian, Mint, Fedora, openSUSE)
 
-**[⬇︎ Download 4XS IPTV for Linux](https://kotyzap.github.io/4XS-IPTV-Player/download/4XS-IPTV-Linux.tar.gz)** — extract it, then right-click
-**Install.sh** → *Run as a Program*, or in a terminal:
+**⬇︎ Download 4XS IPTV for Linux: [.deb](https://github.com/kotyzap/4XS-IPTV-Player/releases/latest/download/4XS-IPTV-Linux-x64.deb)** (Ubuntu 22.04 or newer, Debian 12, Mint) **or [.rpm](https://github.com/kotyzap/4XS-IPTV-Player/releases/latest/download/4XS-IPTV-Linux-x64.rpm)**
+(Fedora, openSUSE) — double-click it, or in a terminal:
 
 ```sh
-wget -qO- https://kotyzap.github.io/4XS-IPTV-Player/download/4XS-IPTV-Linux.tar.gz | tar xz && ./4XS-IPTV/Install.sh
+sudo apt install ./4XS-IPTV-Linux-x64.deb                          # Ubuntu, Debian, Mint
+sudo dnf install ./4XS-IPTV-Linux-x64.rpm                          # Fedora
+sudo zypper install --allow-unsigned-rpm ./4XS-IPTV-Linux-x64.rpm  # openSUSE
 ```
 
-It copies the app to `~/.local/share/4xs-iptv`, fetches Node.js there (and ffmpeg, if the system has none) without sudo, adds
-**4XS IPTV** to the applications menu and can start the TV when you log in (a systemd user service). 64-bit Intel/AMD or ARM.
-HEVC channels are converted on your computer by ffmpeg (software x264) — nothing goes through Cloudflare. Recordings go to
-`~/Videos/4XS IPTV Recordings`. No Stream Deck plugin in this archive.
-Build it yourself: `./make-linux-tar.sh` → `dist/4XS-IPTV-Linux.tar.gz`.
+64-bit ARM: [.deb](https://github.com/kotyzap/4XS-IPTV-Player/releases/latest/download/4XS-IPTV-Linux-arm64.deb), [.rpm](https://github.com/kotyzap/4XS-IPTV-Player/releases/latest/download/4XS-IPTV-Linux-arm64.rpm).
+
+**4XS IPTV** in the applications menu starts the TV in the background and opens it in the browser. Right-click it to stop the TV or
+to start it when you log in (`systemctl --user enable --now 4xs-iptv`; log: `journalctl --user -u 4xs-iptv`). Node.js is inside the
+package, ffmpeg too in the `.rpm`; the `.deb` uses the system's. HEVC channels are converted on your computer (software x264) —
+nothing goes through Cloudflare. Settings (`config.json`) live in `~/.local/share/4xs-iptv`, recordings in
+`~/Videos/4XS IPTV Recordings`; both stay when you uninstall. To update, install the new file. No Stream Deck plugin in these packages.
+
+Had the older `.tar.gz` version? Remove it first, otherwise its menu entry keeps starting the old one (recordings stay):
+
+```sh
+systemctl --user disable --now 4xs-iptv
+rm -rf ~/.local/share/4xs-iptv/runtime ~/.local/share/applications/4xs-iptv.desktop ~/.config/systemd/user/4xs-iptv.service
+```
+
+Other distributions: `node server.js` from this repository. Build the packages yourself: `./make-linux-packages.sh`
+(needs [nFPM](https://nfpm.goreleaser.com)) → `dist/4XS-IPTV-Linux-*.deb` / `.rpm`.
 
 ## Chrome extension
 

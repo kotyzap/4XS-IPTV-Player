@@ -936,7 +936,7 @@ function progPct(cur) {
 }
 // Schedule built every 12 h by .github/workflows/epg.yml (epg-build.js) from a free XMLTV feed.
 const EPG_URL = 'https://raw.githubusercontent.com/kotyzap/4XS-IPTV-Player/epg/epg.json';
-let epgSched = null, epgSchedTs = 0, csfdTips = [], csfdFilms = {};
+let epgSched = null, epgSchedTs = 0, csfdTips = [], csfdFilms = {}, csfdTs = 0;
 const hhFmt = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });   // one formatter: the 2-day guide formats ~30 000 times per render
 const hhmm = s => hhFmt.format(s * 1000);
 function epgNow() { // schedule → { key: { current, next } } — same shape as the local server's /epg
@@ -957,6 +957,8 @@ async function fetchEPG() {
   } catch {}
   // ČSFD ratings are for the Czech version; in English the guide uses TMDB only
   if (HAS_APP && LANG === 'cs') try { const j = await (await fetch(APP + '/csfd', { cache: 'no-store' })).json(); csfdTips = j.tips || []; csfdFilms = j.films || {}; } catch {}
+  // Private player (/me/): the owner's ČSFD ratings, once an hour (each read is a Worker request)
+  if (RELAY && LANG === 'cs' && Date.now() - csfdTs > 60 * 60e3) try { const r = await fetch('/me/csfd'); if (r.ok) { const j = await r.json(); csfdTips = j.tips || []; csfdFilms = j.films || {}; csfdTs = Date.now(); } } catch {}
   // Chrome extension: ČSFD tips saved by its "ČSFD ratings" button (used when the Mac app has none)
   if (LANG === 'cs' && !csfdTips.length && window.chrome?.storage?.local) try { const j = (await chrome.storage.local.get('csfd')).csfd; if (j) { csfdTips = j.tips || []; csfdFilms = j.films || {}; } } catch {}
   try {
@@ -1500,7 +1502,7 @@ const rtNow = (ch, t) => t ? rt(schedFor(ch).find(q => q[2] === t)) : '';
 // TMDB 0–10 shown ×10 as % in the same colours, outlined so it reads as "not ČSFD".
 const tmdbPct = p => Math.round(+p[3] * 10);
 const rt = p => csfdBadge(p) || (p && p[3] ? `<span class="csfd-tip tmdb${csfdCls({}, tmdbPct(p))}" title="${String(p[4]).startsWith('tv') ? 'TMDB rating of the series' : 'TMDB rating'} (${(+p[3]).toFixed(1)}/10)">${tmdbPct(p)} %</span>` : '');
-// ČSFD TV tips (local app only): saved by the "ČSFD tips → 4XS IPTV" bookmark clicked on csfd.cz (see csfd-bookmark.html).
+// ČSFD TV tips (local app, extension and private player): saved by the "ČSFD tips → 4XS IPTV" bookmark clicked on csfd.cz (see csfd-bookmark.html).
 // A programme matches a tip when the title is the same and it starts within 20 min of it.
 const csfdNorm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 // same title within 20 min — or (ČSFD in English shows English titles) same channel within 5 min

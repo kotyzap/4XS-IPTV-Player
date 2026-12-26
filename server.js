@@ -612,6 +612,17 @@ async function ytResolveChannelId(pageUrl) {
   } catch { return null; }
 }
 
+// The owner's computer only (it has the .me-key file): the ČSFD ratings also go to the private player, for the owner's
+// phone and invited friends. Without .me-key nothing leaves this computer.
+function shareCsfd(body) {
+  let key; try { key = fs.readFileSync(path.join(DATA, '.me-key'), 'utf8').trim(); } catch {}
+  if (!key) return;
+  const fail = m => console.log('[csfd] not shared with iptv.4xs.dev/me: ' + m);
+  const r = https.request('https://iptv.4xs.dev/me/csfd', { method: 'POST', headers: { Cookie: 'iptv_me=' + key, 'Content-Type': 'application/json' }, timeout: 15000 },
+    res => { res.resume(); if (res.statusCode !== 200) fail('HTTP ' + res.statusCode); });
+  r.on('error', e => fail(e.message)); r.on('timeout', () => r.destroy(new Error('timeout'))); r.end(body);
+}
+
 // ── CORS + MIME ─────────────────────────────────────────────────────────────
 // Access-Control-Allow-Origin is not here on purpose: the request handler adds it only for this app's own pages.
 const OWN_HOSTS  = [`localhost:${PORT}`, `127.0.0.1:${PORT}`];
@@ -705,7 +716,8 @@ const server = http.createServer(async (req, res) => {
           let films = {}; try { films = JSON.parse(fs.readFileSync(f, 'utf8')).films || {}; } catch {}
           for (const [u, p] of Object.entries(j.films || {})) if (/^\/film\//.test(u) && +p >= 0 && +p <= 100) films[u.slice(0, 160)] = { p: +p, at: Date.now() };
           for (const u of Object.keys(films)) if (Date.now() - films[u].at > 60 * 86400e3) delete films[u];
-          fs.writeFileSync(f, JSON.stringify({ at: Date.now(), tips, films }));
+          const saved = JSON.stringify({ at: Date.now(), tips, films });
+          fs.writeFileSync(f, saved); shareCsfd(saved);
           res.writeHead(200, { ...h, 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: true, n: tips.length }));
         } catch { res.writeHead(400, h); res.end(); }
       });

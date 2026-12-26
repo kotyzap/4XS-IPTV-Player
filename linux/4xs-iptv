@@ -1,0 +1,14 @@
+#!/bin/bash
+# 4xs-iptv — what "4XS IPTV" in the applications menu runs: starts the TV in the background if it isn't running, opens it in the browser.
+PORT=8765
+up() { (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; }
+browse() { xdg-open "http://localhost:$PORT" >/dev/null 2>&1 || echo "Open http://localhost:$PORT in your browser."; }
+open_when_up() { for _ in {1..60}; do up && break; sleep 0.25; done; browse; }
+
+if up; then browse
+elif systemctl --user start 4xs-iptv 2>/dev/null; then open_when_up
+else   # no systemd user session (some containers, WSL) → runs right here, Ctrl+C stops it
+  export IPTV_DATA="$HOME/.local/share/4xs-iptv" PATH="/usr/lib/4xs-iptv/bin:$PATH"
+  open_when_up &
+  exec node /usr/lib/4xs-iptv/server.js
+fi

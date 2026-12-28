@@ -70,7 +70,7 @@ PY`);
     // streams and playlists come from many broadcasters' servers; access lets the player load them without CORS errors
     host_permissions: ['<all_urls>'],
     // ČSFD ratings button: run the reader in the ČSFD tab you have open, keep the tips for the player
-    permissions: ['activeTab', 'scripting', 'storage'],
+    permissions: ['activeTab', 'alarms', 'scripting', 'storage'],
   }, null, 2));
 
   execSync(`cd "${path.dirname(OUT)}" && rm -f 4XS-IPTV-Chrome.zip && cd 4XS-IPTV-Chrome && zip -qrX ../4XS-IPTV-Chrome.zip . -x '*.DS_Store'`);

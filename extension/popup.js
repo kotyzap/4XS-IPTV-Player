@@ -19,7 +19,13 @@ $('guide').onclick = () => openPlayer('guide=1');
 // Language: the same setting as the player's (they share this extension's storage). Czech: the first time the menu opens
 // each day, background.js refreshes ČSFD ratings; English uses TMDB only.
 const LANG = get('iptv-lang', null) || ((navigator.language || '').toLowerCase().startsWith('cs') ? 'cs' : 'en');
-if (LANG === 'cs') chrome.runtime.sendMessage({ csfdSync: true }).catch?.(() => {});
+if (LANG === 'cs') {
+  chrome.runtime.sendMessage({ csfdSync: true }).catch?.(() => {});
+  // off by default: update ČSFD once a day without opening this menu
+  const box = $('auto').querySelector('input'); $('auto').hidden = false;
+  chrome.storage.local.get('csfdAuto').then((r) => { box.checked = !!r.csfdAuto; });
+  box.onchange = () => chrome.runtime.sendMessage({ csfdAuto: box.checked }).catch?.(() => {});
+}
 const CS = { '▶ Watch': '▶ Sledovat', '📅 TV guide': '📅 TV program', '★ Favorites': '★ Oblíbené', 'No favorites yet — in the player, press ☆ on a channel.': 'Zatím žádné oblíbené — v přehrávači stiskněte ☆ u kanálu.' };
 if (LANG === 'cs') for (const id of ['open', 'guide', 'fav-h']) $(id).textContent = CS[$(id).textContent] || $(id).textContent;
 document.querySelectorAll('#lang button').forEach((b) => {
@@ -27,6 +33,7 @@ document.querySelectorAll('#lang button').forEach((b) => {
   b.onclick = async () => {
     if (b.dataset.l === LANG) return;
     localStorage.setItem('iptv-lang', JSON.stringify(b.dataset.l));
+    if (b.dataset.l !== 'cs') chrome.runtime.sendMessage({ csfdAuto: false }).catch?.(() => {});   // other languages never open ČSFD
     const base = chrome.runtime.getURL('index.html'), tab = (await chrome.runtime.getContexts({ contextTypes: ['TAB'] })).find((c) => c.documentUrl.startsWith(base));
     if (tab) chrome.tabs.reload(tab.tabId);   // the player picks the new language up
     location.reload();

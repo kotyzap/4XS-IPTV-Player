@@ -236,7 +236,8 @@ and caches them in `ratings.json` on the `epg` branch. *This product uses the TM
 
 In Czech, the [ČSFD](https://www.csfd.cz) rating replaces the TMDB one wherever it is known. ČSFD has no public API and nothing here
 fetches it from a server: the Chrome extension reads ČSFD's TV programme in a small window of *your own* browser,
-or you click the bookmark from `csfd-bookmark.html` on csfd.cz. The ratings stay on your computer.
+or you click the bookmark from `csfd-bookmark.html` on csfd.cz. The extension does so when you first open the extension's menu that day, or by
+itself once a day while Chrome runs if you tick that in the menu (Czech only, off by default). The ratings stay on your computer.
 The one exception is the owner's computer: if a `.me-key` file (the `ME_KEY` secret) lies next to `config.json`, the local app also
 uploads them to the private area `/me/`, where only the owner and invited people see them. The public site shows TMDB only.
 

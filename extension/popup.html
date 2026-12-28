@@ -14,11 +14,13 @@ h4{margin:4px 12px 2px;font-size:11px;text-transform:uppercase;letter-spacing:.0
 .ch{display:flex;flex-direction:column;width:100%;text-align:left;padding:7px 8px;border:0;border-radius:8px;background:none;color:inherit;cursor:pointer}
 .ch:hover{background:var(--hov)} .ch b{font-size:13px} .ch span{color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .empty{padding:6px 12px 12px;color:var(--mut)}
+#auto{display:flex;align-items:center;gap:6px;padding:9px 12px;border-top:1px solid var(--line);color:var(--mut);cursor:pointer} #auto[hidden]{display:none}
 </style></head>
 <body>
 <header><b>📺 4XS IPTV <span id="ver" class="ver"></span></b><span class="lang" id="lang"><button data-l="en">EN</button><button data-l="cs">CZ</button></span><button id="theme" title="Light / dark">◐</button></header>
 <div class="acts"><button class="p" id="open">▶ Watch</button><button id="guide">📅 TV guide</button></div>
 <h4 id="fav-h">★ Favorites</h4>
 <div id="favs"></div>
+<label id="auto" hidden><input type="checkbox"> Aktualizovat ČSFD každý den automaticky</label>
 <script src="popup.js"></script>
 </body></html>

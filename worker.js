@@ -5,7 +5,7 @@
 //                  · invited people: a passkey (Face ID / Touch ID) set up from a one-device invite link
 //   /me/invite   admins: create / revoke invite links (one device, 7 days) and remove invited people.
 //                Behind Cloudflare Access (email code); the Worker also verifies the Access token (ACCESS_* vars).
-// Secrets / bindings (not in the repo): ME_KEY (secret), PRIVATE (KV namespace with "channels.js"),
+// Secrets / bindings (not in the repo): ME_KEY (secret), PRIVATE (KV namespace with "channels.js" and "csfd.json"),
 // optional MEMBER_DAILY (var, relay requests per invited person per day, default 30000).
 // IPTV_DAILY (var, default 50000): relay budget for everyone together — the sum of the per-person counters, owner included — so the account's 100k
 // Worker requests/day still cover the other Workers (their busiest day in Dec 2026: ~44k).
@@ -88,6 +88,17 @@ export default {
       return new Response(js || '', { headers: priv('text/javascript; charset=utf-8') });
     }
     if (url.pathname === '/me/channels.example.js') return env.ASSETS.fetch(new Request(url.origin + '/channels.example.js'));
+    // ČSFD ratings: the owner's computer uploads its csfd.json (server.js), everyone let into /me/ reads it. Never public.
+    if (url.pathname === '/me/csfd') {
+      if (req.method === 'POST') {
+        if (!owner) return deny();
+        const body = await req.text();
+        try { const j = JSON.parse(body); if (body.length > 2e6 || !Array.isArray(j.tips) || !j.films) throw 0; } catch { return new Response('Bad request', { status: 400 }); }
+        await env.PRIVATE.put('csfd.json', body);
+        return new Response('ok', { headers: priv('text/plain') });
+      }
+      return new Response(await env.PRIVATE.get('csfd.json') || '{"tips":[],"films":{}}', { headers: priv('application/json') });
+    }
     if (url.pathname === '/me/hb' && req.method === 'POST') return heartbeat(req, env, ctx, owner ? 'Pavel' : (member.label || 'Guest'));
     if (url.pathname === '/me/proxy') {
       // everyone has a counter of their own (the owner too, without a cap); the budget is their sum

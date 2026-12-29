@@ -1,5 +1,6 @@
 // iptv.4xs.dev — static player + optional private area.
 //   /            public player (assets), streams go straight from broadcasters to the viewer
+//   /csfd.json   ČSFD ratings for the public player and epg.4xs.dev; only while the CSFD_PUBLIC var is "1"
 //   /me/         private player: channel list from KV + HLS relay. Two ways in:
 //                  · owner: the ME_KEY secret cookie (open /me?key=<ME_KEY> once)
 //                  · invited people: a passkey (Face ID / Touch ID) set up from a one-device invite link
@@ -35,6 +36,7 @@ export default {
     };
     // Logged in on this browser → the root address opens your private channel list.
     if (url.pathname === '/' && (isOwner() || await readSession(env, req))) return new Response(null, { status: 302, headers: { Location: '/me/' + url.search, 'Cache-Control': 'no-store' } });   // keeps ?mark-local / ?web
+    if (url.pathname === '/csfd.json') return publicCsfd(env);
     if (url.pathname !== '/me' && !url.pathname.startsWith('/me/')) return env.ASSETS.fetch(req);
 
     // ── owner auth: ?key=… once → cookie for a year ──
@@ -88,7 +90,7 @@ export default {
       return new Response(js || '', { headers: priv('text/javascript; charset=utf-8') });
     }
     if (url.pathname === '/me/channels.example.js') return env.ASSETS.fetch(new Request(url.origin + '/channels.example.js'));
-    // ČSFD ratings: the owner's computer uploads its csfd.json (server.js), everyone let into /me/ reads it. Never public.
+    // ČSFD ratings: the owner's computer uploads its csfd.json (server.js), everyone let into /me/ reads it. The public part of it: publicCsfd().
     if (url.pathname === '/me/csfd') {
       if (req.method === 'POST') {
         if (!owner) return deny();
@@ -112,6 +114,16 @@ export default {
     return new Response('Not found', { status: 404 });
   },
 };
+
+// Public ČSFD ratings: only programmes from the last 12 h on that have a rating, without ČSFD's descriptions.
+// To turn it off: CSFD_PUBLIC in wrangler.jsonc to "0" and deploy — both public sites then show TMDB again.
+async function publicCsfd(env) {
+  const h = { 'Access-Control-Allow-Origin': '*', 'X-Robots-Tag': 'noindex' };
+  if (env.CSFD_PUBLIC !== '1') return new Response('Not found', { status: 404, headers: { ...h, 'Cache-Control': 'no-store' } });
+  const j = await env.PRIVATE.get('csfd.json', { type: 'json' }) || { tips: [], films: {} }, films = {}, from = Date.now() / 1000 - 12 * 3600;
+  const tips = j.tips.filter(t => t.s > from && j.films[t.u]).map(({ s, t, y, c, g, u }) => { films[u] = { p: j.films[u].p }; return { s, t, y, c, g, u }; });
+  return new Response(JSON.stringify({ tips, films }), { headers: { ...h, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=900' } });
+}
 
 const cookieFor = env => `${COOKIE}=${env.ME_KEY}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`;
 const deny = () => new Response('Private', { status: 403, headers: { 'X-Robots-Tag': 'noindex' } });

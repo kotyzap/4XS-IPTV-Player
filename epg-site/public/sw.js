@@ -1,5 +1,5 @@
 // Network first; the last copy of the page and the guide is used only when offline. Pictures are not stored.
-const C = 'epg-5';
+const C = 'epg-6';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(clients.claim()));
 self.addEventListener('fetch', e => {

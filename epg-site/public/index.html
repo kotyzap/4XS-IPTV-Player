@@ -71,6 +71,7 @@ input{font:inherit;color:var(--text)} a{color:inherit}
 .tg-p.sel{box-shadow:inset 0 0 0 3px var(--accent),0 6px 16px rgba(0,0,0,.25)} .tg-p.dim{opacity:.3}
 .tg-p b,.tg-p small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .tg-p b{font-size:13px;font-weight:600} .tg-p.now b{font-weight:700} .tg-p small{font-size:11px;opacity:.8;font-variant-numeric:tabular-nums}
 .csfd-tip{display:inline-block;font-size:9.5px;font-weight:700;line-height:1;padding:2px 4px;margin-right:4px;border-radius:4px;vertical-align:1px;letter-spacing:.02em;box-shadow:inset 0 0 0 1.5px currentColor;color:var(--text2)} .csfd-tip.red{color:#ba0305} .csfd-tip.blue{color:#4a77a3} [data-theme=dark] .csfd-tip.red{color:#ff7b7c} [data-theme=dark] .csfd-tip.blue{color:#8db3d8}
+.csfd-tip.cs{box-shadow:none;background:rgba(127,127,127,.18);color:inherit} .csfd-tip.cs.red{background:#ba0305;color:#fff} .csfd-tip.cs.blue{background:#4a77a3;color:#fff}
 .tg-bestrow{position:sticky;top:30px;z-index:4;height:var(--best);background:var(--tg-solid);border-bottom:1px solid var(--muted)} .tg-bestrow .tg-ch{z-index:3}
 .tg-bs{position:absolute;border-radius:5px;font-weight:600;font-size:11px;line-height:1;color:#fff;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .tg-bs em{font-style:normal;font-weight:800} .tg-bs:hover{filter:brightness(1.12)} .tg-bs.sel{box-shadow:0 0 0 2px var(--accent)}
 .tg-bs.fill{background:color-mix(in srgb,#e5a01a 20%,var(--tg-solid))!important;color:#92400e;box-shadow:inset 0 0 0 1px color-mix(in srgb,#e5a01a 70%,transparent)} [data-theme=dark] .tg-bs.fill{color:#fbbf24}
@@ -155,6 +156,7 @@ footer{color:var(--text2);font-size:12px;margin:26px 6px 0;max-width:760px}
 'use strict';
 // 4XS TV Guide — Pavel Kotyza <kotyza@gmail.com>. Data: data/ — built and published every 6 h by the Mac (epg-site/update-mac.sh).
 // Mac off for a day or more → fresh times come from the IPTV app's epg.json, which GitHub rebuilds every 12 h (48 h ahead).
+const CSFD = 'https://iptv.4xs.dev/csfd.json';   // ČSFD ratings for the Czech version (worker.js); without them TMDB is shown
 const BACKUP = 'https://raw.githubusercontent.com/kotyzap/4XS-IPTV-Player/epg/epg.json';
 const LS = { get(k, d) { try { return JSON.parse(localStorage['epg-' + k]) ?? d; } catch { return d; } }, set(k, v) { try { localStorage['epg-' + k] = JSON.stringify(v); } catch {} } };
 const T = {
@@ -171,7 +173,7 @@ const T = {
     settings: 'Nastavení', bestSet: 'Řádek Nejlepší', bestSetT: 'Kolik nejlepších filmů ukázat najednou nad časovou osou.', best: 'Nejlepší', sortR: 'Nejlépe hodnocené', sortT: 'Podle času', more: n => `+ ${n} další vysílání`, noFilms: 'Tento den už žádné filmy nejsou', noFilmsT: 'Zkus jiný den nebo jinou skupinu stanic.', noFav: 'Zatím žádné oblíbené stanice', noFavT: 'Klepni na hvězdičku u stanice. Oblíbené budou v programu nahoře a mají vlastní záložku.',
     noRes: q => `Pro „${q}“ nic není`, noResT: 'Program sahá dva až tři dny dopředu. Zkus kratší slovo.', results: (n, q) => `„${q}“: nalezeno ${n}`, rem: 'Připomenutí', fol: 'Sledované pořady', noMine: 'Zatím nic uloženého', noMineT: 'Otevři pořad a zvol Zakroužkovat: v programu bude svítit a tady uvidíš všechna jeho vysílání. Připomenout pošle upozornění 5 minut před začátkem.', noAir: 'V příštích dnech se nevysílá', unfollow: 'Zrušit kroužek',
     allCal: 'Přidat vše do kalendáře', copySet: 'Přenést nastavení na jiné zařízení', copied: 'Odkaz zkopírován', setupIn: 'Oblíbené, zakroužkované pořady a připomenutí načteny', loading: 'Načítám program…', fail: 'Program se nepodařilo načíst', failT: 'Zkontroluj připojení a načti stránku znovu.', remOn: 'Připomenu 5 minut předem, dokud je stránka otevřená. Pro zavřenou stránku použij Kalendář.', soon: 'Začíná za 5 minut', nowAt: 'V',
-    backup: d => `Záložní data z GitHubu: Mac naposledy aktualizoval ${d}, novější pořady mají méně podrobností.`, zin: 'Přiblížit', zout: 'Oddálit', stars: 'Přidat k oblíbeným', about: (g, n) => `${n} stanic, aktualizováno ${g}. Časy jsou v časovém pásmu tvého zařízení. Hodnocení a plakáty: TMDB; produkt používá TMDB API, ale TMDB ho neschvaluje ani necertifikuje. Klávesy: 1–4 přepínají stránky, šipky posouvají, Enter otevře, N teď, T vzhled, / hledání.`, series: 'hodnocení seriálu', film1: 'hodnocení TMDB' },
+    backup: d => `Záložní data z GitHubu: Mac naposledy aktualizoval ${d}, novější pořady mají méně podrobností.`, zin: 'Přiblížit', zout: 'Oddálit', stars: 'Přidat k oblíbeným', about: (g, n) => `${n} stanic, aktualizováno ${g}. Časy jsou v časovém pásmu tvého zařízení. Hodnocení: ČSFD, kde je známé (vyplněný štítek), jinak TMDB. Plakáty: TMDB; produkt používá TMDB API, ale TMDB ho neschvaluje ani necertifikuje. Klávesy: 1–4 přepínají stránky, šipky posouvají, Enter otevře, N teď, T vzhled, / hledání.`, series: 'hodnocení seriálu', film1: 'hodnocení TMDB' },
 };
 const $ = id => document.getElementById(id), view = $('view'), det = $('det');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -212,6 +214,18 @@ async function backup(g) {
   }
   g.mac = g.generated; g.generated = b.generated;
 }
+// ČSFD rating (Czech only) replaces TMDB's in p[4]; p.tm keeps TMDB's, p.cs is the ČSFD film page. Same matching as in the app:
+// same title within 20 min, or same channel within 5 min.
+let csfd = null;
+async function rateAll(fresh) {
+  if (lang === 'cs' && (fresh || !csfd)) try { const r = await fetch(CSFD, { signal: AbortSignal.timeout(5000) }); csfd = r.ok ? await r.json() : null; } catch {}
+  const byT = {}, byC = {}, key = s => norm(s).replace(/ /g, '');
+  if (lang === 'cs') for (const x of csfd?.tips || []) { (byT[norm(x.t)] ??= []).push(x); if (x.c) (byC[key(x.c)] ??= []).push(x); }
+  for (const c of G.ch) for (const p of G.pr[c.k]) {
+    const near = (l, m) => l?.find(x => Math.abs(x.s / 60 - p[0]) <= m), x = near(byT[norm(p[2])], 19.9) || near(byC[key(c.n)], 5);
+    p.tm ??= p[4] || 0; p.cs = x ? x.u : ''; p[4] = x ? csfd.films[x.u].p : p.tm;
+  }
+}
 async function load() {
   try {
     const g = await (await fetch('data/guide.json?t=' + Math.floor(Date.now() / 300e3))).json(); if (!g.ch?.length) return false;
@@ -220,6 +234,7 @@ async function load() {
     byK.clear(); const ends = [];
     for (const [i, c] of G.ch.entries()) { c.num = i + 1; byK.set(c.k, c); for (const p of G.pr[c.k]) { p.k = c.k; p.e = p[0] + p[1]; } ends.push(G.pr[c.k].at(-1)?.e || 0); }
     const e = ends.sort((a, b) => a - b)[Math.floor(ends.length * .8)];   // the guide ends where most channels end
+    await rateAll(true);
     t0 = Math.floor((nowM() - 120) / 30) * 30; t1 = Math.min(e, t0 + 8 * 1440);
     return true;
   } catch {}
@@ -240,7 +255,7 @@ const penCls = p => isC(p) ? ' pen' : isFol(p) ? ' pen2' : '';
 // ── pieces ──
 const PAL = { ct: ['#2563eb', '#1e40af'], news: ['#dc2626', '#9f1239'], cz: ['#db2777', '#7c3aed'], film: ['#7c3aed', '#312e81'], sport: ['#16a34a', '#065f46'], doc: ['#d97706', '#92400e'], kids: ['#f59e0b', '#ec4899'], music: ['#ec4899', '#8b5cf6'], sk: ['#0891b2', '#155e75'], us: ['#dc2626', '#9f1239'], x: ['#64748b', '#334155'] };
 const mono = c => { const w = c.n.replace(/[^\p{L}\p{N} +:]/gu, '').trim().split(/\s+/), s = w.length === 1 ? w[0].slice(0, w[0].length <= 4 ? 4 : 3) : w[0].slice(0, 2) + (w[1][0] || ''); const p = PAL[/^ČT/.test(c.n) ? 'ct' : /News|Seznam|DVTV/.test(c.n) ? 'news' : c.g] || PAL.x; return `<span class="mono" style="background:linear-gradient(135deg,${p[0]},${p[1]})">${esc(s.toUpperCase())}</span>`; };
-const rate = p => p[4] ? `<span class="csfd-tip ${p[4] >= 70 ? 'red' : p[4] >= 30 ? 'blue' : ''}" title="TMDB">${p[4]} %</span>` : '';
+const rate = p => p[4] ? `<span class="csfd-tip ${p.cs ? 'cs ' : ''}${p[4] >= 70 ? 'red' : p[4] >= 30 ? 'blue' : ''}" title="${p.cs ? 'ČSFD' : 'TMDB'}">${p[4]} %</span>` : '';
 const star = c => `<button class="star" data-fav="${esc(c.k)}" aria-pressed="${favs.has(c.k)}" title="${t.stars}" aria-label="${t.stars}: ${esc(c.n)}">${favs.has(c.k) ? '★' : '☆'}</button>`;
 const ref = p => `data-p="${esc(p.k)}|${p[0]}"`;
 const line2 = p => [p[6], p[7]].filter(Boolean).join(' · ');
@@ -442,7 +457,7 @@ function openP(p) {
   let more = '';
   if (big) {
     const same = G.ch.flatMap(x => G.pr[x.k].filter(y => y !== p && y.e > n && y[2] === p[2] && (!p[8] || !y[8] || Math.abs(p[8] - y[8]) < 2 || p[3] !== 'f'))).sort((a, b) => a[0] - b[0]).slice(0, 8);
-    more = `<div class="tg-more"><dl>${dd(t.director, dir)}${dd(t.cast, cast)}</dl><div class="row"><button class="tg-act" id="ics">${t.cal}</button><button class="tg-act" id="shr">${t.share}</button><a class="tg-act" href="https://www.csfd.cz/hledat/?q=${encodeURIComponent(p[2])}" target="_blank" rel="noopener">ČSFD ↗</a>${tm ? `<a class="tg-act" href="https://www.themoviedb.org/${tm.startsWith('tv') ? 'tv/' + tm.slice(2) : 'movie/' + tm}" target="_blank" rel="noopener">TMDB ↗</a>` : ''}</div>
+    more = `<div class="tg-more"><dl>${dd(t.director, dir)}${dd(t.cast, cast)}</dl><div class="row"><button class="tg-act" id="ics">${t.cal}</button><button class="tg-act" id="shr">${t.share}</button><a class="tg-act" href="https://www.csfd.cz${p.cs ? esc(p.cs) : '/hledat/?q=' + encodeURIComponent(p[2])}" target="_blank" rel="noopener">ČSFD ↗</a>${tm ? `<a class="tg-act" href="https://www.themoviedb.org/${tm.startsWith('tv') ? 'tv/' + tm.slice(2) : 'movie/' + tm}" target="_blank" rel="noopener">TMDB ↗</a>` : ''}</div>
       <div class="cols">${same.length ? `<div><div class="tg-th">${t.also}</div>${same.map(y => `<button class="ln" ${ref(y)}><time>${esc(dayName(y[0]))} ${hm(y[0])}</time><span>${esc([byK.get(y.k).n, line2(y)].filter(Boolean).join(' · '))}</span></button>`).join('')}</div>` : ''}<div><div class="tg-th">${esc(t.nextOn(c.n))}</div>${L.slice(i + 1, i + 6).map(y => `<button class="ln" ${ref(y)}><time>${hm(y[0])}</time><span>${esc(y[2])}</span>${rate(y)}</button>`).join('')}</div></div></div>`;
   }
   det.className = 'glass' + (big ? ' big' : '');
@@ -511,7 +526,7 @@ document.addEventListener('click', async e => {
     case 'more': big = !big; return openP(p);
     case 'dx': return closeD();
     case 'theme': { const v = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = v; LS.set('theme', v); return; }
-    case 'lang': lang = lang === 'cs' ? 'en' : 'cs'; t = T[lang]; LS.set('lang', lang); fmts(); if (p) openP(p); return render();
+    case 'lang': lang = lang === 'cs' ? 'en' : 'cs'; t = T[lang]; LS.set('lang', lang); fmts(); return G ? rateAll().then(() => { if (p) openP(p); render(); }) : render();
     case 'fol': { const k = norm(p[2]);
       if (isC(p)) { circ = circ.filter(c => !(c.k === p.k && c.t === k && Math.abs(c.s - p[0]) < 20)); if (!circ.some(c => c.t === k)) delete follow[k]; }
       else { circ.push({ k: p.k, s: p[0], t: k }); follow[k] = p[2]; }

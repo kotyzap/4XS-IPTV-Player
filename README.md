@@ -239,7 +239,8 @@ fetches it from a server: the Chrome extension reads ČSFD's TV programme in a s
 or you click the bookmark from `csfd-bookmark.html` on csfd.cz. The extension does so when you first open the extension's menu that day, or by
 itself once a day while Chrome runs if you tick that in the menu (Czech only, off by default). The ratings stay on your computer.
 The one exception is the owner's computer: if a `.me-key` file (the `ME_KEY` secret) lies next to `config.json`, the local app also
-uploads them to the private area `/me/`, where only the owner and invited people see them. The public site shows TMDB only.
+uploads them to iptv.4xs.dev. The private player `/me/` gets all of it; the public player and epg.4xs.dev get the ratings without ČSFD's
+descriptions. To turn the public part off, set `CSFD_PUBLIC` to `"0"` in `wrangler.jsonc` and deploy: both sites show TMDB again.
 
 ## Your channels
 

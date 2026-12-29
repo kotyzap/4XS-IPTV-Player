@@ -612,8 +612,8 @@ async function ytResolveChannelId(pageUrl) {
   } catch { return null; }
 }
 
-// The owner's computer only (it has the .me-key file): the ČSFD ratings also go to the private player, for the owner's
-// phone and invited friends. Without .me-key nothing leaves this computer.
+// The owner's computer only (it has the .me-key file): the ČSFD ratings also go to iptv.4xs.dev, for the hosted
+// player and epg.4xs.dev (worker.js). Without .me-key nothing leaves this computer.
 function shareCsfd(body) {
   let key; try { key = fs.readFileSync(path.join(DATA, '.me-key'), 'utf8').trim(); } catch {}
   if (!key) return;

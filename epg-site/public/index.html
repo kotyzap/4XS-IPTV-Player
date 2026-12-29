@@ -178,7 +178,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const phone = () => innerWidth <= 760, nowM = () => Date.now() / 60000;
 let lang = LS.get('lang', /^(cs|sk)/.test(navigator.language) ? 'cs' : 'en'), t = T[lang];
-let G = null, loadedAt = 0, tab = LS.get('view', phone() ? 'now' : 'grid'), grp = LS.get('grp', 'all'), genre = '', q = '';
+let G = null, loadedAt = 0, tab = 'grid', grp = LS.get('grp', 'all'), genre = '', q = '';
 let favs = new Set(LS.get('favs', [])), follow = LS.get('follow', {}), rems = LS.get('rems', []), circ = LS.get('circ', []);   // follow: { normTitle: title }, rems: [{ k, s, t, n, done }], circ: circled airings [{ k, s, t: normTitle }]
 let ppm = LS.get('ppm', 10 / 3), t0 = 0, t1 = 0, rows = [], sel = null, at = null, filmDay = 0, bestN = LS.get('best', 10), filmSort = LS.get('fsort', 'r'), gridX = null;
 const byK = new Map(), D = {};   // D: day details, loaded when needed
@@ -256,7 +256,7 @@ function chrome() {
   document.documentElement.lang = lang; document.title = '4XS ' + t.title; $('ttl').textContent = t.title;
   $('q').placeholder = t.search; $('q').setAttribute('aria-label', t.search);
   $('lang').textContent = lang === 'cs' ? 'EN' : 'CZ'; for (const [i, s] of [['lang', t.lang], ['theme', t.theme], ['gear', t.settings]]) { $(i).title = s; $(i).setAttribute('aria-label', s); }
-  $('nav').innerHTML = ['now', 'grid', 'films', 'mine'].map(v => `<button data-v="${v}" class="${v === tab && !q ? 'on' : ''}" ${v === tab && !q ? 'aria-current="page"' : ''}>${v === 'films' ? '★ ' : ''}${t[v]}</button>`).join('');
+  $('nav').innerHTML = ['grid', 'now', 'films', 'mine'].map(v => `<button data-v="${v}" class="${v === tab && !q ? 'on' : ''}" ${v === tab && !q ? 'aria-current="page"' : ''}>${v === 'films' ? '★ ' : ''}${t[v]}</button>`).join('');
   $('nowb').textContent = '◷ ' + t.nowBtn; $('nowb').hidden = tab !== 'grid' || !!q; $('tonow').dataset.side = ''; $('cday').textContent = dayName(nowM()) + ' · ' + fDs.format(Date.now());
   $('set').innerHTML = `<b>${t.bestSet}</b><p>${t.bestSetT}</p><div class="seg">${[3, 5, 10].map(n => `<button data-best-n="${n}" class="${n === bestN ? 'on' : ''}" aria-pressed="${n === bestN}">Top ${n}</button>`).join('')}</div>`;
   tick();
@@ -280,7 +280,7 @@ function render() {
   if (chDay) return renderDay();
   ({ now: renderNow, grid: renderGrid, films: renderFilms, mine: renderMine })[tab]();
 }
-function go(v) { if (q) { q = ''; $('q').value = ''; } const was = chDay; chDay = null; if (tab === v && v === 'grid' && !was) return toTime(nowM() - 45); tab = v; LS.set('view', v); view.scrollTop = 0; render(); }
+function go(v) { if (q) { q = ''; $('q').value = ''; } const was = chDay; chDay = null; if (tab === v && v === 'grid' && !was) return toTime(nowM() - 45); tab = v; view.scrollTop = 0; render(); }
 
 // ── Now & next ──
 function renderNow() {
@@ -531,7 +531,7 @@ let qT; $('q').addEventListener('input', () => { clearTimeout(qT); qT = setTimeo
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (!$('set').hidden) return setOpen(false); if (!det.hidden) return closeD(); if (chDay) { chDay = null; return render(); } if (q || document.activeElement === $('q')) { $('q').value = q = ''; $('q').blur(); render(); } return; }
   if (e.target.matches('input') || e.metaKey || e.ctrlKey || e.altKey || !G) return;
-  const k = e.key.toLowerCase(), v = { 1: 'now', 2: 'grid', 3: 'films', 4: 'mine' }[k];
+  const k = e.key.toLowerCase(), v = { 1: 'grid', 2: 'now', 3: 'films', 4: 'mine' }[k];
   if (v) return go(v);
   if (k === '/') { e.preventDefault(); return $('q').focus(); }
   if (k === 't') return $('theme').click();

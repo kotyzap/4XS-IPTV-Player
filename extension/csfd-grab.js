@@ -61,6 +61,7 @@
         const h = await fetch(u).then((r) => r.text()), p = (new DOMParser().parseFromString(h, 'text/html').querySelector('.film-rating-average') || {}).textContent || '';
         if (/\d/.test(p)) { films[u] = { p: parseInt(p, 10), at: Date.now() }; fresh[u] = parseInt(p, 10); }
       } catch {}
+      if (n % 10 === 0) await chrome.storage.local.set({ csfd: { ...old, films } });   // if the window is closed early, the next try goes on from here
       await new Promise((r) => setTimeout(r, 700));
     }
     for (const u of Object.keys(films)) if (Date.now() - films[u].at > 60 * 864e5) delete films[u];

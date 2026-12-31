@@ -2,7 +2,7 @@
 // same reader as the "ČSFD ratings" button there and closes the window when it's done. Other languages: TMDB only,
 // ČSFD is never opened. With "every day by itself" ticked in the menu (csfdAuto, off by default) it needs no click: once
 // a day, whenever Chrome runs.
-const MAX = 3 * 60e3, RETRY = 3600e3;   // give up (and close the window) after 3 min; after a failed day, try again in an hour
+const MAX = 10 * 60e3, RETRY = 3600e3;   // give up (and close the window) after 10 min (120 new films take 2–4); after a failed day, try again in an hour
 // the open window: { winId, tabId } — in storage, because Chrome stops this script after 30 s without events
 const getJob = async () => (await chrome.storage.session.get('job')).job;
 

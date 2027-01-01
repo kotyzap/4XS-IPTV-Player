@@ -38,7 +38,7 @@ input,select{font:inherit;color:var(--text)}
 #player.embed #embed{display:block}
 #msg{position:absolute;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;pointer-events:none;color:#fff;text-align:center}
 #msg.hidden{display:none}
-#msg.warn{background:rgba(0,0,0,.6)} #msg.warn #msg-icon{opacity:.9;color:#f59e0b}
+#msg.warn{background:rgba(0,0,0,.6)} #msg.warn #msg-icon{opacity:.9;color:#f59e0b} #msg.warn>div{pointer-events:auto;cursor:pointer}
 #msg.warn #msg-text{opacity:1;padding:12px 20px;border-radius:14px;background:rgba(15,23,42,.72);border:1px solid rgba(245,158,11,.7);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 #msg-icon{font-size:56px;opacity:.55}
 #msg-text{font-size:15px;opacity:.8;max-width:520px;padding:0 20px}
@@ -637,7 +637,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '6.16';
+const VERSION = '6.17';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -1297,6 +1297,7 @@ function playV(v, wantSound) {
 function toggleMute() { quiet = false; unlocked = true; userMuted = !video.muted ? true : false; LS.set('iptv-muted', userMuted); applyMute(); toast(userMuted ? '🔇 Muted' : '🔊 Sound on'); }
 $('b-mute').onclick = toggleMute;
 $('b-stop').onclick = toggleStop;
+$('msg-icon').onclick = $('msg-text').onclick = () => { if (stopped) toggleStop(); };   // the orange square and its note = play again
 $('b-prev').onclick = () => { zap(-1); showBar(); };
 $('b-next-ch').onclick = () => { zap(1); showBar(); };
 // Phone: swipe left / right on the video → next / previous channel (sideways only, so taps and scrolling still work)

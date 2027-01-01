@@ -45,6 +45,12 @@ echo "  ✓  \"4XS IPTV\" shortcut on your Desktop"
 echo ""
 read -r "ans?  Start the TV automatically when this Mac starts? [Y/n] "
 PL="$HOME/Library/LaunchAgents/com.4xs.iptv-tv.plist"
+SVC="gui/$(id -u)/com.4xs.iptv-tv"
+# Stop a running TV and wait until macOS has really closed it (up to 25 s): a new one can't start before that
+stop_tv() {
+  launchctl bootout "$SVC" 2>/dev/null || true
+  for i in {1..50}; do launchctl print "$SVC" &>/dev/null || return 0; sleep 0.5; done
+}
 if [[ ! "$ans" =~ ^[Nn] ]]; then
   mkdir -p "$HOME/Library/LaunchAgents"
   cat > "$PL" <<PLIST
@@ -59,12 +65,15 @@ if [[ ! "$ans" =~ ^[Nn] ]]; then
   <key>StandardOutPath</key><string>$DIR/runtime/server.log</string><key>StandardErrorPath</key><string>$DIR/runtime/server.log</string>
 </dict></plist>
 PLIST
-  launchctl bootout "gui/$(id -u)/com.4xs.iptv-tv" 2>/dev/null || true
-  launchctl bootstrap "gui/$(id -u)" "$PL"
+  stop_tv
+  for i in {1..5}; do launchctl bootstrap "gui/$(id -u)" "$PL" 2>/dev/null && break; sleep 1; done
+  if ! launchctl print "$SVC" &>/dev/null; then
+    echo "  ❌  The TV could not be started. Please double-click Install.command again."; exit 1
+  fi
   echo "  ✓  The TV now starts by itself — just open the 4XS IPTV shortcut."
   AUTO=1
 else
-  launchctl bootout "gui/$(id -u)/com.4xs.iptv-tv" 2>/dev/null || true; rm -f "$PL"
+  stop_tv; rm -f "$PL"
   echo "  ✓  OK — open Applications › 4XS IPTV › StartTV.command whenever you want to watch."
 fi
 

@@ -352,6 +352,10 @@ html[lang=cs] .tg-tonow[data-side=l]::before{content:'‹ Teď'} html[lang=cs] .
 #numpad{position:absolute;top:74px;right:16px;min-width:120px;height:84px;border-radius:22px;z-index:40;display:none;
   align-items:center;justify-content:center;font-size:48px;font-weight:800;font-variant-numeric:tabular-nums;padding:0 22px}
 #numpad.on{display:flex}
+/* ↑ ↓: the volume takes the place of the channel check for a moment; in a recording it is a pill of its own in the same corner */
+#vol{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap} #vol[hidden]{display:none}
+#vol span{display:flex} #vol svg,#health-btn #vol svg{width:20px;height:20px;transform:none} #vol b{min-width:3.1em;text-align:right}
+#health-btn.vol>:not(#vol){display:none!important} #recp>#vol{position:absolute;top:16px;right:16px}
 #toast{position:absolute;top:74px;left:50%;transform:translateX(-50%);border-radius:999px;padding:10px 18px;font-size:13px;font-weight:600;z-index:40;opacity:0;transition:opacity .25s;pointer-events:none}
 #toast.on{opacity:1}
 #still{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:rgba(0,0,0,.55)} #still[hidden]{display:none}
@@ -497,7 +501,7 @@ body.settings-open #settings{transform:none}
     <div class="pill glass" id="sched"></div>
     <button class="pill glass" id="health-btn" title="Stream health — click to re-check">
       <svg viewBox="0 0 36 36"><circle class="trk" cx="18" cy="18" r="15" fill="none" stroke-width="4"/><circle class="val" id="ring" cx="18" cy="18" r="15" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.25" stroke-dashoffset="94.25"/></svg>
-      <span id="health-txt">—</span><span id="bw" hidden></span>
+      <span id="health-txt">—</span><span id="bw" hidden></span><span id="vol" hidden><span></span><b></b></span>
     </button>
     <button class="pill glass" id="rec-btn" title="Recordings on this Mac" hidden></button>
     <div class="iconbar glass">
@@ -625,7 +629,7 @@ body.settings-open #settings{transform:none}
     <div class="watch-note">Open this page on your iPhone, download watch.m3u, then add it to the IPTV player on your Apple Watch.</div>
     <h3>Keyboard</h3>
     <div style="font-size:12px;line-height:2;color:var(--text2)">
-      <kbd>↑</kbd><kbd>↓</kbd> / <kbd>←</kbd><kbd>→</kbd>zap · <kbd>0-9</kbd>channel number · <kbd>⌫</kbd>last channel<br>
+      <kbd>←</kbd><kbd>→</kbd>zap · <kbd>↑</kbd><kbd>↓</kbd>volume · <kbd>0-9</kbd>channel number · <kbd>⌫</kbd>last channel<br>
       <kbd>G</kbd>guide · <kbd>P</kbd>TV guide · <kbd>/</kbd>search · <kbd>Q</kbd>2×2 · <kbd>E</kbd>tile info · <kbd>[</kbd><kbd>]</kbd>page · <kbd>Alt</kbd>+<kbd>↑↓</kbd>move channel · <kbd>F</kbd>fullscreen<br>
       <kbd>M</kbd>mute · <kbd>T</kbd>theme · <kbd>S</kbd>settings · <kbd>I</kbd>info · <kbd>Esc</kbd>close
     </div>
@@ -635,7 +639,7 @@ body.settings-open #settings{transform:none}
   <div id="toast" class="glass"></div>
   <div id="still" hidden><div class="box glass"><div>😴</div><b>Are you still watching?</b><small>Paused to save data</small><button id="still-yes">Yes, keep watching</button></div></div>
   <div id="getapp" class="glass osd" hidden><span id="ga-txt"></span><a id="ga-dl" target="_blank" rel="noopener"></a><button id="ga-x" title="Close">✕</button></div>
-  <div id="hint" class="glass osd"><kbd>G</kbd>guide &nbsp; <kbd>↑↓</kbd>zap &nbsp; <kbd>0-9</kbd>number &nbsp; <kbd>S</kbd>settings</div>
+  <div id="hint" class="glass osd"><kbd>G</kbd>guide &nbsp; <kbd>←→</kbd>zap &nbsp; <kbd>↑↓</kbd>volume &nbsp; <kbd>0-9</kbd>number &nbsp; <kbd>S</kbd>settings</div>
 </div>
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
@@ -729,10 +733,10 @@ const CS = {
   'Apple Watch playlist': 'Playlist pro Apple Watch', 'Download watch.m3u': 'Stáhnout watch.m3u',
   'Favorites first, then the rest in channel order; offline and Twitch/YouTube channels left out': 'Nejdřív oblíbené, pak ostatní podle pořadí; bez nefunkčních kanálů a Twitch/YouTube',
   'Open this page on your iPhone, download watch.m3u, then add it to the IPTV player on your Apple Watch.': 'Otevřete tuto stránku na iPhonu, stáhněte watch.m3u a přidejte ho do IPTV přehrávače na Apple Watch.',
-  'Keyboard': 'Klávesnice', 'zap ·': 'přepínání ·', 'channel number ·': 'číslo kanálu ·', 'last channel': 'předchozí kanál', 'guide ·': 'přehled ·',
+  'Keyboard': 'Klávesnice', 'zap ·': 'přepínání ·', 'volume ·': 'hlasitost ·', 'channel number ·': 'číslo kanálu ·', 'last channel': 'předchozí kanál', 'guide ·': 'přehled ·',
   'TV guide ·': 'TV program ·', 'search ·': 'hledat ·', 'tile info ·': 'info na dlaždicích ·', 'page ·': 'stránka ·', 'move channel ·': 'posunout kanál ·',
   'fullscreen': 'celá obrazovka', 'mute ·': 'zvuk ·', 'theme ·': 'motiv ·', 'settings ·': 'nastavení ·', 'info ·': 'info ·', 'close': 'zavřít',
-  'guide': 'přehled', 'zap': 'přepínání', 'number': 'číslo', 'settings': 'nastavení',
+  'guide': 'přehled', 'zap': 'přepínání', 'volume': 'hlasitost', 'number': 'číslo', 'settings': 'nastavení',
   'Are you still watching?': 'Ještě se díváte?', 'Paused to save data': 'Pozastaveno kvůli šetření dat', 'Yes, keep watching': 'Ano, dívám se dál',
   // chips / categories
   'All': 'Vše', '★ Favorites': '★ Oblíbené', 'News': 'Zprávy', 'Entertainment': 'Zábava', 'Movies': 'Filmy',
@@ -748,7 +752,7 @@ const CS = {
   'Checking': 'Kontroluji', 'live': 'živě', 'Re-checks automatically every 15 minutes.': 'Kontroluje se automaticky každých 15 minut.',
   'Watch from the start': 'Sledovat od začátku', 'Watch this programme from the start': 'Sledovat pořad od začátku', 'My order': 'Moje pořadí',
   '↕ Default channel order': '↕ Výchozí pořadí kanálů', 'Stopped — no data used': 'Zastaveno — nestahují se data', 'Tap ▶ to watch live again': 'Klepnutím na ▶ se vrátíte k živému vysílání',
-  'Tuning': 'Ladím', 'is offline right now': 'teď nevysílá', '↑↓ to try another channel': '↑↓ zkuste jiný kanál', 'Stream unavailable': 'Stream není dostupný',
+  'Tuning': 'Ladím', 'is offline right now': 'teď nevysílá', '← → to try another channel': '← → zkuste jiný kanál', 'YouTube / Twitch: use the volume in their player': 'YouTube / Twitch: hlasitost změníte v jejich přehrávači', 'Stream unavailable': 'Stream není dostupný',
   '🔇 Muted': '🔇 Ztlumeno', '🔊 Sound on': '🔊 Zvuk zapnut', '● Live': '● Živě', '⏰ Switch then': '⏰ Pak přepnout',
   'No schedule for this channel.': 'Pro tento kanál není program.', 'Whole day in the TV guide ›': 'Celý den v TV programu ›',
   '🏠 Start channel cleared': '🏠 Startovní kanál zrušen', 'Cancel': 'Zrušit', 'Cancel this recording': 'Zrušit nahrávání', 'Record on this Mac': 'Nahrát na tomto Macu',
@@ -909,6 +913,7 @@ let favs = new Set(LS.get('iptv-favs', []));
 let hiddenCh = new Set(LS.get('iptv-hidden', []));   // channels that stream but are off air ("vysílání ukončeno") — out of the list, guide and multiview
 let homeUrl = LS.get('iptv-home', null);
 let userMuted = LS.get('iptv-muted', false), unlocked = false;
+let vol = LS.get('iptv-vol', 100);   // volume in %, 5–100; 0 is shown for muted, so un-muting always brings back something you can hear
 let quiet = false;   // opened straight into the TV guide: picture without sound until you pick something to watch
 const video = $('video'), embed = $('embed'), player = $('player');
 document.querySelectorAll('video').forEach(v => { v.disableRemotePlayback = true; v.playsInline = true; });
@@ -1271,7 +1276,7 @@ function play(id) {
       if (!d.fatal) return;
       if (d.type === Hls.ErrorTypes.MEDIA_ERROR) { hls.recoverMediaError(); return; }
       if (netRetry(h, ch, d, ++tries, () => hls === h)) return;
-      msg('📡', `<b>${esc(ch.n)}</b> is offline right now<br><small>↑↓ to try another channel</small>`); setStatus(ch, 'dead');
+      msg('📡', `<b>${esc(ch.n)}</b> is offline right now<br><small>← → to try another channel</small>`); setStatus(ch, 'dead');
     });
   } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
     video.src = viaProxy(ch.u); video.addEventListener('loadedmetadata', ok, { once: true });
@@ -1289,6 +1294,7 @@ function zap(dir) {
 function applyMute() {
   video.muted = userMuted || !unlocked || quiet || !$('recp').hidden;   // a recording plays alone
   $('b-mute').innerHTML = video.muted ? ICON.muted : ICON.sound;
+  document.querySelectorAll('video').forEach(v => { v.volume = vol / 100; });   // one volume for TV, tiles and recordings
   gridCells.forEach((c, i) => { const v = cellEl(i).querySelector('video'); v.muted = video.muted || i !== gridFocus; });
   if (typeof gridOn !== 'undefined' && gridOn) renderAllCellOSD();
 }
@@ -1302,6 +1308,21 @@ function playV(v, wantSound) {
 }
 function toggleMute() { quiet = false; unlocked = true; userMuted = !video.muted ? true : false; LS.set('iptv-muted', userMuted); applyMute(); toast(userMuted ? '🔇 Muted' : '🔊 Sound on'); }
 $('b-mute').onclick = toggleMute;
+// ↑ ↓: volume in steps of 5 %, 0 % = muted; ↑ from muted brings the last volume back
+let volT = null;
+function stepVol(d) {
+  const rec = !$('recp').hidden, v = rec ? recv : video;
+  if (!rec && (gridOn ? cellEl(gridFocus).classList.contains('embed') : player.classList.contains('embed'))) return toast('YouTube / Twitch: use the volume in their player');
+  let m = v.muted;
+  if (m) m = d < 0; else if (vol + d <= 0) m = true; else vol = Math.min(100, vol + d);
+  LS.set('iptv-vol', vol);
+  if (rec) recv.muted = m; else { quiet = false; unlocked = true; if (userMuted !== m) LS.set('iptv-muted', userMuted = m); }
+  applyMute(); if (gridOn) renderAllCellOSD();
+  const el = $('vol'), pill = $('health-btn'); el.className = rec ? 'pill glass' : ''; (rec ? $('recp') : pill).append(el);
+  el.firstChild.innerHTML = m ? ICON.muted : ICON.sound; el.lastChild.textContent = (m ? 0 : vol) + ' %';
+  el.hidden = false; pill.classList.toggle('vol', !rec);
+  clearTimeout(volT); volT = setTimeout(() => { el.hidden = true; pill.classList.remove('vol'); }, 2500);
+}
 $('b-stop').onclick = toggleStop;
 $('pp-play').onclick = $('msg-text').onclick = () => { if (stopped) toggleStop(); };   // the note under the button = play again too
 $('b-prev').onclick = e => { e.currentTarget.blur(); zap(-1); showBar(); };   // no focus left behind: Enter / OK would press it again
@@ -1626,7 +1647,7 @@ $('r-pbar').addEventListener('pointerdown', e => {
 });
 document.addEventListener('keydown', e => {   // while a recording plays, keys control it — not the live channel behind it
   if ($('recp').hidden) return;
-  const k = { ' ': recToggle, k: recToggle, ArrowLeft: () => recSeek(-10), ArrowRight: () => recSeek(30), m: () => { recv.muted = !recv.muted; }, f: recFull, i: () => { if (!$('r-info').hidden) $('r-info').click(); } }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  const k = { ' ': recToggle, k: recToggle, ArrowLeft: () => recSeek(-10), ArrowRight: () => recSeek(30), ArrowUp: () => stepVol(5), ArrowDown: () => stepVol(-5), m: () => { recv.muted = !recv.muted; }, f: recFull, i: () => { if (!$('r-info').hidden) $('r-info').click(); } }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (!k) return; e.preventDefault(); e.stopImmediatePropagation(); k(); recWake();
 }, true);
 let recCur = null, recInfoOpen = false;
@@ -2132,9 +2153,9 @@ document.addEventListener('keydown', e => {
   if (/^[0-9]$/.test(e.key)) { numKey(e.key); return; }
   if (e.key === 'Enter' && numBuf) { commitNum(); return; }
   switch (e.key) {
-    case 'ArrowUp': case 'PageUp': e.preventDefault(); zap(-1); break;
-    case 'ArrowDown': case 'PageDown': e.preventDefault(); zap(1); break;
-    case 'ArrowLeft': case 'ArrowRight': if (!gridOn && !guideOpen() && !e.altKey && !e.metaKey && !e.ctrlKey) { e.preventDefault(); zap(e.key === 'ArrowLeft' ? -1 : 1); } break;   // ‹ › at the sides
+    case 'ArrowUp': case 'ArrowDown': e.preventDefault(); stepVol(e.key === 'ArrowUp' ? 5 : -5); break;
+    case 'PageUp': case 'PageDown': e.preventDefault(); zap(e.key === 'PageUp' ? -1 : 1); break;
+    case 'ArrowLeft': case 'ArrowRight': if (!guideOpen() && !e.altKey && !e.metaKey && !e.ctrlKey) { e.preventDefault(); zap(e.key === 'ArrowLeft' ? -1 : 1); } break;   // ‹ › at the sides
     case 'Backspace': { const ch = channels.find(c => c.id === lastId); if (ch) gridOn ? loadIntoFocused(ch) : play(ch.id); } break;
     case 'g': case 'G': case 'Enter': guideOpen() ? closeGuide() : openGuide(); break;
     case '/': e.preventDefault(); openGuide(true); break;

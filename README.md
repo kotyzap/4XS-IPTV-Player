@@ -1,7 +1,7 @@
 # 4XS IPTV Player
 
 **A full-screen, glass-UI IPTV player — in the browser, as a Mac app, or as a Chrome extension.**
-Load any M3U / HLS playlist and watch it like a TV: channel numbers, ↑↓ zapping, an on-screen
+Load any M3U / HLS playlist and watch it like a TV: channel numbers, ←→ zapping, an on-screen
 info banner, a slide-in channel guide with what's on now, a TV guide with film ratings, recording,
 multiview up to 6×3 (18 channels) — and a built-in health checker that hides channels that don't work.
 In English and Czech.
@@ -61,7 +61,7 @@ In English and Czech.
 - **Stream health checker** — on start and every 15 minutes it loads each channel's playlist *and* a real
   video segment, measures response time and resolution, and (by default) hides channels that are offline.
 - **Stop** — `Space` or ⏹ tears the stream down (no data used); the last frame stays on screen, dimmed, under a warning.
-- **Keyboard first** — `↑` `↓` or `←` `→` zap, type a number to jump to a channel, `⌫` last channel, `G` guide,
+- **Keyboard first** — `←` `→` zap, `↑` `↓` volume (0 % = muted), type a number to jump to a channel, `⌫` last channel, `G` guide,
   `P` TV guide, `/` search, `Q` multiview, `L` multiview layout, `[` `]` multiview page, `E` tile info, `I` info banner,
   `Space` stop (no data used), `*` favorite, `F` fullscreen, `M` mute, `T` theme, `S` settings; in the guide `Alt`+`↑` `↓` moves a channel.
 - **Your channel order** — drag channels in the guide (or `Alt`+`↑` `↓`); the order sets the channel numbers,

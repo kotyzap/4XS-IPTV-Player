@@ -15,7 +15,7 @@ In English and Czech.
 
 [![Watch now](https://img.shields.io/badge/▶%20Watch%20now-iptv.4xs.dev-7c3aed?style=flat-square)](https://iptv.4xs.dev)
 [![Project page](https://img.shields.io/badge/Project%20page-kotyzap.github.io-2563eb?style=flat-square)](https://kotyzap.github.io/4XS-IPTV-Player/)
-![Version](https://img.shields.io/badge/version-6.19-7c3aed?style=flat-square)
+![Version](https://img.shields.io/badge/version-6.20-7c3aed?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-16a34a?style=flat-square)
 
 ![Player with the info banner](docs/screenshots/player.jpg)
@@ -61,7 +61,7 @@ In English and Czech.
 - **Stream health checker** — on start and every 15 minutes it loads each channel's playlist *and* a real
   video segment, measures response time and resolution, and (by default) hides channels that are offline.
 - **Stop** — `Space` or ⏹ tears the stream down (no data used); the last frame stays on screen, dimmed, under a warning.
-- **Keyboard first** — `↑` `↓` zap, type a number to jump to a channel, `⌫` last channel, `G` guide,
+- **Keyboard first** — `↑` `↓` or `←` `→` zap, type a number to jump to a channel, `⌫` last channel, `G` guide,
   `P` TV guide, `/` search, `Q` multiview, `L` multiview layout, `[` `]` multiview page, `E` tile info, `I` info banner,
   `Space` stop (no data used), `*` favorite, `F` fullscreen, `M` mute, `T` theme, `S` settings; in the guide `Alt`+`↑` `↓` moves a channel.
 - **Your channel order** — drag channels in the guide (or `Alt`+`↑` `↓`); the order sets the channel numbers,

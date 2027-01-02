@@ -151,17 +151,13 @@ body.idle #top{transform:translateY(-12px)}
 .b-actions .ib{width:40px;height:40px;font-size:18px;background:var(--muted)} .b-actions .ib:hover{background:var(--hover);filter:brightness(.95)} .b-actions .ib:active{transform:scale(.94)}
 .t-act button{display:flex;align-items:center;justify-content:center}
 #b-fav.on{color:#f59e0b}
-/* big prev / next arrows — touch screens only */
-.zapbtn{display:none;position:absolute;top:50%;width:56px;height:56px;margin-top:-28px;border-radius:50%;z-index:5;
+/* big prev / next arrows at the sides; they fade with the bar */
+.zapbtn{display:flex;position:absolute;top:50%;width:56px;height:56px;margin-top:-28px;border-radius:50%;z-index:5;
   align-items:center;justify-content:center;font-size:36px;font-weight:600;line-height:1;color:var(--text)}
 #b-prev{left:12px} #b-next-ch{right:12px}
-@media (hover:none) and (pointer:coarse){.zapbtn{display:flex}}
-/* Stop | Play in the middle of the picture, the current one orange: fades with the bar while playing, stays when stopped */
-#pp{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:5;display:flex;gap:14px}
-#pp button{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;color:#fff;background:rgba(15,23,42,.72);border:1px solid rgba(255,255,255,.35)}
-#pp svg{width:28px;height:28px} #pp button:hover{border-color:#f59e0b} #pp button[aria-pressed=true]{background:#f59e0b;border-color:#f59e0b;color:#111827;cursor:default}
-body.idle #player.stopped #pp{opacity:1;pointer-events:auto}
-#stage:has(#msg:not(.hidden):not(.warn)) #pp,#player.embed #pp{display:none}   /* tuning / offline note there, or YouTube / Twitch with their own controls */
+/* Play in the middle of the picture, only while stopped */
+#pp-play{display:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:5;width:56px;height:56px;border-radius:50%;align-items:center;justify-content:center;background:#f59e0b;color:#111827}
+#player.stopped #pp-play{display:flex} #pp-play svg{width:28px;height:28px} #pp-play:hover{filter:brightness(1.1)}
 /* ── guide ── */
 #guide{position:absolute;top:74px;left:16px;bottom:16px;width:min(400px,calc(100% - 32px));border-radius:24px;z-index:30;
   display:flex;flex-direction:column;overflow:hidden;background:var(--glass-strong);
@@ -442,7 +438,7 @@ body.settings-open #settings{transform:none}
 @media (max-width:700px) and (orientation:portrait){
   #player{align-items:flex-start;padding-top:52px}
   #video,#embed,#lastframe{height:auto;aspect-ratio:16/9} #lastframe{top:52px;bottom:auto}
-  .zapbtn,#pp{top:calc(52px + 28.125vw)} #pp button{width:48px;height:48px} #msg.warn #msg-text{margin-top:126px}
+  .zapbtn,#pp-play{top:calc(52px + 28.125vw)} #pp-play{width:48px;height:48px} #msg.warn #msg-text{margin-top:126px}
   #msg{inset:52px 0 auto;height:56.25vw} #msg-icon{font-size:40px}
   #bar{top:calc(60px + 56.25vw);bottom:auto;padding-top:10px;background:none}
   #b-up{top:calc(100% + 8px);bottom:auto;max-height:calc(100dvh - 76px - 56.25vw - 100%);overflow-y:auto}
@@ -483,9 +479,9 @@ body.settings-open #settings{transform:none}
     <video id="video" autoplay playsinline muted></video>
     <canvas id="lastframe" hidden></canvas>
     <iframe id="embed" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
-    <button class="zapbtn osd glass" id="b-prev" title="Previous channel">‹</button>
-    <button class="zapbtn osd glass" id="b-next-ch" title="Next channel">›</button>
-    <div id="pp" class="osd"><button id="pp-stop" title="Stop — no data used (Space)"></button><button id="pp-play" title="Play (Space)"></button></div>
+    <button class="zapbtn osd glass" id="b-prev" title="Previous channel (←)">‹</button>
+    <button class="zapbtn osd glass" id="b-next-ch" title="Next channel (→)">›</button>
+    <button id="pp-play" title="Play (Space)"></button>
   </div>
   <div id="grid">
     <div class="cell focused" data-i="0"><video autoplay playsinline muted></video><iframe allow="autoplay; encrypted-media"></iframe><div class="ph">Pick a channel from the guide</div><div class="lbl"></div><span class="mute">🔇</span><button class="x">✕</button></div>
@@ -629,7 +625,7 @@ body.settings-open #settings{transform:none}
     <div class="watch-note">Open this page on your iPhone, download watch.m3u, then add it to the IPTV player on your Apple Watch.</div>
     <h3>Keyboard</h3>
     <div style="font-size:12px;line-height:2;color:var(--text2)">
-      <kbd>↑</kbd><kbd>↓</kbd>zap · <kbd>0-9</kbd>channel number · <kbd>⌫</kbd>last channel<br>
+      <kbd>↑</kbd><kbd>↓</kbd> / <kbd>←</kbd><kbd>→</kbd>zap · <kbd>0-9</kbd>channel number · <kbd>⌫</kbd>last channel<br>
       <kbd>G</kbd>guide · <kbd>P</kbd>TV guide · <kbd>/</kbd>search · <kbd>Q</kbd>2×2 · <kbd>E</kbd>tile info · <kbd>[</kbd><kbd>]</kbd>page · <kbd>Alt</kbd>+<kbd>↑↓</kbd>move channel · <kbd>F</kbd>fullscreen<br>
       <kbd>M</kbd>mute · <kbd>T</kbd>theme · <kbd>S</kbd>settings · <kbd>I</kbd>info · <kbd>Esc</kbd>close
     </div>
@@ -644,7 +640,7 @@ body.settings-open #settings{transform:none}
 <script src="channels.example.js"></script>
 <script src="channels.js"></script>
 <script>
-const VERSION = '6.19';
+const VERSION = '6.20';
 try { if (localStorage.getItem('iptv-reset') !== '2026-12-15') { localStorage.clear(); localStorage.setItem('iptv-reset', '2026-12-15'); } } catch {}
 const CHANNEL_LIST = typeof BASE_CHANNELS !== 'undefined' ? BASE_CHANNELS : [];
 
@@ -666,7 +662,7 @@ const ICON = {
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   soundLow: svg(SPK + '<path d="M15.5 8.5a5 5 0 0 1 0 7"/>'), full: svg('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>'),
 };
-for (const [id, k] of [['recp-x', 'close'], ['r-back', 'back'], ['r-fwd', 'fwd'], ['r-full', 'full'], ['b-stop', 'stop'], ['pp-stop', 'stop'], ['pp-play', 'play'], ['b-fav', 'star'], ['b-day', 'day'], ['b-home', 'home'], ['b-mute', 'muted']]) $(id).innerHTML = ICON[k];
+for (const [id, k] of [['recp-x', 'close'], ['r-back', 'back'], ['r-fwd', 'fwd'], ['r-full', 'full'], ['b-stop', 'stop'], ['pp-play', 'play'], ['b-fav', 'star'], ['b-day', 'day'], ['b-home', 'home'], ['b-mute', 'muted']]) $(id).innerHTML = ICON[k];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
              set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -699,7 +695,7 @@ document.documentElement.lang = LANG;
 const plCs = (n, one, few, many) => (n = +n) === 1 ? one : n >= 2 && n <= 4 ? few : many;
 const CS = {
   // top bar, player
-  'Previous channel': 'Předchozí kanál', 'Next channel': 'Další kanál', 'Channel guide (G)': 'Přehled kanálů (G)',
+  'Previous channel (←)': 'Předchozí kanál (←)', 'Next channel (→)': 'Další kanál (→)', 'Channel guide (G)': 'Přehled kanálů (G)',
   'Stream health — click to re-check': 'Stav streamů — kliknutím zkontrolujete znovu', 'Video data coming in now (10 s average)': 'Aktuálně přijímaná data videa (průměr 10 s)',
   'Multiview (Q)': 'Multiview (Q)', 'Multiview layout (L)': 'Rozložení multiview (L)', 'Previous page of channels ([)': 'Předchozí stránka kanálů ([)',
   'Page of channels in the current guide filter': 'Stránka kanálů v aktuálním filtru', 'Next page of channels (])': 'Další stránka kanálů (])',
@@ -1223,7 +1219,6 @@ const hideMsg = () => $('msg').classList.add('hidden');
 let stopped = false;
 function setStopped(v) {
   stopped = v; player.classList.toggle('stopped', v); $('b-stop').innerHTML = v ? ICON.play : ICON.stop;
-  $('pp-stop').setAttribute('aria-pressed', v); $('pp-play').setAttribute('aria-pressed', !v);
 }
 function toggleStop() {
   if (gridOn || activeId === null) return;
@@ -1308,13 +1303,9 @@ function playV(v, wantSound) {
 function toggleMute() { quiet = false; unlocked = true; userMuted = !video.muted ? true : false; LS.set('iptv-muted', userMuted); applyMute(); toast(userMuted ? '🔇 Muted' : '🔊 Sound on'); }
 $('b-mute').onclick = toggleMute;
 $('b-stop').onclick = toggleStop;
-$('pp-play').onclick = $('msg-text').onclick = () => { if (stopped) toggleStop(); };   // the note under the buttons = play again too
-// a tap on the bare picture only brings the controls back, it must not hit the Stop button that was faded out there
-let tapWoke = false;
-document.addEventListener('touchstart', () => { tapWoke = document.body.classList.contains('idle'); }, { capture: true, passive: true });
-$('pp-stop').onclick = () => { if (!stopped && !tapWoke) toggleStop(); };
-$('b-prev').onclick = () => { zap(-1); showBar(); };
-$('b-next-ch').onclick = () => { zap(1); showBar(); };
+$('pp-play').onclick = $('msg-text').onclick = () => { if (stopped) toggleStop(); };   // the note under the button = play again too
+$('b-prev').onclick = e => { e.currentTarget.blur(); zap(-1); showBar(); };   // no focus left behind: Enter / OK would press it again
+$('b-next-ch').onclick = e => { e.currentTarget.blur(); zap(1); showBar(); };
 // Phone: swipe left / right on the video → next / previous channel (sideways only, so taps and scrolling still work)
 let swipe = null;
 player.addEventListener('touchstart', e => { swipe = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null; }, { passive: true });
@@ -2143,6 +2134,7 @@ document.addEventListener('keydown', e => {
   switch (e.key) {
     case 'ArrowUp': case 'PageUp': e.preventDefault(); zap(-1); break;
     case 'ArrowDown': case 'PageDown': e.preventDefault(); zap(1); break;
+    case 'ArrowLeft': case 'ArrowRight': if (!gridOn && !guideOpen() && !e.altKey && !e.metaKey && !e.ctrlKey) { e.preventDefault(); zap(e.key === 'ArrowLeft' ? -1 : 1); } break;   // ‹ › at the sides
     case 'Backspace': { const ch = channels.find(c => c.id === lastId); if (ch) gridOn ? loadIntoFocused(ch) : play(ch.id); } break;
     case 'g': case 'G': case 'Enter': guideOpen() ? closeGuide() : openGuide(); break;
     case '/': e.preventDefault(); openGuide(true); break;

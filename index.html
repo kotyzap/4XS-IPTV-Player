@@ -352,9 +352,10 @@ html[lang=cs] .tg-tonow[data-side=l]::before{content:'‹ Teď'} html[lang=cs] .
 #numpad{position:absolute;top:74px;right:16px;min-width:120px;height:84px;border-radius:22px;z-index:40;display:none;
   align-items:center;justify-content:center;font-size:48px;font-weight:800;font-variant-numeric:tabular-nums;padding:0 22px}
 #numpad.on{display:flex}
-#vol{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);height:84px;border-radius:22px;z-index:40;display:flex;align-items:center;gap:14px;padding:0 24px;
-  font-size:40px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;opacity:0;transition:opacity .25s;pointer-events:none}
-#vol.on{opacity:1} #vol span{display:flex} #vol svg{width:38px;height:38px}
+/* ↑ ↓: the volume takes the place of the channel check for a moment; in a recording it is a pill of its own in the same corner */
+#vol{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap} #vol[hidden]{display:none}
+#vol span{display:flex} #vol svg,#health-btn #vol svg{width:20px;height:20px;transform:none} #vol b{min-width:3.1em;text-align:right}
+#health-btn.vol>:not(#vol){display:none!important} #recp>#vol{position:absolute;top:16px;right:16px}
 #toast{position:absolute;top:74px;left:50%;transform:translateX(-50%);border-radius:999px;padding:10px 18px;font-size:13px;font-weight:600;z-index:40;opacity:0;transition:opacity .25s;pointer-events:none}
 #toast.on{opacity:1}
 #still{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:rgba(0,0,0,.55)} #still[hidden]{display:none}
@@ -442,7 +443,7 @@ body.settings-open #settings{transform:none}
   #player{align-items:flex-start;padding-top:52px}
   #video,#embed,#lastframe{height:auto;aspect-ratio:16/9} #lastframe{top:52px;bottom:auto}
   .zapbtn,#pp-play{top:calc(52px + 28.125vw)} #pp-play{width:48px;height:48px} #msg.warn #msg-text{margin-top:126px}
-  #vol{top:calc(52px + 28.125vw)} #msg{inset:52px 0 auto;height:56.25vw} #msg-icon{font-size:40px}
+  #msg{inset:52px 0 auto;height:56.25vw} #msg-icon{font-size:40px}
   #bar{top:calc(60px + 56.25vw);bottom:auto;padding-top:10px;background:none}
   #b-up{top:calc(100% + 8px);bottom:auto;max-height:calc(100dvh - 76px - 56.25vw - 100%);overflow-y:auto}
 }
@@ -500,7 +501,7 @@ body.settings-open #settings{transform:none}
     <div class="pill glass" id="sched"></div>
     <button class="pill glass" id="health-btn" title="Stream health — click to re-check">
       <svg viewBox="0 0 36 36"><circle class="trk" cx="18" cy="18" r="15" fill="none" stroke-width="4"/><circle class="val" id="ring" cx="18" cy="18" r="15" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.25" stroke-dashoffset="94.25"/></svg>
-      <span id="health-txt">—</span><span id="bw" hidden></span>
+      <span id="health-txt">—</span><span id="bw" hidden></span><span id="vol" hidden><span></span><b></b></span>
     </button>
     <button class="pill glass" id="rec-btn" title="Recordings on this Mac" hidden></button>
     <div class="iconbar glass">
@@ -635,7 +636,6 @@ body.settings-open #settings{transform:none}
   </section>
 
   <div id="numpad" class="glass"></div>
-  <div id="vol" class="glass"><span></span><b></b></div>
   <div id="toast" class="glass"></div>
   <div id="still" hidden><div class="box glass"><div>😴</div><b>Are you still watching?</b><small>Paused to save data</small><button id="still-yes">Yes, keep watching</button></div></div>
   <div id="getapp" class="glass osd" hidden><span id="ga-txt"></span><a id="ga-dl" target="_blank" rel="noopener"></a><button id="ga-x" title="Close">✕</button></div>
@@ -1318,9 +1318,10 @@ function stepVol(d) {
   LS.set('iptv-vol', vol);
   if (rec) recv.muted = m; else { quiet = false; unlocked = true; if (userMuted !== m) LS.set('iptv-muted', userMuted = m); }
   applyMute(); if (gridOn) renderAllCellOSD();
-  const el = $('vol'); (rec ? $('recp') : $('stage')).append(el);   // a recording can be full screen on its own
+  const el = $('vol'), pill = $('health-btn'); el.className = rec ? 'pill glass' : ''; (rec ? $('recp') : pill).append(el);
   el.firstChild.innerHTML = m ? ICON.muted : ICON.sound; el.lastChild.textContent = (m ? 0 : vol) + ' %';
-  el.classList.add('on'); clearTimeout(volT); volT = setTimeout(() => el.classList.remove('on'), 1500);
+  el.hidden = false; pill.classList.toggle('vol', !rec);
+  clearTimeout(volT); volT = setTimeout(() => { el.hidden = true; pill.classList.remove('vol'); }, 2500);
 }
 $('b-stop').onclick = toggleStop;
 $('pp-play').onclick = $('msg-text').onclick = () => { if (stopped) toggleStop(); };   // the note under the button = play again too
